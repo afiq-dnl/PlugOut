@@ -1,25 +1,58 @@
 {
   "expo": {
-    "name": "ev-navigator",
-    "slug": "ev-navigator",
+    "name": "EV Navigator",
+    "slug": "ev-nav",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "my.wzbgroup.evnavigator",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "EV Navigator needs your location to show nearby chargers and plan routes.",
+        "NSLocationAlwaysUsageDescription": "EV Navigator uses your location to track your trip and notify you of nearby chargers."
+      }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0f1117",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
+      "package": "my.wzbgroup.evnavigator",
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-status-bar",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "EV Navigator needs location access to show chargers and navigate routes."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "EV Navigator needs photo access to let you attach images to forum posts."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "8e1cb042-38b2-438e-92ef-b97c3167fb54"
+      }
+    },
+    "owner": "afiqdnls-organization"
   }
 }

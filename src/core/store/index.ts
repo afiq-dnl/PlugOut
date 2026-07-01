@@ -1,0 +1,199 @@
+import { create } from 'zustand';
+import { EVCharger, EVVehicle, PlannedTrip, ChargingSession, Coordinates, TyreShop } from '../types';
+import { GeoResult } from '../services/geocodingService';
+import { RouteStep } from '../services/routeService';
+import { signOut as supabaseSignOut } from '../services/authService';
+import { supabase } from '../services/supabase';
+import { fetchVehicle, saveVehicle, saveChargingSession, fetchChargingSessions } from '../services/userService';
+import { logger } from '../logger';
+
+export interface UserProfile {
+  id?: string;   // Supabase user id
+  name: string;
+  email: string;
+  createdAt: string;
+}
+
+interface EVNavigatorState {
+  // Auth / profile
+  profile: UserProfile | null;
+  profileLoaded: boolean;
+  setProfile: (p: UserProfile | null) => void;
+  loadProfile: () => Promise<void>;
+  signOut: () => Promise<void>;
+
+  // Vehicle
+  vehicle: EVVehicle | null;
+  batteryPct: number;
+  setVehicle: (v: EVVehicle) => void;
+  setBatteryPct: (pct: number) => void;
+
+  // Location
+  userLocation: Coordinates | null;
+  setUserLocation: (loc: Coordinates) => void;
+
+  // Chargers
+  nearbyChargers: EVCharger[];
+  selectedCharger: EVCharger | null;
+  setNearbyChargers: (chargers: EVCharger[]) => void;
+  setSelectedCharger: (charger: EVCharger | null) => void;
+
+  // Trip
+  activeTripPlan: PlannedTrip | null;
+  setActiveTripPlan: (trip: PlannedTrip | null) => void;
+
+  // Sessions
+  chargingSessions: ChargingSession[];
+  addChargingSession: (session: ChargingSession) => void;
+  loadChargingSessions: () => Promise<void>;
+
+  // Tyre shops
+  selectedTyreShop: TyreShop | null;
+  setSelectedTyreShop: (shop: TyreShop | null) => void;
+
+  // Pending in-app navigation target
+  pendingNavTarget: GeoResult | null;
+  setPendingNavTarget: (target: GeoResult | null) => void;
+
+  // Navigation
+  isNavigating: boolean;
+  routeGeometry: Coordinates[];
+  routeSteps: RouteStep[];
+  currentStepIndex: number;
+  setIsNavigating: (v: boolean) => void;
+  setRouteGeometry: (coords: Coordinates[]) => void;
+  setRouteSteps: (steps: RouteStep[]) => void;
+  setCurrentStepIndex: (i: number) => void;
+}
+
+export const useStore = create<EVNavigatorState>((set, get) => ({
+  // ── Auth ────────────────────────────────────────────────────────────────────
+  profile: null,
+  profileLoaded: false,
+
+  setProfile: (profile) => {
+    set({ profile });
+    // When a user logs in, load their cloud data
+    if (profile?.id) {
+      fetchVehicle(profile.id)
+        .then((v) => { if (v) set({ vehicle: v }); })
+        .catch((e) => logger.error('fetchVehicle on login', e));
+      fetchChargingSessions(profile.id)
+        .then((sessions) => set({ chargingSessions: sessions }))
+        .catch((e) => logger.error('fetchSessions on login', e));
+    }
+  },
+
+  loadProfile: async () => {
+    supabase.auth.onAuthStateChange(async (event, session) => {
+      try {
+        if (session?.user) {
+          const user = session.user;
+          const { data: profileRow } = await supabase
+            .from('profiles')
+            .select('name')
+            .eq('id', user.id)
+            .single();
+
+          const profile: UserProfile = {
+            id:        user.id,
+            name:      profileRow?.name ?? user.user_metadata?.name ?? '',
+            email:     user.email!,
+            createdAt: new Date().toISOString(),
+          };
+          set({ profile, profileLoaded: true });
+
+          const [vehicle, sessions] = await Promise.all([
+            fetchVehicle(user.id),
+            fetchChargingSessions(user.id),
+          ]);
+          if (vehicle)  set({ vehicle });
+          if (sessions) set({ chargingSessions: sessions });
+        } else {
+          // Only clear profile on explicit sign-out, not on initial no-session state
+          // if a manual setProfile has already run (e.g. right after signup)
+          if (event === 'SIGNED_OUT') {
+            set({ profile: null, vehicle: null, chargingSessions: [], profileLoaded: true });
+          } else {
+            set({ profileLoaded: true });
+          }
+        }
+      } catch (e) {
+        logger.error('onAuthStateChange handler', e);
+        // Still mark as loaded so the app doesn't hang on splash screen
+        set({ profileLoaded: true });
+      }
+    });
+  },
+
+  signOut: async () => {
+    await supabaseSignOut();
+    set({ profile: null, vehicle: null, chargingSessions: [] });
+  },
+
+  // ── Vehicle ─────────────────────────────────────────────────────────────────
+  vehicle: null,
+  batteryPct: 80,
+  setVehicle: (vehicle) => {
+    set({ vehicle });
+    const { profile } = get();
+    if (profile?.id) {
+      saveVehicle(profile.id, vehicle).catch((e) => logger.error('saveVehicle', e));
+    }
+  },
+  setBatteryPct: (batteryPct) => set({ batteryPct }),
+
+  // ── Location ─────────────────────────────────────────────────────────────────
+  userLocation: null,
+  setUserLocation: (userLocation) => set({ userLocation }),
+
+  // ── Chargers ─────────────────────────────────────────────────────────────────
+  nearbyChargers: [],
+  selectedCharger: null,
+  setNearbyChargers: (nearbyChargers) => set({ nearbyChargers }),
+  setSelectedCharger: (selectedCharger) => set({ selectedCharger }),
+
+  // ── Trip ─────────────────────────────────────────────────────────────────────
+  activeTripPlan: null,
+  setActiveTripPlan: (activeTripPlan) => set({ activeTripPlan }),
+
+  // ── Sessions ─────────────────────────────────────────────────────────────────
+  chargingSessions: [],
+
+  addChargingSession: (session) => {
+    set((state) => ({ chargingSessions: [session, ...state.chargingSessions] }));
+    const { profile } = get();
+    if (profile?.id) {
+      saveChargingSession(profile.id, session).catch((e) => logger.error('saveChargingSession', e));
+    }
+  },
+
+  loadChargingSessions: async () => {
+    const { profile } = get();
+    if (!profile?.id) return;
+    try {
+      const sessions = await fetchChargingSessions(profile.id);
+      set({ chargingSessions: sessions });
+    } catch (e) {
+      logger.error('loadChargingSessions', e);
+    }
+  },
+
+  // ── Tyre Shops ────────────────────────────────────────────────────────────────
+  selectedTyreShop: null,
+  setSelectedTyreShop: (selectedTyreShop) => set({ selectedTyreShop }),
+
+  // ── Pending nav target ────────────────────────────────────────────────────────
+  pendingNavTarget: null,
+  setPendingNavTarget: (pendingNavTarget) => set({ pendingNavTarget }),
+
+  // ── Navigation ────────────────────────────────────────────────────────────────
+  isNavigating: false,
+  routeGeometry: [],
+  routeSteps: [],
+  currentStepIndex: 0,
+  setIsNavigating: (isNavigating) => set({ isNavigating }),
+  setRouteGeometry: (routeGeometry) => set({ routeGeometry }),
+  setRouteSteps: (routeSteps) => set({ routeSteps }),
+  setCurrentStepIndex: (currentStepIndex) => set({ currentStepIndex }),
+}));
