@@ -23,10 +23,11 @@
       },
       "package": "my.wzbgroup.evnavigator",
       "permissions": [
-        "ACCESS_FINE_LOCATION",
-        "ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.RECORD_AUDIO"
       ],
       "predictiveBackGestureEnabled": false
     },
@@ -50,7 +51,7 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "8e1cb042-38b2-438e-92ef-b97c3167fb54"
+        "projectId": "834f32bf-19a4-4814-bd1f-7590693c87f1"
       }
     },
     "owner": "afiqdnls-organization"
