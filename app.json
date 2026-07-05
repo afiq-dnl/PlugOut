@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "EV Navigator",
-    "slug": "ev-nav",
+    "slug": "ev-navigator",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -25,8 +25,9 @@
       "permissions": [
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.RECORD_AUDIO"
       ],
       "predictiveBackGestureEnabled": false
@@ -54,6 +55,12 @@
         "projectId": "834f32bf-19a4-4814-bd1f-7590693c87f1"
       }
     },
-    "owner": "afiqdnls-organization"
+    "owner": "afiqdnls-organization",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/834f32bf-19a4-4814-bd1f-7590693c87f1"
+    }
   }
 }
