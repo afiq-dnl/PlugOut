@@ -1,12 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
-  ScrollView, Alert,
+  ScrollView, Alert, Image,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../../core/store';
 import { C } from '../../theme/colors';
+import { getCarImageUrl, getBrandColor } from '../../core/utils/carImages';
 
 // ─── Tile definitions ─────────────────────────────────────────────────────────
 
@@ -45,6 +46,32 @@ const h = StyleSheet.create({
   fill:  { height: '100%', borderRadius: 3 },
 });
 
+// ─── Car image with brand-colour fallback ─────────────────────────────────────
+
+function CarHeroImage({ make, model }: { make: string; model: string }) {
+  const [failed, setFailed] = useState(false);
+  const brandColor = getBrandColor(make);
+  const uri = getCarImageUrl(make, model);
+
+  if (!failed) {
+    return (
+      <Image
+        source={{ uri }}
+        style={[s.heroImg, { backgroundColor: brandColor + '22' }]}
+        resizeMode="cover"
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+  return (
+    <View style={[s.heroImg, { backgroundColor: brandColor + '22', alignItems: 'center', justifyContent: 'center' }]}>
+      <Text style={{ fontSize: 13, fontWeight: '800', color: brandColor, letterSpacing: 1 }}>
+        {make.slice(0, 3).toUpperCase()}
+      </Text>
+    </View>
+  );
+}
+
 // ─── Main screen ──────────────────────────────────────────────────────────────
 
 export function ServiceScreen() {
@@ -66,9 +93,7 @@ export function ServiceScreen() {
         {vehicle ? (
           <View style={s.heroCard}>
             <View style={s.heroTop}>
-              <View style={s.heroEmoji}>
-                <Text style={s.heroEmojiTxt}>🚗</Text>
-              </View>
+              <CarHeroImage make={vehicle.make} model={vehicle.model} />
               <View style={{ flex: 1 }}>
                 <Text style={s.heroMake}>{vehicle.make} {vehicle.model}</Text>
                 <Text style={s.heroYear}>{vehicle.year}{vehicle.color ? ` · ${vehicle.color}` : ''}</Text>
@@ -168,8 +193,7 @@ const s = StyleSheet.create({
 
   heroCard: { backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.border, padding: 16, marginBottom: 20 },
   heroTop:  { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
-  heroEmoji:    { width: 52, height: 52, borderRadius: 26, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
-  heroEmojiTxt: { fontSize: 26 },
+  heroImg: { width: 72, height: 52, borderRadius: 10, overflow: 'hidden' },
   heroMake: { fontSize: 17, fontWeight: '800', color: C.text },
   heroYear: { fontSize: 13, color: C.textMuted, marginTop: 2 },
   statusPill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.greenDim, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 },

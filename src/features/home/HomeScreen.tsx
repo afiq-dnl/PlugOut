@@ -9,6 +9,7 @@ import { useStore } from '../../core/store';
 import { getThreads } from '../../core/services/forumService';
 import { ForumThread } from '../../core/types';
 import { C } from '../../theme/colors';
+import { getCarImageUrl, getBrandColor } from '../../core/utils/carImages';
 
 export type AppTab = 'Home' | 'Navigation' | 'Service' | 'Community' | 'Profile';
 
@@ -59,6 +60,31 @@ function getGreeting(): string {
   if (h < 12) return 'Good morning';
   if (h < 17) return 'Good afternoon';
   return 'Good evening';
+}
+
+function CarImage({ make, model, style }: { make: string; model: string; style: any }) {
+  const [failed, setFailed] = useState(false);
+  const brandColor = getBrandColor(make);
+  const uri = getCarImageUrl(make, model);
+
+  return (
+    <View style={[style, { overflow: 'hidden', backgroundColor: brandColor + '33' }]}>
+      {!failed ? (
+        <Image
+          source={{ uri }}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: brandColor + '33' }}>
+          <Text style={{ fontSize: 11, fontWeight: '800', color: brandColor, letterSpacing: 1 }}>
+            {make.slice(0, 3).toUpperCase()}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
 }
 
 export function HomeScreen({ onNavigate }: Props) {
@@ -118,9 +144,7 @@ export function HomeScreen({ onNavigate }: Props) {
         {vehicle ? (
           <View style={s.vehicleCard}>
             <View style={s.vehicleTop}>
-              <View style={s.carBox}>
-                <Text style={s.carEmoji}>🚗</Text>
-              </View>
+              <CarImage make={vehicle.make} model={vehicle.model} style={s.carBox} />
               <View style={s.vehicleRight}>
                 <Text style={s.vehicleName} numberOfLines={1}>
                   {[vehicle.color, vehicle.make, vehicle.model, vehicle.year].filter(Boolean).join(' ')}
@@ -295,8 +319,7 @@ const s = StyleSheet.create({
 
   vehicleCard:  { backgroundColor: C.card, borderRadius: 18, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: C.border },
   vehicleTop:   { flexDirection: 'row', gap: 14, marginBottom: 14 },
-  carBox:       { width: 90, height: 90, borderRadius: 14, backgroundColor: C.card2, alignItems: 'center', justifyContent: 'center' },
-  carEmoji:     { fontSize: 48 },
+  carBox:       { width: 90, height: 90, borderRadius: 14, overflow: 'hidden' },
   vehicleRight: { flex: 1, justifyContent: 'center' },
   vehicleName:  { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 8 },
   batteryRow:   { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 },
