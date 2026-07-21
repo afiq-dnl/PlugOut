@@ -1,0 +1,327 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View, Text, StyleSheet, ScrollView,
+  TouchableOpacity, Image, ActivityIndicator,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Feather } from '@expo/vector-icons';
+import { useStore } from '../../core/store';
+import { getThreads } from '../../core/services/forumService';
+import { ForumThread } from '../../core/types';
+import { C } from '../../theme/colors';
+
+export type AppTab = 'Home' | 'Navigation' | 'Service' | 'Community' | 'Profile';
+
+interface Props { onNavigate: (tab: AppTab) => void }
+
+interface NewsItem {
+  title: string;
+  source: { name: string };
+  publishedAt: string;
+  image: string | null;
+  url: string;
+}
+
+const PLACEHOLDER_NEWS: NewsItem[] = [
+  {
+    title: 'Miti: EV import policy revised after tax incentives end, RM200,000 CIF threshold set',
+    source: { name: 'The Star' },
+    publishedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+    image: null,
+    url: '',
+  },
+  {
+    title: 'Malaysia Aims To Deploy 30,000 EV Chargers Nationwide By 2030',
+    source: { name: 'BFM' },
+    publishedAt: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+    image: null,
+    url: '',
+  },
+];
+
+function timeAgo(dateStr: string | number): string {
+  const diff = Date.now() - (typeof dateStr === 'number' ? dateStr : new Date(dateStr).getTime());
+  const h = Math.floor(diff / 3_600_000);
+  const d = Math.floor(diff / 86_400_000);
+  if (h < 1) return 'Just now';
+  if (h < 24) return `${h}h ago`;
+  return `${d}d ago`;
+}
+
+function getGreeting(): string {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+export function HomeScreen({ onNavigate }: Props) {
+  const profile    = useStore(s => s.profile);
+  const vehicle    = useStore(s => s.vehicle);
+  const batteryPct = useStore(s => s.batteryPct);
+
+  const [news,        setNews]        = useState<NewsItem[]>(PLACEHOLDER_NEWS);
+  const [newsLoading, setNewsLoading] = useState(false);
+  const [threads,     setThreads]     = useState<ForumThread[]>([]);
+
+  const firstName = profile?.name?.split(' ')[0] ?? 'there';
+
+  useEffect(() => {
+    const key = process.env.EXPO_PUBLIC_GNEWS_API_KEY;
+    if (!key) return;
+    setNewsLoading(true);
+    fetch(`https://gnews.io/api/v4/search?q=electric+vehicle+malaysia+EV&lang=en&max=5&apikey=${key}`)
+      .then(r => r.json())
+      .then(j => { if (j.articles?.length) setNews(j.articles.slice(0, 2)); })
+      .catch(() => {})
+      .finally(() => setNewsLoading(false));
+  }, []);
+
+  useEffect(() => {
+    getThreads().then(all => {
+      const sorted = [...all].sort((a, b) => (b.upvotes + b.replyCount) - (a.upvotes + a.replyCount));
+      setThreads(sorted.slice(0, 2));
+    }).catch(() => {});
+  }, []);
+
+  const estRangeKm = vehicle ? Math.round(vehicle.rangeKm * batteryPct / 100) : 0;
+
+  const QUICK: { label: string; icon: string; color: string; onPress: () => void }[] = [
+    { label: 'Find Charger', icon: 'zap',          color: C.green,   onPress: () => onNavigate('Navigation') },
+    { label: 'Plan Route',   icon: 'navigation',   color: C.blue,    onPress: () => onNavigate('Navigation') },
+    { label: 'Emergency',    icon: 'alert-circle', color: C.red,     onPress: () => {} },
+    { label: 'Book Service', icon: 'tool',         color: C.yellow,  onPress: () => onNavigate('Service') },
+  ];
+
+  return (
+    <SafeAreaView style={s.safe}>
+      <ScrollView style={s.scroll} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+
+        {/* ── Header ── */}
+        <View style={s.header}>
+          <View>
+            <Text style={s.greeting}>{getGreeting()},</Text>
+            <Text style={s.name}>{firstName}</Text>
+          </View>
+          <TouchableOpacity style={s.bell}>
+            <Feather name="bell" size={20} color={C.text} />
+          </TouchableOpacity>
+        </View>
+
+        {/* ── Vehicle Card ── */}
+        {vehicle ? (
+          <View style={s.vehicleCard}>
+            <View style={s.vehicleTop}>
+              <View style={s.carBox}>
+                <Text style={s.carEmoji}>🚗</Text>
+              </View>
+              <View style={s.vehicleRight}>
+                <Text style={s.vehicleName} numberOfLines={1}>
+                  {[vehicle.color, vehicle.make, vehicle.model, vehicle.year].filter(Boolean).join(' ')}
+                </Text>
+                <View style={s.batteryRow}>
+                  <Text style={s.batteryBig}>{batteryPct}%</Text>
+                  <View>
+                    <Text style={s.rangeKm}>{estRangeKm}km</Text>
+                    <Text style={s.rangeLabel}>Est. Range</Text>
+                  </View>
+                </View>
+                <View style={s.bar}>
+                  <View style={[s.barFill, {
+                    width: `${batteryPct}%` as any,
+                    backgroundColor: batteryPct > 20 ? C.green : C.red,
+                  }]} />
+                </View>
+              </View>
+            </View>
+            <View style={s.vehicleFooter}>
+              {[
+                { label: 'Last Charged',  val: vehicle.lastChargedAt  ? new Date(vehicle.lastChargedAt).toLocaleDateString('en-MY',  { day: 'numeric', month: 'short', year: 'numeric' }) : '—' },
+                { label: 'Last Serviced', val: vehicle.lastServicedAt ? new Date(vehicle.lastServicedAt).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' }) : '—' },
+                { label: 'Next Service',  val: vehicle.nextServiceKm  ? `${vehicle.nextServiceKm.toLocaleString()}km` : '—' },
+              ].map((item, i) => (
+                <React.Fragment key={item.label}>
+                  {i > 0 && <View style={s.vDivider} />}
+                  <View style={s.vehicleStat}>
+                    <Text style={s.statLabel}>{item.label}</Text>
+                    <Text style={s.statVal}>{item.val}</Text>
+                  </View>
+                </React.Fragment>
+              ))}
+            </View>
+          </View>
+        ) : (
+          <TouchableOpacity style={s.noVehicle} onPress={() => onNavigate('Profile')}>
+            <Feather name="battery" size={18} color={C.textMuted} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.noVehicleTitle}>Set up your vehicle</Text>
+              <Text style={s.noVehicleSub}>Tap to add your EV details</Text>
+            </View>
+            <Feather name="chevron-right" size={16} color={C.textMuted} />
+          </TouchableOpacity>
+        )}
+
+        {/* ── Quick Actions ── */}
+        <View style={s.quickRow}>
+          {QUICK.map(a => (
+            <TouchableOpacity key={a.label} style={s.quickItem} onPress={a.onPress} activeOpacity={0.75}>
+              <View style={[s.quickIcon, { backgroundColor: a.color + '22', borderColor: a.color + '44' }]}>
+                <Feather name={a.icon as any} size={22} color={a.color} />
+              </View>
+              <Text style={s.quickLabel}>{a.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* ── Smart Navigation ── */}
+        <View style={s.section}>
+          <View style={s.sectionRow}>
+            <Text style={s.sectionTitle}>Smart Navigation</Text>
+            <TouchableOpacity onPress={() => onNavigate('Navigation')} style={s.viewAllRow}>
+              <Text style={s.viewAll}>View Map</Text>
+              <Feather name="chevron-right" size={13} color={C.green} />
+            </TouchableOpacity>
+          </View>
+          <TouchableOpacity style={s.mapCard} onPress={() => onNavigate('Navigation')} activeOpacity={0.85}>
+            <Feather name="navigation" size={32} color={C.green} />
+            <Text style={s.mapCardText}>Find chargers & plan your route</Text>
+            <Text style={s.mapCardSub}>Tap to open navigation</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* ── EV News ── */}
+        <View style={s.section}>
+          <View style={s.sectionRow}>
+            <Text style={s.sectionTitle}>EV News</Text>
+            <View style={s.viewAllRow}>
+              <Text style={s.viewAll}>View All</Text>
+              <Feather name="chevron-right" size={13} color={C.green} />
+            </View>
+          </View>
+          {newsLoading
+            ? <ActivityIndicator color={C.green} style={{ paddingVertical: 24 }} />
+            : news.map((item, i) => (
+              <View key={i} style={[s.newsCard, i > 0 && { marginTop: 8 }]}>
+                <View style={s.newsThumb}>
+                  {item.image
+                    ? <Image source={{ uri: item.image }} style={StyleSheet.absoluteFill} />
+                    : <Feather name="file-text" size={20} color={C.textMuted} />
+                  }
+                </View>
+                <View style={s.newsBody}>
+                  <Text style={s.newsTitle} numberOfLines={2}>{item.title}</Text>
+                  <Text style={s.newsMeta}>{item.source.name} · {timeAgo(item.publishedAt)}</Text>
+                </View>
+              </View>
+            ))
+          }
+        </View>
+
+        {/* ── Community Feed ── */}
+        <View style={[s.section, { marginBottom: 12 }]}>
+          <View style={s.sectionRow}>
+            <Text style={s.sectionTitle}>Community Feed</Text>
+            <TouchableOpacity onPress={() => onNavigate('Community')} style={s.viewAllRow}>
+              <Text style={s.viewAll}>View All</Text>
+              <Feather name="chevron-right" size={13} color={C.green} />
+            </TouchableOpacity>
+          </View>
+          {threads.map((t, i) => (
+            <TouchableOpacity key={t.id} style={[s.feedCard, i > 0 && { marginTop: 8 }]} activeOpacity={0.8} onPress={() => onNavigate('Community')}>
+              <View style={s.feedAvatar}>
+                <Text style={s.feedAvatarTxt}>{t.authorName[0]?.toUpperCase()}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <View style={s.feedTop}>
+                  <Text style={s.feedAuthor}>{t.authorName}</Text>
+                  <Text style={s.feedTime}>{timeAgo(t.createdAt)}</Text>
+                </View>
+                <Text style={s.feedContent} numberOfLines={2}>{t.content}</Text>
+                <View style={s.feedMeta}>
+                  <Feather name="message-circle" size={12} color={C.textMuted} />
+                  <Text style={s.feedMetaTxt}>{t.replyCount}</Text>
+                  <Feather name="arrow-up" size={12} color={C.textMuted} style={{ marginLeft: 10 }} />
+                  <Text style={s.feedMetaTxt}>{t.upvotes}</Text>
+                </View>
+              </View>
+            </TouchableOpacity>
+          ))}
+          {threads.length === 0 && (
+            <View style={s.emptyFeed}>
+              <Text style={s.emptyFeedTxt}>No posts yet — be the first!</Text>
+            </View>
+          )}
+        </View>
+
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  safe:    { flex: 1, backgroundColor: C.bg },
+  scroll:  { flex: 1 },
+  content: { padding: 16, paddingBottom: 32 },
+
+  header:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 },
+  greeting: { fontSize: 14, color: C.textSub },
+  name:     { fontSize: 22, fontWeight: '800', color: C.text },
+  bell:     { width: 40, height: 40, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+
+  vehicleCard:  { backgroundColor: C.card, borderRadius: 18, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: C.border },
+  vehicleTop:   { flexDirection: 'row', gap: 14, marginBottom: 14 },
+  carBox:       { width: 90, height: 90, borderRadius: 14, backgroundColor: C.card2, alignItems: 'center', justifyContent: 'center' },
+  carEmoji:     { fontSize: 48 },
+  vehicleRight: { flex: 1, justifyContent: 'center' },
+  vehicleName:  { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 8 },
+  batteryRow:   { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 },
+  batteryBig:   { fontSize: 32, fontWeight: '800', color: C.text },
+  rangeKm:      { fontSize: 18, fontWeight: '700', color: C.textSub },
+  rangeLabel:   { fontSize: 10, color: C.textMuted },
+  bar:          { height: 6, borderRadius: 3, backgroundColor: C.border, overflow: 'hidden' },
+  barFill:      { height: '100%', borderRadius: 3 },
+
+  vehicleFooter: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.border, paddingTop: 12 },
+  vehicleStat:   { flex: 1, alignItems: 'center' },
+  statLabel:     { fontSize: 10, color: C.textMuted, marginBottom: 3 },
+  statVal:       { fontSize: 11, fontWeight: '600', color: C.textSub },
+  vDivider:      { width: 1, backgroundColor: C.border },
+
+  noVehicle:      { backgroundColor: C.card, borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16, borderWidth: 1, borderColor: C.border },
+  noVehicleTitle: { fontSize: 14, fontWeight: '700', color: C.textSub },
+  noVehicleSub:   { fontSize: 12, color: C.textMuted },
+
+  quickRow:  { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 },
+  quickItem: { alignItems: 'center', flex: 1 },
+  quickIcon: { width: 56, height: 56, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  quickLabel:{ fontSize: 10, fontWeight: '600', color: C.textSub, textAlign: 'center' },
+
+  section:     { marginBottom: 16 },
+  sectionRow:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  sectionTitle:{ fontSize: 15, fontWeight: '700', color: C.text },
+  viewAllRow:  { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  viewAll:     { fontSize: 13, color: C.green, fontWeight: '600' },
+
+  mapCard:     { backgroundColor: C.card, borderRadius: 16, height: 130, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  mapCardText: { fontSize: 14, fontWeight: '600', color: C.text },
+  mapCardSub:  { fontSize: 12, color: C.textMuted },
+
+  newsCard:  { backgroundColor: C.card, borderRadius: 14, padding: 12, flexDirection: 'row', gap: 12, borderWidth: 1, borderColor: C.border },
+  newsThumb: { width: 72, height: 72, borderRadius: 10, backgroundColor: C.card2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  newsBody:  { flex: 1, justifyContent: 'center' },
+  newsTitle: { fontSize: 13, fontWeight: '600', color: C.text, lineHeight: 18, marginBottom: 6 },
+  newsMeta:  { fontSize: 11, color: C.textMuted },
+
+  feedCard:      { backgroundColor: C.card, borderRadius: 14, padding: 12, flexDirection: 'row', gap: 10, borderWidth: 1, borderColor: C.border },
+  feedAvatar:    { width: 38, height: 38, borderRadius: 19, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' },
+  feedAvatarTxt: { fontSize: 15, fontWeight: '800', color: '#fff' },
+  feedTop:       { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
+  feedAuthor:    { fontSize: 13, fontWeight: '700', color: C.text },
+  feedTime:      { fontSize: 11, color: C.textMuted },
+  feedContent:   { fontSize: 12, color: C.textSub, lineHeight: 17, marginBottom: 6 },
+  feedMeta:      { flexDirection: 'row', alignItems: 'center' },
+  feedMetaTxt:   { fontSize: 11, color: C.textMuted, marginLeft: 4 },
+
+  emptyFeed:    { backgroundColor: C.card, borderRadius: 14, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: C.border },
+  emptyFeedTxt: { fontSize: 13, color: C.textMuted },
+});

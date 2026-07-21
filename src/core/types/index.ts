@@ -41,11 +41,15 @@ export interface EVVehicle {
   make: string;
   model: string;
   year: number;
+  color?: string;
   batteryCapacityKwh: number;
   rangeKm: number;
   connectorTypes: ConnectorType[];
   efficiencyKwhPer100km: number;
   maxChargeRateKw: number;
+  lastChargedAt?: string;   // ISO timestamp
+  lastServicedAt?: string;  // ISO date string
+  nextServiceKm?: number;
 }
 
 export interface TripStop {

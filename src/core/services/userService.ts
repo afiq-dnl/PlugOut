@@ -11,11 +11,15 @@ export async function saveVehicle(userId: string, vehicle: EVVehicle): Promise<v
     make:                     vehicle.make,
     model:                    vehicle.model,
     year:                     vehicle.year,
+    color:                    vehicle.color ?? null,
     battery_capacity_kwh:     vehicle.batteryCapacityKwh,
     range_km:                 vehicle.rangeKm,
     efficiency_kwh_per_100km: vehicle.efficiencyKwhPer100km,
     max_charge_rate_kw:       vehicle.maxChargeRateKw,
     connector_types:          vehicle.connectorTypes,
+    last_charged_at:          vehicle.lastChargedAt ?? null,
+    last_serviced_at:         vehicle.lastServicedAt ?? null,
+    next_service_km:          vehicle.nextServiceKm ?? null,
   });
   if (error) { logger.error('saveVehicle', error); throw error; }
 }
@@ -36,11 +40,15 @@ export async function fetchVehicle(userId: string): Promise<EVVehicle | null> {
     make:                   data.make,
     model:                  data.model,
     year:                   data.year,
+    color:                  data.color ?? undefined,
     batteryCapacityKwh:     data.battery_capacity_kwh,
     rangeKm:                data.range_km,
     efficiencyKwhPer100km:  data.efficiency_kwh_per_100km,
     maxChargeRateKw:        data.max_charge_rate_kw,
     connectorTypes:         data.connector_types,
+    lastChargedAt:          data.last_charged_at ?? undefined,
+    lastServicedAt:         data.last_serviced_at ?? undefined,
+    nextServiceKm:          data.next_service_km ?? undefined,
   };
 }
 
