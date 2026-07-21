@@ -22,6 +22,12 @@ interface NewsItem {
   url: string;
 }
 
+const MOCK_NEARBY = [
+  { name: 'ChargEV @ The Curve',          distance: '0.8 km',  type: 'DC 50 kW',  available: 2, total: 2 },
+  { name: 'GENTARI @ Tropicana City',      distance: '1.4 km',  type: 'DC 60 kW',  available: 0, total: 2 },
+  { name: 'TNB Recharger @ Atria PJ',     distance: '2.1 km',  type: 'AC 22 kW',  available: 1, total: 4 },
+];
+
 const PLACEHOLDER_NEWS: NewsItem[] = [
   {
     title: 'Miti: EV import policy revised after tax incentives end, RM200,000 CIF threshold set',
@@ -173,20 +179,39 @@ export function HomeScreen({ onNavigate }: Props) {
           ))}
         </View>
 
-        {/* ── Smart Navigation ── */}
+        {/* ── Nearby Chargers ── */}
         <View style={s.section}>
           <View style={s.sectionRow}>
-            <Text style={s.sectionTitle}>Smart Navigation</Text>
+            <Text style={s.sectionTitle}>Nearby Chargers</Text>
             <TouchableOpacity onPress={() => onNavigate('Navigation')} style={s.viewAllRow}>
               <Text style={s.viewAll}>View Map</Text>
               <Feather name="chevron-right" size={13} color={C.green} />
             </TouchableOpacity>
           </View>
-          <TouchableOpacity style={s.mapCard} onPress={() => onNavigate('Navigation')} activeOpacity={0.85}>
-            <Feather name="navigation" size={32} color={C.green} />
-            <Text style={s.mapCardText}>Find chargers & plan your route</Text>
-            <Text style={s.mapCardSub}>Tap to open navigation</Text>
-          </TouchableOpacity>
+          {MOCK_NEARBY.map((c, i) => {
+            const avail  = c.available > 0;
+            const color  = avail ? C.green : C.red;
+            const status = avail ? `${c.available}/${c.total} free` : 'Full';
+            return (
+              <TouchableOpacity
+                key={i}
+                style={[s.chargerRow, i > 0 && { marginTop: 8 }]}
+                onPress={() => onNavigate('Navigation')}
+                activeOpacity={0.8}
+              >
+                <View style={[s.chargerIconWrap, { backgroundColor: color + '22' }]}>
+                  <Feather name="zap" size={16} color={color} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.chargerName} numberOfLines={1}>{c.name}</Text>
+                  <Text style={s.chargerMeta}>{c.type} · {c.distance}</Text>
+                </View>
+                <View style={[s.availPill, { backgroundColor: color + '22' }]}>
+                  <Text style={[s.availTxt, { color }]}>{status}</Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         {/* ── EV News ── */}
@@ -302,9 +327,12 @@ const s = StyleSheet.create({
   viewAllRow:  { flexDirection: 'row', alignItems: 'center', gap: 2 },
   viewAll:     { fontSize: 13, color: C.green, fontWeight: '600' },
 
-  mapCard:     { backgroundColor: C.card, borderRadius: 16, height: 130, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  mapCardText: { fontSize: 14, fontWeight: '600', color: C.text },
-  mapCardSub:  { fontSize: 12, color: C.textMuted },
+  chargerRow:     { backgroundColor: C.card, borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: C.border },
+  chargerIconWrap:{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  chargerName:    { fontSize: 13, fontWeight: '600', color: C.text, marginBottom: 2 },
+  chargerMeta:    { fontSize: 11, color: C.textMuted },
+  availPill:      { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
+  availTxt:       { fontSize: 11, fontWeight: '700' },
 
   newsCard:  { backgroundColor: C.card, borderRadius: 14, padding: 12, flexDirection: 'row', gap: 12, borderWidth: 1, borderColor: C.border },
   newsThumb: { width: 72, height: 72, borderRadius: 10, backgroundColor: C.card2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },

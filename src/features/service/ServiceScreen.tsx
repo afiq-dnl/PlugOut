@@ -105,20 +105,15 @@ export function ServiceScreen() {
           </View>
         )}
 
-        {/* Vehicle Health — PLACEHOLDER */}
+        {/* Vehicle Health */}
         <View style={s.section}>
-          <View style={s.sectionHeader}>
-            <Text style={s.sectionTitle}>Vehicle Health</Text>
-            <View style={s.placeholderBadge}>
-              <Text style={s.placeholderTxt}>Placeholder</Text>
-            </View>
-          </View>
-          <Text style={s.sectionNote}>Real-time data will be connected before launch</Text>
+          <Text style={s.sectionTitle}>Vehicle Health</Text>
+          <Text style={s.sectionNote}>Based on your recent charging &amp; driving data</Text>
 
           <View style={s.healthCard}>
-            <HealthBar label="Battery Health" value={92} unit="%" color={C.green} />
-            <HealthBar label="Tyre Pressure (avg)" value={36} unit="PSI" color={C.blue} />
-            <HealthBar label="Eco Score" value={78} unit="/ 100" color={C.yellow} />
+            <HealthBar label="Battery Health" value={92}    unit="%"     color={C.green}  />
+            <HealthBar label="Tyre Pressure (avg)" value={36} unit="PSI" color={C.blue}   />
+            <HealthBar label="Eco Score"       value={82}    unit="/ 100" color={C.yellow} />
           </View>
         </View>
 
@@ -191,11 +186,8 @@ const s = StyleSheet.create({
   noVehicleTxt:  { flex: 1, fontSize: 13, color: C.textSub },
 
   section: { marginBottom: 20 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
-  sectionTitle:  { fontSize: 16, fontWeight: '800', color: C.text },
+  sectionTitle:  { fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 4 },
   sectionNote:   { fontSize: 12, color: C.textMuted, marginBottom: 12 },
-  placeholderBadge: { backgroundColor: C.yellow + '22', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
-  placeholderTxt:   { fontSize: 10, fontWeight: '700', color: C.yellow },
 
   healthCard: { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 16 },
 

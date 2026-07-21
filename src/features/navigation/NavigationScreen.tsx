@@ -23,6 +23,14 @@ const FILTERS = [
   { key: 'mall',  label: 'Town / Mall' },
 ] as const;
 
+const QUICK_DEST: { label: string; coordinates: { latitude: number; longitude: number } }[] = [
+  { label: 'KLCC',           coordinates: { latitude: 3.1578,  longitude: 101.7123 } },
+  { label: 'Mid Valley',     coordinates: { latitude: 3.1173,  longitude: 101.6773 } },
+  { label: 'Sunway Pyramid', coordinates: { latitude: 3.0726,  longitude: 101.6065 } },
+  { label: 'Pavilion KL',    coordinates: { latitude: 3.1489,  longitude: 101.7133 } },
+  { label: 'KLIA',           coordinates: { latitude: 2.7456,  longitude: 101.7072 } },
+];
+
 type FilterKey = typeof FILTERS[number]['key'];
 
 function fmtMin(min: number): string {
@@ -232,6 +240,25 @@ export function NavigationScreen() {
             </TouchableOpacity>
           ))}
         </ScrollView>
+
+        {/* Quick destinations — only show when no destination selected */}
+        {!destination && (
+          <View style={s.quickWrap}>
+            <Text style={s.quickLabel}>Quick destinations</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.quickRow}>
+              {QUICK_DEST.map(d => (
+                <TouchableOpacity
+                  key={d.label}
+                  style={s.quickChip}
+                  onPress={() => handleSelect({ label: d.label, coordinates: d.coordinates })}
+                >
+                  <Feather name="map-pin" size={11} color={C.green} />
+                  <Text style={s.quickChipTxt}>{d.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
       </SafeAreaView>
 
       {/* Bottom panel — shown when route is calculated */}
@@ -351,6 +378,12 @@ const s = StyleSheet.create({
 
   filtersScroll:   { flexGrow: 0 },
   filtersContent:  { gap: 8 },
+
+  quickWrap:    { backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.border, paddingVertical: 10, paddingLeft: 12, paddingRight: 0 },
+  quickLabel:   { fontSize: 11, fontWeight: '600', color: C.textMuted, marginBottom: 8 },
+  quickRow:     { gap: 8, paddingRight: 12 },
+  quickChip:    { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: C.surface, borderRadius: 20, borderWidth: 1, borderColor: C.border },
+  quickChipTxt: { fontSize: 12, fontWeight: '600', color: C.text },
   chip:            { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
   chipActive:      { backgroundColor: C.green, borderColor: C.green },
   chipTxt:         { fontSize: 13, fontWeight: '600', color: C.textSub },
