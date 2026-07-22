@@ -74,11 +74,14 @@ function CarHeroImage({ make, model }: { make: string; model: string }) {
 
 // ─── Main screen ──────────────────────────────────────────────────────────────
 
-export function ServiceScreen() {
+interface Props { onNavigateToProfile: () => void }
+
+export function ServiceScreen({ onNavigateToProfile }: Props) {
   const vehicle    = useStore(s => s.vehicle);
   const batteryPct = useStore(s => s.batteryPct);
 
   function handleTile(label: string) {
+    if (label === 'Charging History') { onNavigateToProfile(); return; }
     Alert.alert(label, 'Coming soon — this feature will be available before launch.');
   }
 
@@ -130,17 +133,19 @@ export function ServiceScreen() {
           </View>
         )}
 
-        {/* Vehicle Health */}
-        <View style={s.section}>
-          <Text style={s.sectionTitle}>Vehicle Health</Text>
-          <Text style={s.sectionNote}>Based on your recent charging &amp; driving data</Text>
+        {/* Vehicle Health — only shown when a vehicle is registered */}
+        {vehicle && (
+          <View style={s.section}>
+            <Text style={s.sectionTitle}>Vehicle Health</Text>
+            <Text style={s.sectionNote}>Based on your recent charging &amp; driving data</Text>
 
-          <View style={s.healthCard}>
-            <HealthBar label="Battery Health" value={92}    unit="%"     color={C.green}  />
-            <HealthBar label="Tyre Pressure (avg)" value={36} unit="PSI" color={C.blue}   />
-            <HealthBar label="Eco Score"       value={82}    unit="/ 100" color={C.yellow} />
+            <View style={s.healthCard}>
+              <HealthBar label="Battery Level"      value={batteryPct} unit="%"     color={C.green}  />
+              <HealthBar label="Tyre Pressure (avg)" value={36}        unit="PSI"   color={C.blue}   />
+              <HealthBar label="Eco Score"           value={82}        unit="/ 100" color={C.yellow} />
+            </View>
           </View>
-        </View>
+        )}
 
         {/* Service Tiles */}
         <View style={s.section}>

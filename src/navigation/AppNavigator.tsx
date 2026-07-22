@@ -8,8 +8,9 @@ import { CommunityScreen } from '../features/community/CommunityScreen';
 import { DashboardScreen } from '../features/profile/DashboardScreen';
 import { AuthScreen } from '../features/auth/AuthScreen';
 import { useStore } from '../core/store';
+import { useLocation } from '../core/hooks/useLocation';
+import { useNearbyChargers } from '../core/hooks/useNearbyChargers';
 import { C } from '../theme/colors';
-import { MOCK_VEHICLE, MOCK_BATTERY_PCT, MOCK_SESSIONS } from '../core/mock/seedData';
 
 export type AppTab = 'Home' | 'Navigation' | 'Service' | 'Community' | 'Profile';
 
@@ -24,28 +25,18 @@ const TABS: { key: AppTab; icon: React.ComponentProps<typeof Feather>['name']; l
 export function AppNavigator() {
   const [activeTab, setActiveTab] = useState<AppTab>('Home');
 
-  const profile            = useStore(s => s.profile);
-  const profileLoaded      = useStore(s => s.profileLoaded);
-  const loadProfile        = useStore(s => s.loadProfile);
-  const vehicle            = useStore(s => s.vehicle);
-  const chargingSessions   = useStore(s => s.chargingSessions);
-  const setVehicle         = useStore(s => s.setVehicle);
-  const setBatteryPct      = useStore(s => s.setBatteryPct);
-  const addChargingSession = useStore(s => s.addChargingSession);
+  const profile         = useStore(s => s.profile);
+  const profileLoaded   = useStore(s => s.profileLoaded);
+  const loadProfile     = useStore(s => s.loadProfile);
+  const loadBatteryPct  = useStore(s => s.loadBatteryPct);
 
-  useEffect(() => { loadProfile(); }, []);
+  useLocation();
+  useNearbyChargers();
 
-  // Seed mock data once after login so the app looks complete for demos
   useEffect(() => {
-    if (!profile) return;
-    if (!vehicle) {
-      setVehicle(MOCK_VEHICLE);
-      setBatteryPct(MOCK_BATTERY_PCT);
-    }
-    if (chargingSessions.length === 0) {
-      MOCK_SESSIONS.forEach(session => addChargingSession(session));
-    }
-  }, [profile]);
+    loadProfile();
+    loadBatteryPct();
+  }, []);
 
   if (!profileLoaded) {
     return (
@@ -65,7 +56,7 @@ export function AppNavigator() {
     switch (activeTab) {
       case 'Home':       return <HomeScreen onNavigate={setActiveTab} />;
       case 'Navigation': return <NavigationScreen />;
-      case 'Service':    return <ServiceScreen />;
+      case 'Service':    return <ServiceScreen onNavigateToProfile={() => setActiveTab('Profile')} />;
       case 'Community':  return <CommunityScreen />;
       case 'Profile':    return <DashboardScreen />;
     }

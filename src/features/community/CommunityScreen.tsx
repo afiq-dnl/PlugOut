@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
-  ScrollView, FlatList,
+  ScrollView, Modal, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getThreads } from '../../core/services/forumService';
-import { ForumThread } from '../../core/types';
+import { useStore } from '../../core/store';
+import { getThreads, createThread } from '../../core/services/forumService';
+import { ForumThread, ForumCategory } from '../../core/types';
 import { C } from '../../theme/colors';
 
 // ─── Static placeholder data ──────────────────────────────────────────────────
@@ -110,16 +111,59 @@ const tc = StyleSheet.create({
 
 // ─── Main screen ──────────────────────────────────────────────────────────────
 
+const CATEGORIES: { key: ForumCategory; label: string }[] = [
+  { key: 'general',        label: 'General' },
+  { key: 'charging_tips',  label: 'Charging Tips' },
+  { key: 'range_anxiety',  label: 'Range' },
+  { key: 'local_updates',  label: 'Local Updates' },
+  { key: 'hardware',       label: 'Hardware' },
+];
+
 export function CommunityScreen() {
+  const profile = useStore(s => s.profile);
+  const vehicle = useStore(s => s.vehicle);
+
   const [activeTab, setActiveTab] = useState<Tab>('All');
   const [threads, setThreads] = useState<ForumThread[]>([]);
 
-  useEffect(() => {
+  const [composeOpen, setComposeOpen] = useState(false);
+  const [postTitle,   setPostTitle]   = useState('');
+  const [postBody,    setPostBody]    = useState('');
+  const [postCat,     setPostCat]     = useState<ForumCategory>('general');
+  const [posting,     setPosting]     = useState(false);
+
+  function loadThreads() {
     getThreads().then(all => {
       const sorted = [...all].sort((a, b) => (b.upvotes + b.replyCount) - (a.upvotes + a.replyCount));
       setThreads(sorted);
     }).catch(() => {});
-  }, []);
+  }
+
+  useEffect(() => { loadThreads(); }, []);
+
+  async function handlePost() {
+    if (!postTitle.trim() || !postBody.trim()) return;
+    if (!profile) return;
+    setPosting(true);
+    try {
+      await createThread({
+        title: postTitle.trim(),
+        content: postBody.trim(),
+        category: postCat,
+        authorId: profile.id ?? 'anon',
+        authorName: profile.name ?? 'Anonymous',
+        reputationTags: vehicle ? [`${vehicle.make} ${vehicle.model} Owner`] : [],
+        vehicleTag: vehicle ? `${vehicle.make} ${vehicle.model}` : undefined,
+      });
+      setPostTitle('');
+      setPostBody('');
+      setPostCat('general');
+      setComposeOpen(false);
+      loadThreads();
+    } finally {
+      setPosting(false);
+    }
+  }
 
   const topThread   = threads[0] ?? null;
   const allThreads  = threads;
@@ -130,10 +174,59 @@ export function CommunityScreen() {
       {/* Header */}
       <View style={s.topBar}>
         <Text style={s.header}>Community</Text>
-        <TouchableOpacity style={s.composeBtn}>
+        <TouchableOpacity style={s.composeBtn} onPress={() => setComposeOpen(true)}>
           <Feather name="edit-2" size={16} color={C.green} />
         </TouchableOpacity>
       </View>
+
+      {/* Compose Modal */}
+      <Modal visible={composeOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setComposeOpen(false)}>
+        <KeyboardAvoidingView style={cm.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <View style={cm.header}>
+            <TouchableOpacity onPress={() => setComposeOpen(false)}>
+              <Text style={cm.cancel}>Cancel</Text>
+            </TouchableOpacity>
+            <Text style={cm.title}>New Post</Text>
+            <TouchableOpacity onPress={handlePost} disabled={posting || !postTitle.trim() || !postBody.trim()}>
+              {posting
+                ? <ActivityIndicator color={C.green} />
+                : <Text style={[cm.post, (!postTitle.trim() || !postBody.trim()) && { opacity: 0.4 }]}>Post</Text>
+              }
+            </TouchableOpacity>
+          </View>
+          <ScrollView style={cm.scroll} contentContainerStyle={cm.content} keyboardShouldPersistTaps="handled">
+            <TextInput
+              style={cm.titleInput}
+              placeholder="What's on your mind? (title)"
+              placeholderTextColor={C.textMuted}
+              value={postTitle}
+              onChangeText={setPostTitle}
+              maxLength={120}
+            />
+            <TextInput
+              style={cm.bodyInput}
+              placeholder="Share your experience, tip, or question…"
+              placeholderTextColor={C.textMuted}
+              value={postBody}
+              onChangeText={setPostBody}
+              multiline
+              textAlignVertical="top"
+            />
+            <Text style={cm.catLabel}>Category</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={cm.catRow}>
+              {CATEGORIES.map(cat => (
+                <TouchableOpacity
+                  key={cat.key}
+                  style={[cm.catChip, postCat === cat.key && cm.catChipActive]}
+                  onPress={() => setPostCat(cat.key)}
+                >
+                  <Text style={[cm.catTxt, postCat === cat.key && cm.catTxtActive]}>{cat.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </Modal>
 
       {/* Tabs */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.tabsScroll} contentContainerStyle={s.tabsContent}>
@@ -367,4 +460,22 @@ const s = StyleSheet.create({
 
   clubRow:    { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14, marginBottom: 10 },
   clubRowIcon:{ width: 44, height: 44, borderRadius: 12, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
+});
+
+const cm = StyleSheet.create({
+  root:       { flex: 1, backgroundColor: C.bg },
+  header:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderBottomWidth: 1, borderBottomColor: C.border },
+  cancel:     { fontSize: 15, color: C.textSub },
+  title:      { fontSize: 16, fontWeight: '700', color: C.text },
+  post:       { fontSize: 15, fontWeight: '700', color: C.green },
+  scroll:     { flex: 1 },
+  content:    { padding: 16 },
+  titleInput: { fontSize: 17, fontWeight: '600', color: C.text, borderBottomWidth: 1, borderBottomColor: C.border, paddingVertical: 12, marginBottom: 12 },
+  bodyInput:  { fontSize: 14, color: C.text, minHeight: 120, lineHeight: 22, marginBottom: 20 },
+  catLabel:   { fontSize: 12, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 },
+  catRow:     { gap: 8, paddingBottom: 8 },
+  catChip:    { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
+  catChipActive:{ backgroundColor: C.green, borderColor: C.green },
+  catTxt:     { fontSize: 13, fontWeight: '600', color: C.textSub },
+  catTxtActive: { color: '#fff' },
 });

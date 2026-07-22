@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
-  TouchableOpacity, Image, ActivityIndicator,
+  TouchableOpacity, Image, ActivityIndicator, Alert, Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useStore } from '../../core/store';
 import { getThreads } from '../../core/services/forumService';
 import { ForumThread } from '../../core/types';
+import { haversineKm } from '../../core/utils';
 import { C } from '../../theme/colors';
 import { getCarImageUrl, getBrandColor } from '../../core/utils/carImages';
 
@@ -23,28 +24,6 @@ interface NewsItem {
   url: string;
 }
 
-const MOCK_NEARBY = [
-  { name: 'ChargEV @ The Curve',          distance: '0.8 km',  type: 'DC 50 kW',  available: 2, total: 2 },
-  { name: 'GENTARI @ Tropicana City',      distance: '1.4 km',  type: 'DC 60 kW',  available: 0, total: 2 },
-  { name: 'TNB Recharger @ Atria PJ',     distance: '2.1 km',  type: 'AC 22 kW',  available: 1, total: 4 },
-];
-
-const PLACEHOLDER_NEWS: NewsItem[] = [
-  {
-    title: 'Miti: EV import policy revised after tax incentives end, RM200,000 CIF threshold set',
-    source: { name: 'The Star' },
-    publishedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
-    image: null,
-    url: '',
-  },
-  {
-    title: 'Malaysia Aims To Deploy 30,000 EV Chargers Nationwide By 2030',
-    source: { name: 'BFM' },
-    publishedAt: new Date(Date.now() - 2 * 86_400_000).toISOString(),
-    image: null,
-    url: '',
-  },
-];
 
 function timeAgo(dateStr: string | number): string {
   const diff = Date.now() - (typeof dateStr === 'number' ? dateStr : new Date(dateStr).getTime());
@@ -68,17 +47,17 @@ function CarImage({ make, model, style }: { make: string; model: string; style: 
   const uri = getCarImageUrl(make, model);
 
   return (
-    <View style={[style, { overflow: 'hidden', backgroundColor: brandColor + '33' }]}>
+    <View style={[style, { overflow: 'hidden', backgroundColor: brandColor + '22' }]}>
       {!failed ? (
         <Image
           source={{ uri }}
           style={StyleSheet.absoluteFill}
-          resizeMode="cover"
+          resizeMode="contain"
           onError={() => setFailed(true)}
         />
       ) : (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: brandColor + '33' }}>
-          <Text style={{ fontSize: 11, fontWeight: '800', color: brandColor, letterSpacing: 1 }}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontSize: 18, fontWeight: '800', color: brandColor, letterSpacing: 2 }}>
             {make.slice(0, 3).toUpperCase()}
           </Text>
         </View>
@@ -88,11 +67,13 @@ function CarImage({ make, model, style }: { make: string; model: string; style: 
 }
 
 export function HomeScreen({ onNavigate }: Props) {
-  const profile    = useStore(s => s.profile);
-  const vehicle    = useStore(s => s.vehicle);
-  const batteryPct = useStore(s => s.batteryPct);
+  const profile        = useStore(s => s.profile);
+  const vehicle        = useStore(s => s.vehicle);
+  const batteryPct     = useStore(s => s.batteryPct);
+  const nearbyChargers = useStore(s => s.nearbyChargers);
+  const userLocation   = useStore(s => s.userLocation);
 
-  const [news,        setNews]        = useState<NewsItem[]>(PLACEHOLDER_NEWS);
+  const [news,        setNews]        = useState<NewsItem[]>([]);
   const [newsLoading, setNewsLoading] = useState(false);
   const [threads,     setThreads]     = useState<ForumThread[]>([]);
 
@@ -121,7 +102,7 @@ export function HomeScreen({ onNavigate }: Props) {
   const QUICK: { label: string; icon: string; color: string; onPress: () => void }[] = [
     { label: 'Find Charger', icon: 'zap',          color: C.green,   onPress: () => onNavigate('Navigation') },
     { label: 'Plan Route',   icon: 'navigation',   color: C.blue,    onPress: () => onNavigate('Navigation') },
-    { label: 'Emergency',    icon: 'alert-circle', color: C.red,     onPress: () => {} },
+    { label: 'Emergency',    icon: 'alert-circle', color: C.red,     onPress: () => Alert.alert('Emergency Contacts', 'Police: 999\nFire / Ambulance: 994\nPLUS Hotline: 1-800-88-0000', [{ text: 'Call 999', onPress: () => Linking.openURL('tel:999') }, { text: 'Close', style: 'cancel' }]) },
     { label: 'Book Service', icon: 'tool',         color: C.yellow,  onPress: () => onNavigate('Service') },
   ];
 
@@ -143,16 +124,17 @@ export function HomeScreen({ onNavigate }: Props) {
         {/* ── Vehicle Card ── */}
         {vehicle ? (
           <View style={s.vehicleCard}>
-            <View style={s.vehicleTop}>
-              <CarImage make={vehicle.make} model={vehicle.model} style={s.carBox} />
+            <View style={s.vehicleBody}>
+              <CarImage make={vehicle.make} model={vehicle.model} style={s.carPanel} />
               <View style={s.vehicleRight}>
+                <Text style={s.vehicleYear}>{vehicle.year}{vehicle.color ? ` · ${vehicle.color}` : ''}</Text>
                 <Text style={s.vehicleName} numberOfLines={1}>
-                  {[vehicle.color, vehicle.make, vehicle.model, vehicle.year].filter(Boolean).join(' ')}
+                  {vehicle.make} {vehicle.model}
                 </Text>
                 <View style={s.batteryRow}>
                   <Text style={s.batteryBig}>{batteryPct}%</Text>
                   <View>
-                    <Text style={s.rangeKm}>{estRangeKm}km</Text>
+                    <Text style={s.rangeKm}>{estRangeKm} km</Text>
                     <Text style={s.rangeLabel}>Est. Range</Text>
                   </View>
                 </View>
@@ -212,30 +194,48 @@ export function HomeScreen({ onNavigate }: Props) {
               <Feather name="chevron-right" size={13} color={C.green} />
             </TouchableOpacity>
           </View>
-          {MOCK_NEARBY.map((c, i) => {
-            const avail  = c.available > 0;
-            const color  = avail ? C.green : C.red;
-            const status = avail ? `${c.available}/${c.total} free` : 'Full';
-            return (
-              <TouchableOpacity
-                key={i}
-                style={[s.chargerRow, i > 0 && { marginTop: 8 }]}
-                onPress={() => onNavigate('Navigation')}
-                activeOpacity={0.8}
-              >
-                <View style={[s.chargerIconWrap, { backgroundColor: color + '22' }]}>
-                  <Feather name="zap" size={16} color={color} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.chargerName} numberOfLines={1}>{c.name}</Text>
-                  <Text style={s.chargerMeta}>{c.type} · {c.distance}</Text>
-                </View>
-                <View style={[s.availPill, { backgroundColor: color + '22' }]}>
-                  <Text style={[s.availTxt, { color }]}>{status}</Text>
-                </View>
-              </TouchableOpacity>
-            );
-          })}
+          {nearbyChargers.length === 0 ? (
+            <TouchableOpacity style={s.chargerRow} onPress={() => onNavigate('Navigation')} activeOpacity={0.8}>
+              <View style={[s.chargerIconWrap, { backgroundColor: C.textMuted + '22' }]}>
+                <Feather name="zap-off" size={16} color={C.textMuted} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.chargerName}>Finding chargers near you…</Text>
+                <Text style={s.chargerMeta}>Tap to open the map</Text>
+              </View>
+            </TouchableOpacity>
+          ) : (
+            nearbyChargers.slice(0, 3).map((c, i) => {
+              const availCount = c.connectors.filter(cn => cn.status === 'available').reduce((s, cn) => s + cn.count, 0);
+              const totalCount = c.connectors.reduce((s, cn) => s + cn.count, 0);
+              const topConn    = c.connectors[0];
+              const typeLabel  = topConn ? `${topConn.type} · ${topConn.powerKw} kW` : c.network ?? 'Charger';
+              const distKm     = userLocation ? haversineKm(userLocation, c.coordinates) : null;
+              const distLabel  = distKm != null ? (distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(1)} km`) : '—';
+              const avail  = availCount > 0;
+              const color  = avail ? C.green : c.status === 'offline' ? C.textMuted : C.red;
+              const status = avail ? `${availCount}/${totalCount} free` : c.status === 'offline' ? 'Offline' : 'Full';
+              return (
+                <TouchableOpacity
+                  key={c.id}
+                  style={[s.chargerRow, i > 0 && { marginTop: 8 }]}
+                  onPress={() => onNavigate('Navigation')}
+                  activeOpacity={0.8}
+                >
+                  <View style={[s.chargerIconWrap, { backgroundColor: color + '22' }]}>
+                    <Feather name="zap" size={16} color={color} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.chargerName} numberOfLines={1}>{c.name}</Text>
+                    <Text style={s.chargerMeta}>{typeLabel} · {distLabel}</Text>
+                  </View>
+                  <View style={[s.availPill, { backgroundColor: color + '22' }]}>
+                    <Text style={[s.availTxt, { color }]}>{status}</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })
+          )}
         </View>
 
         {/* ── EV News ── */}
@@ -247,10 +247,21 @@ export function HomeScreen({ onNavigate }: Props) {
               <Feather name="chevron-right" size={13} color={C.green} />
             </View>
           </View>
-          {newsLoading
-            ? <ActivityIndicator color={C.green} style={{ paddingVertical: 24 }} />
-            : news.map((item, i) => (
-              <View key={i} style={[s.newsCard, i > 0 && { marginTop: 8 }]}>
+          {newsLoading ? (
+            <ActivityIndicator color={C.green} style={{ paddingVertical: 24 }} />
+          ) : news.length === 0 ? (
+            <View style={s.newsEmpty}>
+              <Feather name="wifi-off" size={20} color={C.textMuted} />
+              <Text style={s.newsEmptyTxt}>No news available — add a GNews API key to enable</Text>
+            </View>
+          ) : (
+            news.map((item, i) => (
+              <TouchableOpacity
+                key={i}
+                style={[s.newsCard, i > 0 && { marginTop: 8 }]}
+                activeOpacity={0.8}
+                onPress={() => item.url ? Linking.openURL(item.url).catch(() => {}) : undefined}
+              >
                 <View style={s.newsThumb}>
                   {item.image
                     ? <Image source={{ uri: item.image }} style={StyleSheet.absoluteFill} />
@@ -261,9 +272,9 @@ export function HomeScreen({ onNavigate }: Props) {
                   <Text style={s.newsTitle} numberOfLines={2}>{item.title}</Text>
                   <Text style={s.newsMeta}>{item.source.name} · {timeAgo(item.publishedAt)}</Text>
                 </View>
-              </View>
+              </TouchableOpacity>
             ))
-          }
+          )}
         </View>
 
         {/* ── Community Feed ── */}
@@ -317,19 +328,20 @@ const s = StyleSheet.create({
   name:     { fontSize: 22, fontWeight: '800', color: C.text },
   bell:     { width: 40, height: 40, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
 
-  vehicleCard:  { backgroundColor: C.card, borderRadius: 18, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: C.border },
-  vehicleTop:   { flexDirection: 'row', gap: 14, marginBottom: 14 },
-  carBox:       { width: 90, height: 90, borderRadius: 14, overflow: 'hidden' },
-  vehicleRight: { flex: 1, justifyContent: 'center' },
-  vehicleName:  { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 8 },
-  batteryRow:   { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 },
-  batteryBig:   { fontSize: 32, fontWeight: '800', color: C.text },
+  vehicleCard:  { backgroundColor: C.card, borderRadius: 18, marginBottom: 16, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
+  vehicleBody:  { flexDirection: 'row', minHeight: 140 },
+  carPanel:     { width: '44%' },
+  vehicleRight: { flex: 1, justifyContent: 'center', padding: 14, paddingLeft: 12 },
+  vehicleYear:  { fontSize: 11, color: C.textMuted, marginBottom: 4 },
+  vehicleName:  { fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 10 },
+  batteryRow:   { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
+  batteryBig:   { fontSize: 34, fontWeight: '800', color: C.text },
   rangeKm:      { fontSize: 18, fontWeight: '700', color: C.textSub },
   rangeLabel:   { fontSize: 10, color: C.textMuted },
   bar:          { height: 6, borderRadius: 3, backgroundColor: C.border, overflow: 'hidden' },
   barFill:      { height: '100%', borderRadius: 3 },
 
-  vehicleFooter: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.border, paddingTop: 12 },
+  vehicleFooter: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.border, paddingVertical: 12, paddingHorizontal: 14 },
   vehicleStat:   { flex: 1, alignItems: 'center' },
   statLabel:     { fontSize: 10, color: C.textMuted, marginBottom: 3 },
   statVal:       { fontSize: 11, fontWeight: '600', color: C.textSub },
@@ -375,4 +387,7 @@ const s = StyleSheet.create({
 
   emptyFeed:    { backgroundColor: C.card, borderRadius: 14, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: C.border },
   emptyFeedTxt: { fontSize: 13, color: C.textMuted },
+
+  newsEmpty:    { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: C.border },
+  newsEmptyTxt: { flex: 1, fontSize: 12, color: C.textMuted, lineHeight: 17 },
 });

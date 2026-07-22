@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { EVCharger, EVVehicle, PlannedTrip, ChargingSession, Coordinates, TyreShop } from '../types';
 import { GeoResult } from '../services/geocodingService';
 import { RouteStep } from '../services/routeService';
@@ -6,6 +7,8 @@ import { signOut as supabaseSignOut } from '../services/authService';
 import { supabase } from '../services/supabase';
 import { fetchVehicle, saveVehicle, saveChargingSession, fetchChargingSessions } from '../services/userService';
 import { logger } from '../logger';
+
+const BATTERY_PCT_KEY = '@ev_navigator/battery_pct';
 
 export interface UserProfile {
   id?: string;   // Supabase user id
@@ -27,6 +30,7 @@ interface EVNavigatorState {
   batteryPct: number;
   setVehicle: (v: EVVehicle) => void;
   setBatteryPct: (pct: number) => void;
+  loadBatteryPct: () => Promise<void>;
 
   // Location
   userLocation: Coordinates | null;
@@ -141,7 +145,19 @@ export const useStore = create<EVNavigatorState>((set, get) => ({
       saveVehicle(profile.id, vehicle).catch((e) => logger.error('saveVehicle', e));
     }
   },
-  setBatteryPct: (batteryPct) => set({ batteryPct }),
+  setBatteryPct: (batteryPct) => {
+    set({ batteryPct });
+    AsyncStorage.setItem(BATTERY_PCT_KEY, String(batteryPct)).catch(() => {});
+  },
+  loadBatteryPct: async () => {
+    try {
+      const stored = await AsyncStorage.getItem(BATTERY_PCT_KEY);
+      if (stored !== null) {
+        const pct = parseFloat(stored);
+        if (!isNaN(pct)) set({ batteryPct: Math.min(100, Math.max(0, pct)) });
+      }
+    } catch { /* no-op */ }
+  },
 
   // ── Location ─────────────────────────────────────────────────────────────────
   userLocation: null,

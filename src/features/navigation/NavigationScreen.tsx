@@ -1,19 +1,17 @@
 import React, { useRef, useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, TextInput,
-  ActivityIndicator, ScrollView, Keyboard, Platform,
+  ActivityIndicator, ScrollView, Keyboard, Platform, Linking, Alert,
 } from 'react-native';
 import MapView, { Marker, Polyline, PROVIDER_DEFAULT } from 'react-native-maps';
 import { Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../../core/store';
-import { useLocation } from '../../core/hooks/useLocation';
-import { useNearbyChargers } from '../../core/hooks/useNearbyChargers';
 import { searchPlaces, GeoResult } from '../../core/services/geocodingService';
 import { analyzeRoute, SmartRouteAnalysis } from '../../core/services/smartRouteService';
 import { getRoute } from '../../core/services/routeService';
 import { Coordinates } from '../../core/types';
-import { DEFAULT_REGION } from '../../core/constants';
+import { DEFAULT_REGION, STATUS_COLORS } from '../../core/constants';
 import { C } from '../../theme/colors';
 
 const FILTERS = [
@@ -63,9 +61,6 @@ const bi = StyleSheet.create({
 
 export function NavigationScreen() {
   const mapRef = useRef<MapView>(null);
-
-  useLocation();
-  useNearbyChargers();
 
   const userLocation   = useStore(s => s.userLocation);
   const vehicle        = useStore(s => s.vehicle);
@@ -145,6 +140,30 @@ export function NavigationScreen() {
     ? analysis.durationMin + (analysis.suggestion?.chargingMin ?? 0)
     : 0;
 
+  // Filter chargers by active connector type chips
+  const visibleChargers = nearbyChargers.filter(c => {
+    // If neither CCS nor Type2 is active, show all
+    const hasConnectorFilter = activeFilters.has('ccs') || activeFilters.has('type2');
+    if (!hasConnectorFilter) return true;
+    return c.connectors.some(con => {
+      if (activeFilters.has('ccs')   && con.type === 'CCS')   return true;
+      if (activeFilters.has('type2') && con.type === 'Type2') return true;
+      return false;
+    });
+  });
+
+  function handleStartNavigation() {
+    if (!destination) return;
+    const { latitude, longitude } = destination.coordinates;
+    const label = encodeURIComponent(destination.label);
+    // Try Apple Maps on iOS, fallback to Google Maps
+    const appleUrl  = `maps://maps.apple.com/?daddr=${latitude},${longitude}&q=${label}`;
+    const googleUrl = `https://maps.google.com/?q=${latitude},${longitude}`;
+    Linking.canOpenURL(appleUrl)
+      .then(can => Linking.openURL(can ? appleUrl : googleUrl))
+      .catch(() => Alert.alert('Cannot open maps', 'Please open your maps app manually.'));
+  }
+
   return (
     <View style={s.root}>
       {/* Map */}
@@ -157,6 +176,15 @@ export function NavigationScreen() {
         showsMyLocationButton={false}
         customMapStyle={MAP_STYLE}
       >
+        {/* Nearby charger markers */}
+        {visibleChargers.map(c => (
+          <Marker key={c.id} coordinate={c.coordinates} onPress={() => setDestination({ label: c.name, coordinates: c.coordinates })}>
+            <View style={[s.chargerMarker, { backgroundColor: STATUS_COLORS[c.status] }]}>
+              <Feather name="zap" size={10} color="#fff" />
+            </View>
+          </Marker>
+        ))}
+
         {destination && (
           <Marker
             coordinate={destination.coordinates}
@@ -187,7 +215,7 @@ export function NavigationScreen() {
             <View style={s.dot} />
             <Text style={s.originText}>My Location</Text>
             <TouchableOpacity style={s.swapBtn} onPress={() => {}}>
-              <Feather name="arrow-up-down" size={14} color={C.textSub} />
+              <Feather name="refresh-cw" size={14} color={C.textSub} />
             </TouchableOpacity>
           </View>
           <View style={s.inputDivider} />
@@ -336,7 +364,7 @@ export function NavigationScreen() {
               </View>
 
               {/* Start Navigation CTA */}
-              <TouchableOpacity style={s.startBtn}>
+              <TouchableOpacity style={s.startBtn} onPress={handleStartNavigation}>
                 <Text style={s.startBtnTxt}>Start Navigation</Text>
               </TouchableOpacity>
             </>
@@ -389,6 +417,7 @@ const s = StyleSheet.create({
   chipTxt:         { fontSize: 13, fontWeight: '600', color: C.textSub },
   chipTxtActive:   { color: '#fff' },
 
+  chargerMarker: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.6)' },
   stopMarker: { width: 26, height: 26, borderRadius: 13, backgroundColor: C.yellow, alignItems: 'center', justifyContent: 'center' },
 
   bottomPanel: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: 1, borderColor: C.border, padding: 16, paddingBottom: Platform.OS === 'ios' ? 30 : 16 },

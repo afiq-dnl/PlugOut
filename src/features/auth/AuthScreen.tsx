@@ -144,8 +144,8 @@ export function AuthScreen() {
             <Text style={a.cardTitle}>Vehicle Setup</Text>
             <Text style={a.cardSub}>Step 2 of 2 — you can update this later in Profile</Text>
 
-            <Field icon="truck" placeholder="Make (e.g. BYD)" value={vMake} onChange={setVMake} />
-            <Field icon="car"   placeholder="Model (e.g. Atto 3)" value={vModel} onChange={setVModel} />
+            <Field icon="truck"  placeholder="Make (e.g. BYD)" value={vMake} onChange={setVMake} />
+            <Field icon="truck" placeholder="Model (e.g. Atto 3)" value={vModel} onChange={setVModel} />
 
             <View style={a.row}>
               <View style={{ flex: 1 }}>
@@ -243,7 +243,7 @@ export function AuthScreen() {
             <Field icon="user" placeholder="Full name" value={name} onChange={setName} autoCapitalize="words" />
           )}
 
-          <Field icon="mail" placeholder="Email address" value={email} onChange={setEmail} keyboardType="email-address" autoCapitalize="none" />
+          <Field icon="mail" placeholder="Email address" value={email} onChange={setEmail} keyboardType="email-address" autoCapitalize="none" autoFocus />
 
           {/* Password row — manual to handle show/hide */}
           <View style={a.inputWrap}>
@@ -256,6 +256,8 @@ export function AuthScreen() {
               onChangeText={setPassword}
               secureTextEntry={!showPass}
               autoCapitalize="none"
+              returnKeyType="go"
+              onSubmitEditing={handleSubmit}
             />
             <TouchableOpacity onPress={() => setShowPass(v => !v)} style={{ padding: 4 }}>
               <Feather name={showPass ? 'eye-off' : 'eye'} size={16} color={C.textMuted} />
@@ -294,7 +296,7 @@ export function AuthScreen() {
 // ─── Small reusable field ─────────────────────────────────────────────────────
 
 function Field({
-  icon, placeholder, value, onChange, keyboardType, autoCapitalize,
+  icon, placeholder, value, onChange, keyboardType, autoCapitalize, autoFocus,
 }: {
   icon: React.ComponentProps<typeof Feather>['name'];
   placeholder: string;
@@ -302,6 +304,7 @@ function Field({
   onChange: (v: string) => void;
   keyboardType?: 'default' | 'email-address' | 'number-pad';
   autoCapitalize?: 'none' | 'words' | 'sentences';
+  autoFocus?: boolean;
 }) {
   return (
     <View style={a.inputWrap}>
@@ -314,6 +317,7 @@ function Field({
         onChangeText={onChange}
         keyboardType={keyboardType ?? 'default'}
         autoCapitalize={autoCapitalize ?? 'sentences'}
+        autoFocus={autoFocus}
       />
     </View>
   );
