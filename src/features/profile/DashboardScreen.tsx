@@ -10,154 +10,272 @@ import { useStore } from '../../core/store';
 import { C } from '../../theme/colors';
 import { ConnectorType, EVVehicle } from '../../core/types';
 import { uuidv4 } from '../../core/utils';
+import { MALAYSIAN_EVS, EVBrand, EVModelSpec } from '../../core/data/malaysianEVs';
 
-// ─── Vehicle setup modal ──────────────────────────────────────────────────────
+// ─── Vehicle picker modal ─────────────────────────────────────────────────────
 
-const CONNECTOR_OPTIONS: ConnectorType[] = ['CCS', 'Type2', 'CHAdeMO'];
+type PickerStep = 'brand' | 'model' | 'details';
+const CONNECTORS: ConnectorType[] = ['CCS', 'Type2', 'CHAdeMO'];
 
-function VehicleModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+interface VehicleModalProps {
+  visible: boolean;
+  onClose: () => void;
+}
+
+function VehicleModal({ visible, onClose }: VehicleModalProps) {
   const setVehicle    = useStore(s => s.setVehicle);
   const setBatteryPct = useStore(s => s.setBatteryPct);
-  const profile       = useStore(s => s.profile);
 
-  const [make,       setMake]       = useState('');
-  const [model,      setModel]      = useState('');
-  const [year,       setYear]       = useState(String(new Date().getFullYear()));
-  const [color,      setColor]      = useState('');
-  const [batteryKwh, setBatteryKwh] = useState('');
-  const [batteryPct, setBatteryPctLocal] = useState('80');
-  const [connectors, setConnectors] = useState<ConnectorType[]>(['CCS']);
-  const [saving,     setSaving]     = useState(false);
+  const [step,    setStep]    = useState<PickerStep>('brand');
+  const [brand,   setBrand]   = useState<EVBrand | null>(null);
+  const [spec,    setSpec]    = useState<EVModelSpec | null>(null);
+  const [year,    setYear]    = useState('');
+  const [color,   setColor]   = useState('');
+  const [pctStr,  setPctStr]  = useState('80');
+  const [conns,   setConns]   = useState<ConnectorType[]>(['CCS']);
+  const [saving,  setSaving]  = useState(false);
 
-  function toggleConnector(c: ConnectorType) {
-    setConnectors(prev => prev.includes(c) ? prev.filter(x => x !== c) : [...prev, c]);
+  function reset() {
+    setStep('brand'); setBrand(null); setSpec(null);
+    setYear(''); setColor(''); setPctStr('80'); setConns(['CCS']);
+  }
+
+  function handleClose() { reset(); onClose(); }
+
+  function pickBrand(b: EVBrand) {
+    setBrand(b);
+    setSpec(null);
+    setStep('model');
+  }
+
+  function pickModel(m: EVModelSpec) {
+    setSpec(m);
+    setYear(String(m.year));
+    setConns([...m.connectors]);
+    setStep('details');
+  }
+
+  function toggleConn(c: ConnectorType) {
+    setConns(prev => prev.includes(c) ? prev.filter(x => x !== c) : [...prev, c]);
   }
 
   async function handleSave() {
-    if (!make.trim() || !model.trim()) {
-      Alert.alert('Required', 'Please enter vehicle make and model.');
-      return;
-    }
+    if (!brand || !spec) return;
     setSaving(true);
     try {
-      const id  = uuidv4();
-      const kwh = parseFloat(batteryKwh) || 60;
-      const pct = Math.min(100, Math.max(0, parseFloat(batteryPct) || 80));
+      const pct = Math.min(100, Math.max(0, parseFloat(pctStr) || 80));
       const vehicle: EVVehicle = {
-        id,
-        make:                   make.trim(),
-        model:                  model.trim(),
-        year:                   parseInt(year, 10) || new Date().getFullYear(),
+        id:                     uuidv4(),
+        make:                   brand.make,
+        model:                  spec.model,
+        year:                   parseInt(year, 10) || spec.year,
         color:                  color.trim() || undefined,
-        batteryCapacityKwh:     kwh,
-        rangeKm:                Math.round(kwh * 6),
-        efficiencyKwhPer100km:  Math.round(10000 / 6) / 100,
-        maxChargeRateKw:        50,
-        connectorTypes:         connectors.length > 0 ? connectors : ['CCS'],
+        batteryCapacityKwh:     spec.batteryKwh,
+        rangeKm:                spec.rangeKm,
+        efficiencyKwhPer100km:  Math.round((spec.batteryKwh / spec.rangeKm) * 100 * 10) / 10,
+        maxChargeRateKw:        spec.maxChargeKw,
+        connectorTypes:         conns.length ? conns : spec.connectors,
         lastChargedAt:          new Date().toISOString(),
       };
       setVehicle(vehicle);
       setBatteryPct(pct);
-      onClose();
+      handleClose();
     } finally {
       setSaving(false);
     }
   }
 
+  // ── Header back logic ─────────────────────────────────────────────────────
+  function handleBack() {
+    if (step === 'model')   { setStep('brand'); }
+    if (step === 'details') { setStep('model'); }
+  }
+
+  const title = step === 'brand' ? 'Select Brand' : step === 'model' ? `${brand?.make} Models` : 'Confirm Details';
+  const canGoBack = step !== 'brand';
+
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={m.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
-          {/* Header */}
-          <View style={m.header}>
-            <Text style={m.title}>Add Vehicle</Text>
-            <TouchableOpacity onPress={onClose} style={m.closeBtn}>
-              <Feather name="x" size={20} color={C.text} />
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
+      <SafeAreaView style={m.root} edges={['top', 'bottom']}>
+
+        {/* Header */}
+        <View style={m.header}>
+          {canGoBack ? (
+            <TouchableOpacity onPress={handleBack} style={m.backBtn}>
+              <Feather name="arrow-left" size={18} color={C.text} />
             </TouchableOpacity>
-          </View>
+          ) : <View style={m.backBtn} />}
+          <Text style={m.title}>{title}</Text>
+          <TouchableOpacity onPress={handleClose} style={m.closeBtn}>
+            <Feather name="x" size={18} color={C.text} />
+          </TouchableOpacity>
+        </View>
 
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={m.content} keyboardShouldPersistTaps="handled">
-            <Field icon="truck"           placeholder="Make (e.g. BYD)"        value={make}       onChange={setMake} autoFocus />
-            <Field icon="truck"           placeholder="Model (e.g. Atto 3)"     value={model}      onChange={setModel} />
-
-            <View style={m.row}>
-              <View style={{ flex: 1 }}>
-                <Field icon="calendar"    placeholder="Year"                    value={year}       onChange={setYear} keyboardType="number-pad" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Field icon="droplet"     placeholder="Color (optional)"        value={color}      onChange={setColor} />
-              </View>
-            </View>
-
-            <Field icon="battery-charging" placeholder="Battery capacity (kWh, e.g. 60)" value={batteryKwh} onChange={setBatteryKwh} keyboardType="number-pad" />
-            <Field icon="percent"          placeholder="Current battery % (e.g. 80)"      value={batteryPct} onChange={setBatteryPctLocal} keyboardType="number-pad" />
-
-            <Text style={m.fieldLabel}>Connector Type(s)</Text>
-            <View style={m.chips}>
-              {CONNECTOR_OPTIONS.map(c => (
-                <TouchableOpacity
-                  key={c}
-                  style={[m.chip, connectors.includes(c) && m.chipActive]}
-                  onPress={() => toggleConnector(c)}
-                >
-                  <Text style={[m.chipTxt, connectors.includes(c) && m.chipTxtActive]}>{c}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <TouchableOpacity style={m.saveBtn} onPress={handleSave} disabled={saving} activeOpacity={0.85}>
-              {saving
-                ? <ActivityIndicator color="#fff" size="small" />
-                : <>
-                    <Feather name="check-circle" size={16} color="#fff" />
-                    <Text style={m.saveBtnTxt}>Save Vehicle</Text>
-                  </>
-              }
-            </TouchableOpacity>
+        {/* ── Step 1: Brand grid ── */}
+        {step === 'brand' && (
+          <ScrollView contentContainerStyle={m.brandGrid} showsVerticalScrollIndicator={false}>
+            {MALAYSIAN_EVS.map(b => (
+              <TouchableOpacity key={b.make} style={m.brandCard} onPress={() => pickBrand(b)} activeOpacity={0.75}>
+                <View style={[m.brandDot, { backgroundColor: b.color + '33', borderColor: b.color + '55' }]}>
+                  <Text style={[m.brandInitial, { color: b.color }]}>{b.make.slice(0, 3).toUpperCase()}</Text>
+                </View>
+                <Text style={m.brandName}>{b.make}</Text>
+                <Text style={m.brandCount}>{b.models.length} model{b.models.length !== 1 ? 's' : ''}</Text>
+              </TouchableOpacity>
+            ))}
           </ScrollView>
-        </SafeAreaView>
-      </KeyboardAvoidingView>
+        )}
+
+        {/* ── Step 2: Model list ── */}
+        {step === 'model' && brand && (
+          <ScrollView contentContainerStyle={m.modelList} showsVerticalScrollIndicator={false}>
+            {brand.models.map(mdl => (
+              <TouchableOpacity key={mdl.model} style={m.modelRow} onPress={() => pickModel(mdl)} activeOpacity={0.75}>
+                <View style={{ flex: 1 }}>
+                  <Text style={m.modelName}>{mdl.model}</Text>
+                  <Text style={m.modelMeta}>{mdl.year} · {mdl.batteryKwh} kWh · {mdl.rangeKm} km range</Text>
+                </View>
+                <View style={m.modelBadge}>
+                  <Feather name="zap" size={11} color={C.green} />
+                  <Text style={m.modelBadgeTxt}>{mdl.maxChargeKw} kW</Text>
+                </View>
+                <Feather name="chevron-right" size={16} color={C.textMuted} style={{ marginLeft: 8 }} />
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        )}
+
+        {/* ── Step 3: Details form ── */}
+        {step === 'details' && brand && spec && (
+          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+            <ScrollView contentContainerStyle={m.detailsContent} keyboardShouldPersistTaps="handled">
+
+              {/* Summary chip */}
+              <View style={[m.summaryChip, { borderColor: brand.color + '55', backgroundColor: brand.color + '18' }]}>
+                <View style={[m.summaryDot, { backgroundColor: brand.color }]} />
+                <Text style={[m.summaryText, { color: brand.color }]}>{brand.make} {spec.model}</Text>
+                <TouchableOpacity onPress={() => setStep('brand')} style={m.changeBrandBtn}>
+                  <Text style={m.changeBrandTxt}>Change</Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Auto-filled specs (read-only) */}
+              <View style={m.specsRow}>
+                <View style={m.specBox}>
+                  <Text style={m.specVal}>{spec.batteryKwh}</Text>
+                  <Text style={m.specLabel}>kWh</Text>
+                </View>
+                <View style={m.specBox}>
+                  <Text style={m.specVal}>{spec.rangeKm}</Text>
+                  <Text style={m.specLabel}>km range</Text>
+                </View>
+                <View style={m.specBox}>
+                  <Text style={m.specVal}>{spec.maxChargeKw}</Text>
+                  <Text style={m.specLabel}>kW max</Text>
+                </View>
+              </View>
+
+              {/* Editable fields */}
+              <Text style={m.fieldGroupLabel}>Customise</Text>
+
+              <View style={m.row}>
+                <View style={{ flex: 1 }}>
+                  <Field icon="calendar" placeholder="Year" value={year} onChange={setYear} keyboardType="number-pad" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Field icon="droplet" placeholder="Color (optional)" value={color} onChange={setColor} />
+                </View>
+              </View>
+
+              <Field icon="percent" placeholder="Current battery % (e.g. 80)" value={pctStr} onChange={setPctStr} keyboardType="number-pad" />
+
+              <Text style={m.fieldGroupLabel}>Connector Type(s)</Text>
+              <View style={m.chips}>
+                {CONNECTORS.map(c => (
+                  <TouchableOpacity key={c} style={[m.chip, conns.includes(c) && m.chipActive]} onPress={() => toggleConn(c)}>
+                    <Text style={[m.chipTxt, conns.includes(c) && m.chipTxtActive]}>{c}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <TouchableOpacity style={m.saveBtn} onPress={handleSave} disabled={saving} activeOpacity={0.85}>
+                {saving
+                  ? <ActivityIndicator color="#fff" size="small" />
+                  : <><Feather name="check-circle" size={16} color="#fff" /><Text style={m.saveBtnTxt}>Save Vehicle</Text></>}
+              </TouchableOpacity>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        )}
+      </SafeAreaView>
     </Modal>
   );
 }
 
+// ─── Field helper ─────────────────────────────────────────────────────────────
+
 function Field({
-  icon, placeholder, value, onChange, keyboardType, autoFocus,
+  icon, placeholder, value, onChange, keyboardType,
 }: {
   icon: React.ComponentProps<typeof Feather>['name'];
-  placeholder: string;
-  value: string;
+  placeholder: string; value: string;
   onChange: (v: string) => void;
   keyboardType?: 'default' | 'number-pad';
-  autoFocus?: boolean;
 }) {
   return (
     <View style={m.inputWrap}>
       <Feather name={icon} size={15} color={C.textMuted} style={{ marginRight: 9 }} />
       <TextInput
-        style={m.input}
-        placeholder={placeholder}
-        placeholderTextColor={C.textMuted}
-        value={value}
-        onChangeText={onChange}
-        keyboardType={keyboardType ?? 'default'}
-        autoCapitalize="none"
-        autoFocus={autoFocus}
+        style={m.input} placeholder={placeholder} placeholderTextColor={C.textMuted}
+        value={value} onChangeText={onChange}
+        keyboardType={keyboardType ?? 'default'} autoCapitalize="none"
       />
     </View>
   );
 }
 
+// ─── Modal styles ─────────────────────────────────────────────────────────────
+
 const m = StyleSheet.create({
   root:       { flex: 1, backgroundColor: C.bg },
-  header:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: C.border },
-  title:      { fontSize: 18, fontWeight: '800', color: C.text },
+  header:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.border },
+  title:      { fontSize: 16, fontWeight: '800', color: C.text },
+  backBtn:    { width: 34, height: 34, borderRadius: 10, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
   closeBtn:   { width: 34, height: 34, borderRadius: 10, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
-  content:    { padding: 20, gap: 12 },
+
+  // Brand grid
+  brandGrid:  { flexDirection: 'row', flexWrap: 'wrap', padding: 12, gap: 10 },
+  brandCard:  { width: '30%', backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14, alignItems: 'center', gap: 6 },
+  brandDot:   { width: 46, height: 46, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  brandInitial:{ fontSize: 13, fontWeight: '800', letterSpacing: 0.5 },
+  brandName:  { fontSize: 12, fontWeight: '700', color: C.text, textAlign: 'center' },
+  brandCount: { fontSize: 10, color: C.textMuted, textAlign: 'center' },
+
+  // Model list
+  modelList:  { padding: 12, gap: 8 },
+  modelRow:   { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14 },
+  modelName:  { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 3 },
+  modelMeta:  { fontSize: 12, color: C.textMuted },
+  modelBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: C.greenDim, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
+  modelBadgeTxt:{ fontSize: 11, fontWeight: '700', color: C.green },
+
+  // Details form
+  detailsContent: { padding: 16, gap: 12 },
+  summaryChip:    { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 10 },
+  summaryDot:     { width: 8, height: 8, borderRadius: 4 },
+  summaryText:    { flex: 1, fontSize: 14, fontWeight: '700' },
+  changeBrandBtn: { paddingHorizontal: 10, paddingVertical: 4, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 8 },
+  changeBrandTxt: { fontSize: 12, fontWeight: '600', color: C.textMuted },
+
+  specsRow:   { flexDirection: 'row', gap: 8 },
+  specBox:    { flex: 1, backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12, alignItems: 'center' },
+  specVal:    { fontSize: 18, fontWeight: '800', color: C.text, marginBottom: 2 },
+  specLabel:  { fontSize: 11, color: C.textMuted },
+
+  fieldGroupLabel: { fontSize: 11, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 1 },
+
   row:        { flexDirection: 'row', gap: 10 },
   inputWrap:  { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, paddingHorizontal: 12, height: 48 },
   input:      { flex: 1, fontSize: 14, color: C.text },
-  fieldLabel: { fontSize: 12, fontWeight: '600', color: C.textSub },
   chips:      { flexDirection: 'row', gap: 8 },
   chip:       { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
   chipActive: { backgroundColor: C.green, borderColor: C.green },
@@ -167,7 +285,7 @@ const m = StyleSheet.create({
   saveBtnTxt: { fontSize: 15, fontWeight: '700', color: '#fff' },
 });
 
-// ─── Main screen ──────────────────────────────────────────────────────────────
+// ─── Dashboard screen ─────────────────────────────────────────────────────────
 
 export function DashboardScreen() {
   const profile    = useStore(s => s.profile);
@@ -183,25 +301,17 @@ export function DashboardScreen() {
   const co2Saved  = totalKwh * 0.21;
 
   const initials = profile?.name
-    .split(' ')
-    .map(w => w[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase() ?? '?';
+    .split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase() ?? '?';
 
   const joinedDate = profile?.createdAt
     ? new Date(profile.createdAt).toLocaleDateString('en-MY', { day: 'numeric', month: 'long', year: 'numeric' })
     : '';
 
   function handleSignOut() {
-    Alert.alert(
-      'Sign out',
-      'This will clear your profile from this device. Your data is safely stored in the cloud.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Sign out', style: 'destructive', onPress: () => signOut() },
-      ],
-    );
+    Alert.alert('Sign out', 'This will clear your profile from this device. Your data is safely stored in the cloud.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign out', style: 'destructive', onPress: () => signOut() },
+    ]);
   }
 
   return (
@@ -210,9 +320,7 @@ export function DashboardScreen() {
 
         {/* Profile card */}
         <View style={s.profileCard}>
-          <View style={s.avatar}>
-            <Text style={s.avatarText}>{initials}</Text>
-          </View>
+          <View style={s.avatar}><Text style={s.avatarText}>{initials}</Text></View>
           <View style={{ flex: 1 }}>
             <Text style={s.profileName}>{profile?.name}</Text>
             <Text style={s.profileEmail}>{profile?.email}</Text>
@@ -234,10 +342,7 @@ export function DashboardScreen() {
               <Text style={s.vehicleSub}>{batteryPct}% · ~{Math.round(vehicle.rangeKm * batteryPct / 100)} km range</Text>
             </View>
             <View style={s.batteryBar}>
-              <View style={[s.batteryFill, {
-                width: `${batteryPct}%` as any,
-                backgroundColor: batteryPct > 20 ? C.green : C.red,
-              }]} />
+              <View style={[s.batteryFill, { width: `${batteryPct}%` as any, backgroundColor: batteryPct > 20 ? C.green : C.red }]} />
             </View>
             <TouchableOpacity style={s.editVehicleBtn} onPress={() => setVehicleModalVisible(true)}>
               <Feather name="edit-2" size={14} color={C.textMuted} />
@@ -251,34 +356,25 @@ export function DashboardScreen() {
           </TouchableOpacity>
         )}
 
-        {/* Stats */}
+        {/* Lifetime stats */}
         <Text style={s.sectionTitle}>Lifetime Stats</Text>
         <View style={s.statsGrid}>
-          <View style={[s.statCard, { borderColor: C.green + '30', backgroundColor: C.green + '0a' }]}>
-            <Feather name="zap" size={16} color={C.green} style={{ marginBottom: 8 }} />
-            <Text style={s.statValue}>{sessions.length > 0 ? totalKwh.toFixed(1) : '—'}</Text>
-            <Text style={s.statUnit}>kWh charged</Text>
-          </View>
-          <View style={[s.statCard, { borderColor: C.blue + '30', backgroundColor: C.blue + '0a' }]}>
-            <Feather name="dollar-sign" size={16} color={C.blue} style={{ marginBottom: 8 }} />
-            <Text style={s.statValue}>{sessions.length > 0 ? `RM ${totalCost.toFixed(2)}` : '—'}</Text>
-            <Text style={s.statUnit}>total spent</Text>
-          </View>
-          <View style={[s.statCard, { borderColor: C.yellow + '30', backgroundColor: C.yellow + '0a' }]}>
-            <Feather name="clock" size={16} color={C.yellow} style={{ marginBottom: 8 }} />
-            <Text style={s.statValue}>{sessions.length > 0 ? sessions.length : '—'}</Text>
-            <Text style={s.statUnit}>sessions</Text>
-          </View>
-          <View style={[s.statCard, { borderColor: C.textSub + '30', backgroundColor: C.textSub + '0a' }]}>
-            <Feather name="wind" size={16} color={C.textSub} style={{ marginBottom: 8 }} />
-            <Text style={s.statValue}>{sessions.length > 0 ? `${co2Saved.toFixed(1)} kg` : '—'}</Text>
-            <Text style={s.statUnit}>CO₂ saved</Text>
-          </View>
+          {[
+            { icon: 'zap',         color: C.green,   val: sessions.length > 0 ? totalKwh.toFixed(1)         : '—', unit: 'kWh charged' },
+            { icon: 'dollar-sign', color: C.blue,    val: sessions.length > 0 ? `RM ${totalCost.toFixed(2)}`  : '—', unit: 'total spent' },
+            { icon: 'clock',       color: C.yellow,  val: sessions.length > 0 ? String(sessions.length)      : '—', unit: 'sessions' },
+            { icon: 'wind',        color: C.textSub, val: sessions.length > 0 ? `${co2Saved.toFixed(1)} kg`   : '—', unit: 'CO₂ saved' },
+          ].map(stat => (
+            <View key={stat.unit} style={[s.statCard, { borderColor: stat.color + '30', backgroundColor: stat.color + '0a' }]}>
+              <Feather name={stat.icon as any} size={16} color={stat.color} style={{ marginBottom: 8 }} />
+              <Text style={s.statValue}>{stat.val}</Text>
+              <Text style={s.statUnit}>{stat.unit}</Text>
+            </View>
+          ))}
         </View>
 
         {/* Charging history */}
         <Text style={s.sectionTitle}>Charging History</Text>
-
         {sessions.length === 0 ? (
           <View style={s.emptyBox}>
             <Feather name="zap-off" size={32} color={C.textMuted} style={{ marginBottom: 12 }} />
@@ -289,9 +385,7 @@ export function DashboardScreen() {
           sessions.map(sess => (
             <View key={sess.id} style={s.sessionCard}>
               <View style={s.sessionLeft}>
-                <View style={s.sessionIcon}>
-                  <Feather name="zap" size={14} color={C.green} />
-                </View>
+                <View style={s.sessionIcon}><Feather name="zap" size={14} color={C.green} /></View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.sessionName} numberOfLines={1}>{sess.chargerName}</Text>
                   <Text style={s.sessionDetail}>
@@ -312,18 +406,20 @@ export function DashboardScreen() {
   );
 }
 
+// ─── Dashboard styles ─────────────────────────────────────────────────────────
+
 const s = StyleSheet.create({
   safe:    { flex: 1, backgroundColor: C.bg },
   scroll:  { flex: 1 },
   content: { padding: 16, paddingBottom: 48 },
 
-  profileCard:  { backgroundColor: C.card, borderRadius: 16, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 12, borderWidth: 1, borderColor: C.border },
-  avatar:       { width: 52, height: 52, borderRadius: 26, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' },
-  avatarText:   { fontSize: 18, fontWeight: '800', color: '#fff' },
-  profileName:  { fontSize: 16, fontWeight: '700', color: C.text, marginBottom: 2 },
-  profileEmail: { fontSize: 12, color: C.textMuted, marginBottom: 2 },
-  profileJoined:{ fontSize: 11, color: C.textMuted },
-  signOutBtn:   { width: 36, height: 36, borderRadius: 10, backgroundColor: C.red + '15', borderWidth: 1, borderColor: C.red + '25', alignItems: 'center', justifyContent: 'center' },
+  profileCard:   { backgroundColor: C.card, borderRadius: 16, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 12, borderWidth: 1, borderColor: C.border },
+  avatar:        { width: 52, height: 52, borderRadius: 26, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' },
+  avatarText:    { fontSize: 18, fontWeight: '800', color: '#fff' },
+  profileName:   { fontSize: 16, fontWeight: '700', color: C.text, marginBottom: 2 },
+  profileEmail:  { fontSize: 12, color: C.textMuted, marginBottom: 2 },
+  profileJoined: { fontSize: 11, color: C.textMuted },
+  signOutBtn:    { width: 36, height: 36, borderRadius: 10, backgroundColor: C.red + '15', borderWidth: 1, borderColor: C.red + '25', alignItems: 'center', justifyContent: 'center' },
 
   vehicleCard:    { backgroundColor: C.card, borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 24, borderWidth: 1, borderColor: C.border },
   vehicleIconBox: { width: 38, height: 38, borderRadius: 10, backgroundColor: C.greenDim, alignItems: 'center', justifyContent: 'center' },
@@ -333,8 +429,8 @@ const s = StyleSheet.create({
   batteryFill:    { height: '100%', borderRadius: 4 },
   editVehicleBtn: { width: 32, height: 32, borderRadius: 8, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
 
-  noVehicleCard: { backgroundColor: C.card, borderRadius: 14, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 24, borderWidth: 1, borderColor: C.greenMuted },
-  noVehicleText: { fontSize: 14, fontWeight: '600', color: C.text },
+  noVehicleCard:  { backgroundColor: C.card, borderRadius: 14, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 24, borderWidth: 1, borderColor: C.greenMuted },
+  noVehicleText:  { fontSize: 14, fontWeight: '600', color: C.text },
 
   sectionTitle: { fontSize: 11, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 12 },
 
@@ -347,10 +443,10 @@ const s = StyleSheet.create({
   emptyText: { fontSize: 15, fontWeight: '700', color: C.textMuted, marginBottom: 6 },
   emptySub:  { fontSize: 12, color: C.textMuted, textAlign: 'center', paddingHorizontal: 24, lineHeight: 18 },
 
-  sessionCard:  { backgroundColor: C.card, borderRadius: 12, padding: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, borderWidth: 1, borderColor: C.border },
-  sessionLeft:  { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, marginRight: 8 },
-  sessionIcon:  { width: 34, height: 34, borderRadius: 9, backgroundColor: C.greenDim, alignItems: 'center', justifyContent: 'center' },
-  sessionName:  { fontSize: 13, fontWeight: '600', color: C.text, marginBottom: 2 },
-  sessionDetail:{ fontSize: 11, color: C.textMuted },
-  sessionCost:  { fontSize: 14, fontWeight: '700', color: C.green },
+  sessionCard:   { backgroundColor: C.card, borderRadius: 12, padding: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, borderWidth: 1, borderColor: C.border },
+  sessionLeft:   { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, marginRight: 8 },
+  sessionIcon:   { width: 34, height: 34, borderRadius: 9, backgroundColor: C.greenDim, alignItems: 'center', justifyContent: 'center' },
+  sessionName:   { fontSize: 13, fontWeight: '600', color: C.text, marginBottom: 2 },
+  sessionDetail: { fontSize: 11, color: C.textMuted },
+  sessionCost:   { fontSize: 14, fontWeight: '700', color: C.green },
 });

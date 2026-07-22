@@ -53,10 +53,14 @@ function Stars({ n }: { n: number }) {
   const full = Math.floor(n);
   const half = n - full >= 0.5;
   return (
-    <View style={{ flexDirection: 'row', gap: 2 }}>
+    <View style={{ flexDirection: 'row' }}>
       {Array.from({ length: 5 }, (_, i) => {
-        const color = i < full || (i === full && half) ? C.yellow : C.border;
-        return <Feather key={i} name="star" size={12} color={color} />;
+        const filled = i < full || (i === full && half);
+        return (
+          <Text key={i} style={{ fontSize: 14, color: filled ? C.yellow : C.border, lineHeight: 16 }}>
+            {filled ? '★' : '☆'}
+          </Text>
+        );
       })}
     </View>
   );

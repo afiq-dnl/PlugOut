@@ -76,7 +76,6 @@ export async function fetchNearbyChargers(
     const res = await axios.get(`${OCM_BASE_URL}/poi`, { params });
     return (res.data ?? []).map(mapOCMToCharger);
   } catch (error) {
-    logger.error('fetchNearbyChargers failed', error);
     throw error;
   }
 }
@@ -89,7 +88,6 @@ export async function fetchChargerById(id: string): Promise<EVCharger | null> {
     if (!res.data?.length) return null;
     return mapOCMToCharger(res.data[0]);
   } catch (error) {
-    logger.error('fetchChargerById failed', error);
     throw error;
   }
 }
