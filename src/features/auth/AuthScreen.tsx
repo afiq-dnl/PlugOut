@@ -7,6 +7,7 @@ import { Feather } from '@expo/vector-icons';
 import { signIn, signUp } from '../../core/services/authService';
 import { useStore } from '../../core/store';
 import { ConnectorType, EVVehicle } from '../../core/types';
+import { uuidv4 } from '../../core/utils';
 import { C } from '../../theme/colors';
 
 // ─── Vehicle step types ───────────────────────────────────────────────────────
@@ -17,7 +18,7 @@ function makeVehicle(userId: string, fields: {
   make: string; model: string; year: string; color: string;
   batteryKwh: string; connectors: ConnectorType[]; batteryPct: string;
 }): EVVehicle {
-  const id = `vehicle_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+  const id = uuidv4();
   const kwh = parseFloat(fields.batteryKwh) || 60;
   const pct = Math.min(100, Math.max(0, parseFloat(fields.batteryPct) || 80));
   const yr  = parseInt(fields.year, 10) || new Date().getFullYear();

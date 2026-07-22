@@ -1,5 +1,12 @@
 import { Coordinates } from '../types';
 
+export function uuidv4(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+  });
+}
+
 function deg2rad(d: number) { return d * (Math.PI / 180); }
 
 // Canonical haversine — atan2 form avoids floating-point edge cases near antipodal points.
