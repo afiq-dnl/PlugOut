@@ -104,7 +104,10 @@ function SectionLabel({ label }: { label: string }) {
 const m = StyleSheet.create({
   overlay:      { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
   sheet:        { backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingBottom: 36 },
-  handle:       { width: 40, height: 4, backgroundColor: C.border, borderRadius: 2, alignSelf: 'center', marginTop: 12, marginBottom: 20 },
+  sheetHeader:  { paddingTop: 12, paddingBottom: 4, alignItems: 'center' },
+  handle:       { width: 40, height: 4, backgroundColor: C.border, borderRadius: 2 },
+  closeRow:     { flexDirection: 'row', alignItems: 'center', marginBottom: 16, marginTop: 4 },
+  closeBtn:     { width: 32, height: 32, borderRadius: 16, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
   sheetTitle:   { fontSize: 20, fontWeight: '800', color: C.text, marginBottom: 4 },
   sheetSub:     { fontSize: 13, color: C.textMuted, marginBottom: 20 },
   sectionLabel: { fontSize: 11, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 1.1, marginBottom: 10, marginTop: 16 },
@@ -279,14 +282,23 @@ function ServiceBottomSheet({
     <Modal visible={type !== null} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={m.overlay} onPress={onClose}>
         <Pressable style={m.sheet} onPress={() => {}}>
-          <View style={m.handle} />
+          {/* Handle + close row — both dismiss the sheet */}
+          <TouchableOpacity style={m.sheetHeader} onPress={onClose} activeOpacity={0.7}>
+            <View style={m.handle} />
+          </TouchableOpacity>
+          <View style={m.closeRow}>
+            <View style={{ flex: 1 }} />
+            <TouchableOpacity style={m.closeBtn} onPress={onClose} activeOpacity={0.7} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+              <Feather name="x" size={18} color={C.textSub} />
+            </TouchableOpacity>
+          </View>
           <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             {type === 'SOS'           && <SOSContent />}
             {type === 'Workshop'      && <WorkshopContent />}
             {type === 'Tyre Services' && <TyreContent vehicleMake={vehicleMake} />}
             {type === 'Road Tax'      && <RoadTaxContent />}
             {type === 'Insurance'     && <InsuranceContent />}
-            <View style={{ height: 16 }} />
+            <View style={{ height: 24 }} />
           </ScrollView>
         </Pressable>
       </Pressable>
