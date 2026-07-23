@@ -19,7 +19,7 @@ export function useNearbyChargers(autoRefreshMs = 60_000) {
       logger.debug('Chargers fetched:', chargers.length);
       setNearbyChargers(chargers);
     } catch (error) {
-      logger.error('useNearbyChargers refresh failed', error);
+      logger.warn('useNearbyChargers refresh failed: ' + (error instanceof Error ? error.message : String(error)));
     }
   }, [userLocation, vehicle, setNearbyChargers]);
 
