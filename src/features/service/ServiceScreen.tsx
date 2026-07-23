@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
-  ScrollView, Alert, Image,
+  ScrollView, Alert, Image, Linking,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -81,8 +81,37 @@ export function ServiceScreen({ onNavigateToProfile }: Props) {
   const batteryPct = useStore(s => s.batteryPct);
 
   function handleTile(label: string) {
-    if (label === 'Charging History') { onNavigateToProfile(); return; }
-    Alert.alert(label, 'Coming soon — this feature will be available before launch.');
+    switch (label) {
+      case 'Charging History':
+        onNavigateToProfile();
+        break;
+      case 'SOS':
+        Alert.alert(
+          '🚨 Emergency Roadside',
+          'Choose who to contact:',
+          [
+            { text: 'PLUS Ronda (Highway)', onPress: () => Linking.openURL('tel:1800880000') },
+            { text: 'Police / Ambulance (999)', onPress: () => Linking.openURL('tel:999') },
+            { text: 'AAM Breakdown (1300228040)', onPress: () => Linking.openURL('tel:1300228040') },
+            { text: 'Cancel', style: 'cancel' },
+          ],
+        );
+        break;
+      case 'Workshop':
+        Linking.openURL('https://maps.google.com/?q=EV+service+centre+near+me');
+        break;
+      case 'Tyre Services':
+        Linking.openURL('https://maps.google.com/?q=tyre+shop+near+me');
+        break;
+      case 'Road Tax':
+        Linking.openURL('https://www.myeg.com.my/roadtax');
+        break;
+      case 'Insurance':
+        Linking.openURL('https://www.policysteet.com.my');
+        break;
+      default:
+        Alert.alert(label, 'Coming soon.');
+    }
   }
 
   return (
