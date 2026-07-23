@@ -104,12 +104,13 @@ function SectionLabel({ label }: { label: string }) {
 const m = StyleSheet.create({
   overlay:      { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
   sheet:        { backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingBottom: 36 },
-  sheetHeader:  { paddingTop: 12, paddingBottom: 4, alignItems: 'center' },
+  handleWrap:   { alignItems: 'center', paddingTop: 12, paddingBottom: 8 },
   handle:       { width: 40, height: 4, backgroundColor: C.border, borderRadius: 2 },
-  closeRow:     { flexDirection: 'row', alignItems: 'center', marginBottom: 16, marginTop: 4 },
-  closeBtn:     { width: 32, height: 32, borderRadius: 16, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
-  sheetTitle:   { fontSize: 20, fontWeight: '800', color: C.text, marginBottom: 4 },
-  sheetSub:     { fontSize: 13, color: C.textMuted, marginBottom: 20 },
+  titleRow:     { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 20 },
+  titleBlock:   { flex: 1 },
+  sheetTitle:   { fontSize: 20, fontWeight: '800', color: C.text, marginBottom: 3 },
+  sheetSub:     { fontSize: 13, color: C.textMuted },
+  closeBtn:     { width: 32, height: 32, borderRadius: 16, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
   sectionLabel: { fontSize: 11, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 1.1, marginBottom: 10, marginTop: 16 },
   row:          { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14, marginBottom: 8 },
   rowIcon:      { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
@@ -130,12 +131,19 @@ const m = StyleSheet.create({
 
 // ─── Modal content per service ─────────────────────────────────────────────────
 
+type ServiceType = 'SOS' | 'Workshop' | 'Tyre Services' | 'Road Tax' | 'Insurance';
+
+const SERVICE_META: Record<ServiceType, { title: string; sub: string }> = {
+  'SOS':          { title: 'Emergency Roadside',  sub: 'Tap a contact to call immediately' },
+  'Workshop':     { title: 'EV Workshops',        sub: 'Authorised service centres near you' },
+  'Tyre Services':{ title: 'Tyre Services',       sub: 'EV-rated tyres & pressure guide' },
+  'Road Tax':     { title: 'Road Tax Renewal',    sub: 'Renew your JPJ road tax in-person or online' },
+  'Insurance':    { title: 'EV Insurance',        sub: 'Comprehensive plans for electric vehicles' },
+};
+
 function SOSContent() {
   return (
     <>
-      <Text style={m.sheetTitle}>Emergency Roadside</Text>
-      <Text style={m.sheetSub}>Tap a contact to call immediately</Text>
-
       <SectionLabel label="Emergency Numbers" />
       <ModalRow icon="phone-call" color={C.red}    title="Police / Ambulance"        sub="999 · Available 24/7"               action={() => Linking.openURL('tel:999')}          actionLabel="Call" />
       <ModalRow icon="phone-call" color={C.red}    title="Bomba (Fire & Rescue)"     sub="994 · Available 24/7"               action={() => Linking.openURL('tel:994')}          actionLabel="Call" />
@@ -152,9 +160,6 @@ function SOSContent() {
 function WorkshopContent() {
   return (
     <>
-      <Text style={m.sheetTitle}>EV Workshops</Text>
-      <Text style={m.sheetSub}>Authorised service centres near you</Text>
-
       <SectionLabel label="Tesla" />
       <ModalRow icon="tool" color={C.red}    title="Tesla Service Center KL"   sub="Jalan Ampang, Kuala Lumpur"       action={() => Linking.openURL('tel:1800888818')} actionLabel="Call" />
 
@@ -177,9 +182,6 @@ function TyreContent({ vehicleMake }: { vehicleMake?: string }) {
   const isTesla = vehicleMake?.toLowerCase() === 'tesla';
   return (
     <>
-      <Text style={m.sheetTitle}>Tyre Services</Text>
-      <Text style={m.sheetSub}>EV-rated tyres & pressure guide</Text>
-
       <View style={m.badge}>
         <Feather name="info" size={12} color={C.green} />
         <Text style={m.badgeTxt}>EV tyres carry extra load — check pressure weekly</Text>
@@ -214,9 +216,6 @@ function RoadTaxContent() {
   ];
   return (
     <>
-      <Text style={m.sheetTitle}>Road Tax Renewal</Text>
-      <Text style={m.sheetSub}>Renew your JPJ road tax in-person or online</Text>
-
       <View style={m.badge}>
         <Feather name="tag" size={12} color={C.green} />
         <Text style={m.badgeTxt}>EV road tax exemption applies until 2025</Text>
@@ -244,9 +243,6 @@ function RoadTaxContent() {
 function InsuranceContent() {
   return (
     <>
-      <Text style={m.sheetTitle}>EV Insurance</Text>
-      <Text style={m.sheetSub}>Comprehensive plans for electric vehicles</Text>
-
       <View style={m.badge}>
         <Feather name="shield" size={12} color={C.green} />
         <Text style={m.badgeTxt}>EV plans cover battery, charging & road assist</Text>
@@ -273,25 +269,37 @@ function InsuranceContent() {
 
 // ─── Bottom-sheet wrapper ──────────────────────────────────────────────────────
 
-type ServiceType = 'SOS' | 'Workshop' | 'Tyre Services' | 'Road Tax' | 'Insurance';
-
 function ServiceBottomSheet({
   type, vehicleMake, onClose,
 }: { type: ServiceType | null; vehicleMake?: string; onClose: () => void }) {
+  const meta = type ? SERVICE_META[type] : null;
   return (
     <Modal visible={type !== null} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={m.overlay} onPress={onClose}>
         <Pressable style={m.sheet} onPress={() => {}}>
-          {/* Handle + close row — both dismiss the sheet */}
-          <TouchableOpacity style={m.sheetHeader} onPress={onClose} activeOpacity={0.7}>
+          {/* Drag handle — centred pill, tapping it also closes */}
+          <TouchableOpacity style={m.handleWrap} onPress={onClose} activeOpacity={0.6}>
             <View style={m.handle} />
           </TouchableOpacity>
-          <View style={m.closeRow}>
-            <View style={{ flex: 1 }} />
-            <TouchableOpacity style={m.closeBtn} onPress={onClose} activeOpacity={0.7} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-              <Feather name="x" size={18} color={C.textSub} />
-            </TouchableOpacity>
-          </View>
+
+          {/* Title + X on the same row */}
+          {meta && (
+            <View style={m.titleRow}>
+              <View style={m.titleBlock}>
+                <Text style={m.sheetTitle}>{meta.title}</Text>
+                <Text style={m.sheetSub}>{meta.sub}</Text>
+              </View>
+              <TouchableOpacity
+                style={m.closeBtn}
+                onPress={onClose}
+                activeOpacity={0.7}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Feather name="x" size={16} color={C.textSub} />
+              </TouchableOpacity>
+            </View>
+          )}
+
           <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             {type === 'SOS'           && <SOSContent />}
             {type === 'Workshop'      && <WorkshopContent />}
