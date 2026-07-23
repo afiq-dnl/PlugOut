@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
-  ScrollView, Alert, Image, Linking,
+  ScrollView, Modal, Image, Linking, Pressable,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,12 +12,12 @@ import { getCarImageUrl, getBrandColor } from '../../core/utils/carImages';
 // ─── Tile definitions ─────────────────────────────────────────────────────────
 
 const TILES = [
-  { icon: 'circle' as const, label: 'Tyre Services',     sub: 'Find EV-rated tyres',   color: C.blue   },
-  { icon: 'tool'   as const, label: 'Workshop',          sub: 'Nearby EV workshops',   color: C.yellow },
-  { icon: 'alert-triangle' as const, label: 'SOS',       sub: 'Emergency roadside',    color: C.red    },
-  { icon: 'shield' as const, label: 'Insurance',         sub: 'EV-specific plans',     color: C.green  },
-  { icon: 'file-text' as const, label: 'Road Tax',       sub: 'Renew online',          color: C.textSub },
-  { icon: 'zap'    as const, label: 'Charging History',  sub: 'Your sessions',         color: C.green  },
+  { icon: 'circle'         as const, label: 'Tyre Services',    sub: 'Find EV-rated tyres',  color: C.blue    },
+  { icon: 'tool'           as const, label: 'Workshop',         sub: 'Nearby EV workshops',  color: C.yellow  },
+  { icon: 'alert-triangle' as const, label: 'SOS',              sub: 'Emergency roadside',   color: C.red     },
+  { icon: 'shield'         as const, label: 'Insurance',        sub: 'EV-specific plans',    color: C.green   },
+  { icon: 'file-text'      as const, label: 'Road Tax',         sub: 'Renew & check status', color: C.textSub },
+  { icon: 'zap'            as const, label: 'Charging History', sub: 'Your sessions',        color: C.green   },
 ] as const;
 
 // ─── Health gauge ─────────────────────────────────────────────────────────────
@@ -72,6 +72,228 @@ function CarHeroImage({ make, model }: { make: string; model: string }) {
   );
 }
 
+// ─── Shared modal primitives ───────────────────────────────────────────────────
+
+function ModalRow({ icon, color, title, sub, action, actionLabel }: {
+  icon: React.ComponentProps<typeof Feather>['name'];
+  color: string; title: string; sub?: string;
+  action?: () => void; actionLabel?: string;
+}) {
+  return (
+    <View style={m.row}>
+      <View style={[m.rowIcon, { backgroundColor: color + '22' }]}>
+        <Feather name={icon} size={18} color={color} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={m.rowTitle}>{title}</Text>
+        {sub ? <Text style={m.rowSub}>{sub}</Text> : null}
+      </View>
+      {action ? (
+        <TouchableOpacity style={[m.actionBtn, { borderColor: color + '44' }]} onPress={action} activeOpacity={0.7}>
+          <Text style={[m.actionTxt, { color }]}>{actionLabel ?? 'Call'}</Text>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+}
+
+function SectionLabel({ label }: { label: string }) {
+  return <Text style={m.sectionLabel}>{label}</Text>;
+}
+
+const m = StyleSheet.create({
+  overlay:      { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
+  sheet:        { backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingBottom: 36 },
+  handle:       { width: 40, height: 4, backgroundColor: C.border, borderRadius: 2, alignSelf: 'center', marginTop: 12, marginBottom: 20 },
+  sheetTitle:   { fontSize: 20, fontWeight: '800', color: C.text, marginBottom: 4 },
+  sheetSub:     { fontSize: 13, color: C.textMuted, marginBottom: 20 },
+  sectionLabel: { fontSize: 11, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 1.1, marginBottom: 10, marginTop: 16 },
+  row:          { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14, marginBottom: 8 },
+  rowIcon:      { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  rowTitle:     { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 2 },
+  rowSub:       { fontSize: 12, color: C.textMuted },
+  actionBtn:    { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 10, borderWidth: 1, backgroundColor: 'transparent' },
+  actionTxt:    { fontSize: 13, fontWeight: '700' },
+  infoBox:      { backgroundColor: C.surface, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14, marginBottom: 8 },
+  infoTitle:    { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 6 },
+  infoLine:     { fontSize: 13, color: C.textSub, lineHeight: 20 },
+  badge:        { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.greenDim, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 8, alignSelf: 'flex-start' },
+  badgeTxt:     { fontSize: 12, fontWeight: '700', color: C.green },
+  stepRow:      { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 10 },
+  stepNum:      { width: 24, height: 24, borderRadius: 12, backgroundColor: C.green + '22', alignItems: 'center', justifyContent: 'center' },
+  stepNumTxt:   { fontSize: 12, fontWeight: '800', color: C.green },
+  stepTxt:      { flex: 1, fontSize: 13, color: C.textSub, lineHeight: 20 },
+});
+
+// ─── Modal content per service ─────────────────────────────────────────────────
+
+function SOSContent() {
+  return (
+    <>
+      <Text style={m.sheetTitle}>Emergency Roadside</Text>
+      <Text style={m.sheetSub}>Tap a contact to call immediately</Text>
+
+      <SectionLabel label="Emergency Numbers" />
+      <ModalRow icon="phone-call" color={C.red}    title="Police / Ambulance"        sub="999 · Available 24/7"               action={() => Linking.openURL('tel:999')}          actionLabel="Call" />
+      <ModalRow icon="phone-call" color={C.red}    title="Bomba (Fire & Rescue)"     sub="994 · Available 24/7"               action={() => Linking.openURL('tel:994')}          actionLabel="Call" />
+      <ModalRow icon="phone-call" color={C.yellow} title="PLUS Ronda (Highway)"      sub="1800-88-0000 · Toll-free"           action={() => Linking.openURL('tel:1800880000')}   actionLabel="Call" />
+
+      <SectionLabel label="Breakdown Assist" />
+      <ModalRow icon="tool"       color={C.blue}   title="AAM Breakdown Assist"      sub="1300-22-8040"                        action={() => Linking.openURL('tel:1300228040')}   actionLabel="Call" />
+      <ModalRow icon="tool"       color={C.blue}   title="Allianz Road Rangers"      sub="1300-29-5500"                        action={() => Linking.openURL('tel:1300295500')}   actionLabel="Call" />
+      <ModalRow icon="zap"        color={C.green}  title="Tesla Roadside Assist"     sub="1800-88-8818 · Tesla owners only"   action={() => Linking.openURL('tel:1800888818')}   actionLabel="Call" />
+    </>
+  );
+}
+
+function WorkshopContent() {
+  return (
+    <>
+      <Text style={m.sheetTitle}>EV Workshops</Text>
+      <Text style={m.sheetSub}>Authorised service centres near you</Text>
+
+      <SectionLabel label="Tesla" />
+      <ModalRow icon="tool" color={C.red}    title="Tesla Service Center KL"   sub="Jalan Ampang, Kuala Lumpur"       action={() => Linking.openURL('tel:1800888818')} actionLabel="Call" />
+
+      <SectionLabel label="National Brands" />
+      <ModalRow icon="tool" color={C.blue}   title="Proton eAutomate"          sub="Multiple locations nationwide"    action={() => Linking.openURL('tel:1800888338')} actionLabel="Call" />
+      <ModalRow icon="tool" color={C.blue}   title="Perodua EV Service"        sub="Authorised dealers nationwide"    action={() => Linking.openURL('tel:1800888398')} actionLabel="Call" />
+
+      <SectionLabel label="Chinese Brands" />
+      <ModalRow icon="tool" color={C.yellow} title="BYD Authorised Service"    sub="Check dealership for location"    action={() => Linking.openURL('tel:1800220100')} actionLabel="Call" />
+      <ModalRow icon="tool" color={C.yellow} title="Chery / Omoda Service"     sub="Authorised dealers in Klang Valley" action={() => Linking.openURL('tel:1800882099')} actionLabel="Call" />
+
+      <SectionLabel label="European Brands" />
+      <ModalRow icon="tool" color={C.textSub} title="Cycle & Carriage (EQ)"   sub="Mercedes-EQ Service, PJ & KL"    action={() => Linking.openURL('tel:0378030888')} actionLabel="Call" />
+      <ModalRow icon="tool" color={C.textSub} title="Sime Darby (BMW / Volvo)" sub="Showrooms across Malaysia"       action={() => Linking.openURL('tel:1800880011')} actionLabel="Call" />
+    </>
+  );
+}
+
+function TyreContent({ vehicleMake }: { vehicleMake?: string }) {
+  const isTesla = vehicleMake?.toLowerCase() === 'tesla';
+  return (
+    <>
+      <Text style={m.sheetTitle}>Tyre Services</Text>
+      <Text style={m.sheetSub}>EV-rated tyres & pressure guide</Text>
+
+      <View style={m.badge}>
+        <Feather name="info" size={12} color={C.green} />
+        <Text style={m.badgeTxt}>EV tyres carry extra load — check pressure weekly</Text>
+      </View>
+
+      <SectionLabel label="Recommended Tyre Pressure" />
+      <View style={m.infoBox}>
+        <Text style={m.infoTitle}>{vehicleMake ?? 'Your EV'} — General Guide</Text>
+        <Text style={m.infoLine}>Front: {isTesla ? '42 PSI' : '36–38 PSI'}</Text>
+        <Text style={m.infoLine}>Rear:  {isTesla ? '42 PSI' : '36–38 PSI'}</Text>
+        <Text style={[m.infoLine, { marginTop: 6, color: C.textMuted }]}>
+          Always confirm in your door jamb sticker or owner's manual.
+        </Text>
+      </View>
+
+      <SectionLabel label="Tyre Chains" />
+      <ModalRow icon="circle" color={C.blue}   title="Yen Lee Tyre"         sub="Multiple outlets, KL & Selangor"    action={() => Linking.openURL('tel:0378733333')} actionLabel="Call" />
+      <ModalRow icon="circle" color={C.blue}   title="Speedy Tyre & Auto"   sub="Nationwide, 24hr emergency line"    action={() => Linking.openURL('tel:1800882722')} actionLabel="Call" />
+      <ModalRow icon="circle" color={C.blue}   title="Bridgestone MY"       sub="Authorised dealers nationwide"      action={() => Linking.openURL('tel:0340463333')} actionLabel="Call" />
+      <ModalRow icon="circle" color={C.blue}   title="Continental Tyres MY" sub="Ask for ContiEcoContact EV range"   action={() => Linking.openURL('tel:0380234800')} actionLabel="Call" />
+    </>
+  );
+}
+
+function RoadTaxContent() {
+  const steps = [
+    'Prepare your IC, vehicle grant, and valid motor insurance certificate.',
+    'Log in to MyEG or visit a Pos Malaysia / JPJ counter.',
+    'Select "Renew Road Tax", enter plate number, confirm details.',
+    'Pay online (FPX / card). Road tax sticker arrives by post or e-sticker.',
+    'Place new sticker on windscreen within 14 days of expiry.',
+  ];
+  return (
+    <>
+      <Text style={m.sheetTitle}>Road Tax Renewal</Text>
+      <Text style={m.sheetSub}>Renew your JPJ road tax in-person or online</Text>
+
+      <View style={m.badge}>
+        <Feather name="tag" size={12} color={C.green} />
+        <Text style={m.badgeTxt}>EV road tax exemption applies until 2025</Text>
+      </View>
+
+      <SectionLabel label="How to Renew" />
+      {steps.map((step, i) => (
+        <View key={i} style={m.stepRow}>
+          <View style={m.stepNum}><Text style={m.stepNumTxt}>{i + 1}</Text></View>
+          <Text style={m.stepTxt}>{step}</Text>
+        </View>
+      ))}
+
+      <SectionLabel label="Renewal Channels" />
+      <ModalRow icon="globe"      color={C.blue}    title="MyEG Online Portal"      sub="myeg.com.my — fastest option"         />
+      <ModalRow icon="map-pin"    color={C.yellow}  title="Pos Malaysia Counter"    sub="Bring IC + insurance + grant"         />
+      <ModalRow icon="map-pin"    color={C.textSub} title="JPJ Office"              sub="Walk-in, Mon–Fri 8am–5pm"             />
+
+      <SectionLabel label="JPJ Enquiry" />
+      <ModalRow icon="phone-call" color={C.green}   title="JPJ Hotline"             sub="1800-88-2255"                         action={() => Linking.openURL('tel:1800882255')} actionLabel="Call" />
+    </>
+  );
+}
+
+function InsuranceContent() {
+  return (
+    <>
+      <Text style={m.sheetTitle}>EV Insurance</Text>
+      <Text style={m.sheetSub}>Comprehensive plans for electric vehicles</Text>
+
+      <View style={m.badge}>
+        <Feather name="shield" size={12} color={C.green} />
+        <Text style={m.badgeTxt}>EV plans cover battery, charging & road assist</Text>
+      </View>
+
+      <SectionLabel label="Recommended Insurers" />
+      <ModalRow icon="shield" color={C.green}   title="Allianz Motor EV"         sub="Battery cover + road assist included" action={() => Linking.openURL('tel:1300225555')} actionLabel="Call" />
+      <ModalRow icon="shield" color={C.blue}    title="AIG EV Connect"           sub="EV-specific comprehensive plan"       action={() => Linking.openURL('tel:1800882011')} actionLabel="Call" />
+      <ModalRow icon="shield" color={C.yellow}  title="Takaful Malaysia"         sub="Syariah-compliant motor takaful"      action={() => Linking.openURL('tel:1300888228')} actionLabel="Call" />
+      <ModalRow icon="shield" color={C.textSub} title="Etiqa Insurance"          sub="Flexi EV plans via app"               action={() => Linking.openURL('tel:1300131300')} actionLabel="Call" />
+
+      <SectionLabel label="What to Look For" />
+      <View style={m.infoBox}>
+        <Text style={m.infoTitle}>EV-Specific Coverage Checklist</Text>
+        <Text style={m.infoLine}>✓  Battery damage & deterioration cover</Text>
+        <Text style={m.infoLine}>✓  Charging equipment liability</Text>
+        <Text style={m.infoLine}>✓  Roadside assistance (EV tow)</Text>
+        <Text style={m.infoLine}>✓  New-for-old replacement on battery cells</Text>
+        <Text style={m.infoLine}>✓  Agreed value (not market value)</Text>
+      </View>
+    </>
+  );
+}
+
+// ─── Bottom-sheet wrapper ──────────────────────────────────────────────────────
+
+type ServiceType = 'SOS' | 'Workshop' | 'Tyre Services' | 'Road Tax' | 'Insurance';
+
+function ServiceBottomSheet({
+  type, vehicleMake, onClose,
+}: { type: ServiceType | null; vehicleMake?: string; onClose: () => void }) {
+  return (
+    <Modal visible={type !== null} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={m.overlay} onPress={onClose}>
+        <Pressable style={m.sheet} onPress={() => {}}>
+          <View style={m.handle} />
+          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            {type === 'SOS'           && <SOSContent />}
+            {type === 'Workshop'      && <WorkshopContent />}
+            {type === 'Tyre Services' && <TyreContent vehicleMake={vehicleMake} />}
+            {type === 'Road Tax'      && <RoadTaxContent />}
+            {type === 'Insurance'     && <InsuranceContent />}
+            <View style={{ height: 16 }} />
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
 // ─── Main screen ──────────────────────────────────────────────────────────────
 
 interface Props { onNavigateToProfile: () => void }
@@ -80,37 +302,12 @@ export function ServiceScreen({ onNavigateToProfile }: Props) {
   const vehicle    = useStore(s => s.vehicle);
   const batteryPct = useStore(s => s.batteryPct);
 
+  const [activeModal, setActiveModal] = useState<ServiceType | null>(null);
+
   function handleTile(label: string) {
-    switch (label) {
-      case 'Charging History':
-        onNavigateToProfile();
-        break;
-      case 'SOS':
-        Alert.alert(
-          '🚨 Emergency Roadside',
-          'Choose who to contact:',
-          [
-            { text: 'PLUS Ronda (Highway)', onPress: () => Linking.openURL('tel:1800880000') },
-            { text: 'Police / Ambulance (999)', onPress: () => Linking.openURL('tel:999') },
-            { text: 'AAM Breakdown (1300228040)', onPress: () => Linking.openURL('tel:1300228040') },
-            { text: 'Cancel', style: 'cancel' },
-          ],
-        );
-        break;
-      case 'Workshop':
-        Linking.openURL('https://maps.google.com/?q=EV+service+centre+near+me');
-        break;
-      case 'Tyre Services':
-        Linking.openURL('https://maps.google.com/?q=tyre+shop+near+me');
-        break;
-      case 'Road Tax':
-        Linking.openURL('https://www.myeg.com.my/roadtax');
-        break;
-      case 'Insurance':
-        Linking.openURL('https://www.policysteet.com.my');
-        break;
-      default:
-        Alert.alert(label, 'Coming soon.');
+    if (label === 'Charging History') { onNavigateToProfile(); return; }
+    if (['SOS', 'Workshop', 'Tyre Services', 'Road Tax', 'Insurance'].includes(label)) {
+      setActiveModal(label as ServiceType);
     }
   }
 
@@ -135,9 +332,7 @@ export function ServiceScreen({ onNavigateToProfile }: Props) {
                 <Text style={s.statusTxt}>Good</Text>
               </View>
             </View>
-
             <View style={s.heroDivider} />
-
             <View style={s.heroStats}>
               <View style={s.heroStat}>
                 <Text style={s.heroStatVal}>{Math.round(batteryPct)}%</Text>
@@ -162,16 +357,15 @@ export function ServiceScreen({ onNavigateToProfile }: Props) {
           </View>
         )}
 
-        {/* Vehicle Health — only shown when a vehicle is registered */}
+        {/* Vehicle Health */}
         {vehicle && (
           <View style={s.section}>
             <Text style={s.sectionTitle}>Vehicle Health</Text>
             <Text style={s.sectionNote}>Based on your recent charging &amp; driving data</Text>
-
             <View style={s.healthCard}>
-              <HealthBar label="Battery Level"      value={batteryPct} unit="%"     color={C.green}  />
-              <HealthBar label="Tyre Pressure (avg)" value={36}        unit="PSI"   color={C.blue}   />
-              <HealthBar label="Eco Score"           value={82}        unit="/ 100" color={C.yellow} />
+              <HealthBar label="Battery Level"       value={batteryPct} unit="%"     color={C.green}  />
+              <HealthBar label="Tyre Pressure (avg)" value={36}         unit="PSI"   color={C.blue}   />
+              <HealthBar label="Eco Score"            value={82}         unit="/ 100" color={C.yellow} />
             </View>
           </View>
         )}
@@ -205,7 +399,7 @@ export function ServiceScreen({ onNavigateToProfile }: Props) {
               <Text style={s.reminderTitle}>Next Service Due</Text>
               <Text style={s.reminderSub}>At {vehicle.nextServiceKm.toLocaleString()} km</Text>
             </View>
-            <TouchableOpacity style={s.reminderBtn} onPress={() => handleTile('Book Service')}>
+            <TouchableOpacity style={s.reminderBtn} onPress={() => setActiveModal('Workshop')}>
               <Text style={s.reminderBtnTxt}>Book</Text>
             </TouchableOpacity>
           </View>
@@ -213,6 +407,12 @@ export function ServiceScreen({ onNavigateToProfile }: Props) {
 
         <View style={{ height: 32 }} />
       </ScrollView>
+
+      <ServiceBottomSheet
+        type={activeModal}
+        vehicleMake={vehicle?.make}
+        onClose={() => setActiveModal(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -225,39 +425,38 @@ const s = StyleSheet.create({
   header: { fontSize: 26, fontWeight: '800', color: C.text, marginBottom: 4 },
   sub:    { fontSize: 14, color: C.textMuted, marginBottom: 20 },
 
-  heroCard: { backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.border, padding: 16, marginBottom: 20 },
-  heroTop:  { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
-  heroImg: { width: 72, height: 52, borderRadius: 10, overflow: 'hidden' },
-  heroMake: { fontSize: 17, fontWeight: '800', color: C.text },
-  heroYear: { fontSize: 13, color: C.textMuted, marginTop: 2 },
-  statusPill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.greenDim, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 },
-  statusDot:  { width: 7, height: 7, borderRadius: 3.5, backgroundColor: C.green },
-  statusTxt:  { fontSize: 12, fontWeight: '700', color: C.green },
-  heroDivider:{ height: 1, backgroundColor: C.border, marginBottom: 14 },
-  heroStats:  { flexDirection: 'row' },
-  heroStat:   { flex: 1, alignItems: 'center' },
-  heroStatVal:{ fontSize: 17, fontWeight: '800', color: C.text, marginBottom: 2 },
-  heroStatLabel:{ fontSize: 11, color: C.textMuted },
-  heroStatDiv:{ width: 1, backgroundColor: C.border },
+  heroCard:      { backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.border, padding: 16, marginBottom: 20 },
+  heroTop:       { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
+  heroImg:       { width: 72, height: 52, borderRadius: 10, overflow: 'hidden' },
+  heroMake:      { fontSize: 17, fontWeight: '800', color: C.text },
+  heroYear:      { fontSize: 13, color: C.textMuted, marginTop: 2 },
+  statusPill:    { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.greenDim, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 },
+  statusDot:     { width: 7, height: 7, borderRadius: 3.5, backgroundColor: C.green },
+  statusTxt:     { fontSize: 12, fontWeight: '700', color: C.green },
+  heroDivider:   { height: 1, backgroundColor: C.border, marginBottom: 14 },
+  heroStats:     { flexDirection: 'row' },
+  heroStat:      { flex: 1, alignItems: 'center' },
+  heroStatVal:   { fontSize: 17, fontWeight: '800', color: C.text, marginBottom: 2 },
+  heroStatLabel: { fontSize: 11, color: C.textMuted },
+  heroStatDiv:   { width: 1, backgroundColor: C.border },
 
   noVehicleCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 16, marginBottom: 20 },
   noVehicleTxt:  { flex: 1, fontSize: 13, color: C.textSub },
 
-  section: { marginBottom: 20 },
-  sectionTitle:  { fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 4 },
-  sectionNote:   { fontSize: 12, color: C.textMuted, marginBottom: 12 },
+  section:      { marginBottom: 20 },
+  sectionTitle: { fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 4 },
+  sectionNote:  { fontSize: 12, color: C.textMuted, marginBottom: 12 },
+  healthCard:   { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 16 },
 
-  healthCard: { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 16 },
+  grid:      { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tile:      { width: '47%', backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14 },
+  tileIcon:  { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  tileLabel: { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 3 },
+  tileSub:   { fontSize: 12, color: C.textMuted },
 
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: { width: '47%', backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14 },
-  tileIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
-  tileLabel:{ fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 3 },
-  tileSub:  { fontSize: 12, color: C.textMuted },
-
-  reminderCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 16 },
-  reminderTitle:{ fontSize: 14, fontWeight: '700', color: C.text },
-  reminderSub:  { fontSize: 12, color: C.textMuted, marginTop: 2 },
-  reminderBtn:  { backgroundColor: C.yellow + '22', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
-  reminderBtnTxt:{ fontSize: 13, fontWeight: '700', color: C.yellow },
+  reminderCard:   { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 16 },
+  reminderTitle:  { fontSize: 14, fontWeight: '700', color: C.text },
+  reminderSub:    { fontSize: 12, color: C.textMuted, marginTop: 2 },
+  reminderBtn:    { backgroundColor: C.yellow + '22', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
+  reminderBtnTxt: { fontSize: 13, fontWeight: '700', color: C.yellow },
 });
