@@ -14,6 +14,8 @@ import { useStore } from '../core/store';
 import { useLocation } from '../core/hooks/useLocation';
 import { useNearbyChargers } from '../core/hooks/useNearbyChargers';
 import { C } from '../theme/colors';
+import { OfflineBanner } from '../components/OfflineBanner';
+import { useNetworkStatus } from '../core/hooks/useNetworkStatus';
 
 export type AppTab = 'Home' | 'Navigation' | 'Service' | 'Community' | 'Profile';
 
@@ -28,6 +30,7 @@ const TABS: { key: AppTab; icon: React.ComponentProps<typeof Feather>['name']; l
 export function AppNavigator() {
   const [activeTab,   setActiveTab]   = useState<AppTab>('Home');
   const [showReset,   setShowReset]   = useState(false);
+  const { isConnected } = useNetworkStatus();
 
   const profile         = useStore(s => s.profile);
   const profileLoaded   = useStore(s => s.profileLoaded);
@@ -111,6 +114,9 @@ export function AppNavigator() {
     <View style={s.root}>
       {/* Tab content */}
       <View style={s.content}>{renderTab()}</View>
+
+      {/* Offline banner — sits just above the tab bar */}
+      {isConnected === false && <OfflineBanner />}
 
       {/* Bottom tab bar */}
       <View style={s.tabBar}>

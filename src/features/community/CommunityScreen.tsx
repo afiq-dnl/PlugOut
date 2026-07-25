@@ -7,6 +7,7 @@ import { Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../../core/store';
 import { getThreads, createThread } from '../../core/services/forumService';
+import { useNetworkStatus } from '../../core/hooks/useNetworkStatus';
 import { ForumThread, ForumCategory } from '../../core/types';
 import { C } from '../../theme/colors';
 
@@ -86,9 +87,11 @@ const CATEGORIES: { key: ForumCategory; label: string }[] = [
 export function CommunityScreen() {
   const profile = useStore(s => s.profile);
   const vehicle = useStore(s => s.vehicle);
+  const { isConnected } = useNetworkStatus();
 
-  const [activeTab, setActiveTab] = useState<Tab>('All');
-  const [threads, setThreads] = useState<ForumThread[]>([]);
+  const [activeTab,  setActiveTab]  = useState<Tab>('All');
+  const [threads,    setThreads]    = useState<ForumThread[]>([]);
+  const [loadError,  setLoadError]  = useState(false);
 
   const [composeOpen, setComposeOpen] = useState(false);
   const [postTitle,   setPostTitle]   = useState('');
@@ -97,10 +100,11 @@ export function CommunityScreen() {
   const [posting,     setPosting]     = useState(false);
 
   function loadThreads() {
+    setLoadError(false);
     getThreads().then(all => {
       const sorted = [...all].sort((a, b) => (b.upvotes + b.replyCount) - (a.upvotes + a.replyCount));
       setThreads(sorted);
-    }).catch(() => {});
+    }).catch(() => setLoadError(true));
   }
 
   useEffect(() => { loadThreads(); }, []);
@@ -207,6 +211,18 @@ export function CommunityScreen() {
 
       <ScrollView style={s.scroll} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
 
+        {/* Offline / load error notice */}
+        {loadError && threads.length === 0 && (
+          <View style={s.offlineBox}>
+            <Feather name={isConnected === false ? 'wifi-off' : 'alert-circle'} size={14} color={C.yellow} />
+            <Text style={s.offlineTxt}>
+              {isConnected === false
+                ? 'No internet connection — discussions unavailable offline.'
+                : 'Could not load discussions. Pull down to retry.'}
+            </Text>
+          </View>
+        )}
+
         {/* ALL tab */}
         {activeTab === 'All' && (
           <>
@@ -235,7 +251,12 @@ export function CommunityScreen() {
           <View style={s.section}>
             <Text style={s.sectionTitle}>{discThreads.length} Discussions</Text>
             {discThreads.length === 0 ? (
-              <EmptyState icon="message-circle" msg="No discussions yet. Start one!" />
+              <EmptyState
+                icon="message-circle"
+                msg={loadError && isConnected === false
+                  ? 'Discussions unavailable offline.'
+                  : 'No discussions yet. Start one!'}
+              />
             ) : (
               discThreads.map(t => <ThreadCard key={t.id} t={t} />)
             )}
@@ -284,6 +305,9 @@ const s = StyleSheet.create({
   sectionRow:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   sectionTitle:{ fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 12 },
   seeAll:      { fontSize: 13, color: C.green, fontWeight: '600' },
+
+  offlineBox:  { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.yellow + '18', borderRadius: 10, borderWidth: 1, borderColor: C.yellow + '40', padding: 12, marginBottom: 8 },
+  offlineTxt:  { flex: 1, fontSize: 13, color: C.yellow, lineHeight: 18 },
 
 });
 
