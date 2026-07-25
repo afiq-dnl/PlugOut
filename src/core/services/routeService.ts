@@ -3,7 +3,8 @@ import { Coordinates, EVVehicle, EVCharger, PlannedTrip, TripStop } from '../typ
 import { haversineKm } from '../utils';
 import { CONFIG } from '../config';
 
-const OSRM_BASE = CONFIG.API.OSRM_BASE;
+const MAPBOX_DIRECTIONS_BASE = CONFIG.API.MAPBOX_DIRECTIONS_BASE;
+const MAPBOX_TOKEN = CONFIG.API.MAPBOX_TOKEN;
 
 export interface RouteStep {
   instruction: string;           // human-readable, e.g. "Turn left onto Jalan Ampang"
@@ -167,12 +168,13 @@ export async function getRoute(
     .map((c) => `${c.longitude},${c.latitude}`)
     .join(';');
 
-  const res = await axios.get(`${OSRM_BASE}/${points}`, {
+  const res = await axios.get(`${MAPBOX_DIRECTIONS_BASE}/${points}`, {
     params: {
       overview: 'full',
       geometries: 'geojson',
-      steps: true,           // ← request full step-by-step data
+      steps: true,
       annotations: false,
+      access_token: MAPBOX_TOKEN,
     },
   });
 

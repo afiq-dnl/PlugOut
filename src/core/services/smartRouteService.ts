@@ -65,7 +65,7 @@ export async function analyzeRoute(
   batteryPct: number,
   nearbyChargers: EVCharger[]
 ): Promise<SmartRouteAnalysis> {
-  // Try OSRM first, fall back to straight-line × 1.3 factor
+  // Try Mapbox Directions first, fall back to straight-line × 1.3 factor
   let distanceKm: number;
   let durationMin: number;
   try {

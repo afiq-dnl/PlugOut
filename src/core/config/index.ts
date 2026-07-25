@@ -2,10 +2,11 @@
 // For multi-region support, override the PRICING/EMISSIONS sections per locale.
 export const CONFIG = {
   API: {
-    OCM_KEY:    process.env.EXPO_PUBLIC_OCM_API_KEY ?? '',
-    OCM_BASE:   'https://api.openchargemap.io/v3',
-    OSRM_BASE:  'https://router.project-osrm.org/route/v1/driving',
-    OVERPASS:   'https://overpass-api.de/api/interpreter',
+    OCM_KEY:               process.env.EXPO_PUBLIC_OCM_API_KEY ?? '',
+    OCM_BASE:              'https://api.openchargemap.io/v3',
+    MAPBOX_DIRECTIONS_BASE: 'https://api.mapbox.com/directions/v5/mapbox/driving',
+    MAPBOX_TOKEN:          process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? '',
+    OVERPASS:              'https://overpass-api.de/api/interpreter',
   },
 
   SEARCH: {

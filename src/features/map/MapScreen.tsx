@@ -122,7 +122,7 @@ export function MapScreen() {
         const analysis = await analyzeRoute(origin, result.coordinates, vehicle, batteryPct, nearbyChargers);
         setRouteAnalysis(analysis);
       } else {
-        // No vehicle — estimate distance without OSRM
+        // No vehicle — estimate distance without routing
         const dx = result.coordinates.latitude - origin.latitude;
         const dy = result.coordinates.longitude - origin.longitude;
         const straightLineKm = Math.sqrt(dx * dx + dy * dy) * 111 * 1.3;
@@ -175,7 +175,7 @@ export function MapScreen() {
           const leg2 = await getRoute(stopCoords, destination.coordinates);
           geometry = [...leg1.geometry, ...leg2.geometry];
         } catch {
-          // OSRM failed — draw straight lines through the stop
+          // Routing failed — draw straight lines through the stop
           geometry = [origin, stopCoords, destination.coordinates];
         }
       } else {
