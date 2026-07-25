@@ -43,30 +43,36 @@ export function AppNavigator() {
   }, []);
 
   useEffect(() => {
-    async function handleUrl(url: string) {
-      if (!url.includes('reset-password')) return;
-
-      // PKCE flow: evnavigator://reset-password?code=...
-      const query = url.split('?')[1]?.split('#')[0] ?? '';
-      const queryParams = Object.fromEntries(
-        query.split('&').filter(Boolean).map(p => p.split('=').map(decodeURIComponent))
+    function parseParams(str: string): Record<string, string> {
+      return Object.fromEntries(
+        str.split('&').filter(Boolean).map(p => p.split('=').map(decodeURIComponent))
       );
-      if (queryParams.code) {
+    }
+
+    async function handleUrl(url: string) {
+      const isReset   = url.includes('reset-password');
+      const isConfirm = url.includes('confirm-email');
+      if (!isReset && !isConfirm) return;
+
+      const qp = parseParams(url.split('?')[1]?.split('#')[0] ?? '');
+      const hp = parseParams(url.split('#')[1] ?? '');
+
+      // PKCE flow: code in query string
+      if (qp.code) {
         const { error } = await supabase.auth.exchangeCodeForSession(url);
-        if (!error) { setShowReset(true); return; }
+        if (!error && isReset) setShowReset(true);
+        // isConfirm: onAuthStateChange fires → store updates → app loads automatically
+        return;
       }
 
-      // Implicit flow: evnavigator://reset-password#access_token=...&type=recovery
-      const hash = url.split('#')[1] ?? '';
-      const hashParams = Object.fromEntries(
-        hash.split('&').filter(Boolean).map(p => p.split('=').map(decodeURIComponent))
-      );
-      if (hashParams.type === 'recovery' && hashParams.access_token) {
+      // Implicit flow: tokens in hash
+      if (hp.access_token) {
         const { error } = await supabase.auth.setSession({
-          access_token: hashParams.access_token,
-          refresh_token: hashParams.refresh_token ?? '',
+          access_token: hp.access_token,
+          refresh_token: hp.refresh_token ?? '',
         });
-        if (!error) setShowReset(true);
+        if (!error && hp.type === 'recovery') setShowReset(true);
+        // type === 'signup': onAuthStateChange fires → store updates → app loads automatically
       }
     }
 

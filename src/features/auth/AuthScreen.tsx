@@ -4,7 +4,7 @@ import {
   KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { signIn, signUp, requestPasswordReset } from '../../core/services/authService';
+import { signIn, signUp, requestPasswordReset, resendConfirmationEmail, EMAIL_CONFIRMATION_REQUIRED } from '../../core/services/authService';
 import { useStore } from '../../core/store';
 import { ConnectorType, EVVehicle } from '../../core/types';
 import { uuidv4 } from '../../core/utils';
@@ -23,7 +23,7 @@ export function AuthScreen() {
   const setVehicle    = useStore(s => s.setVehicle);
   const setBatteryPct = useStore(s => s.setBatteryPct);
 
-  const [mode,     setMode]     = useState<'login' | 'signup' | 'forgot'>('login');
+  const [mode,     setMode]     = useState<'login' | 'signup' | 'forgot' | 'verify'>('login');
   const [step,     setStep]     = useState<1 | 2>(1);
   const [name,     setName]     = useState('');
   const [email,    setEmail]    = useState('');
@@ -32,6 +32,8 @@ export function AuthScreen() {
   const [error,         setError]         = useState('');
   const [showPass,      setShowPass]      = useState(false);
   const [resetSent,     setResetSent]     = useState(false);
+  const [resending,     setResending]     = useState(false);
+  const [resentOk,      setResentOk]      = useState(false);
 
   // Step 2 vehicle picker state
   const [vPickerStep, setVPickerStep] = useState<VPickerStep>('brand');
@@ -82,9 +84,25 @@ export function AuthScreen() {
         setProfile({ id: user.id, name: user.name, email: user.email, createdAt: new Date().toISOString() });
       }
     } catch (e: any) {
+      if (e?.code === EMAIL_CONFIRMATION_REQUIRED || e?.message === EMAIL_CONFIRMATION_REQUIRED) {
+        setMode('verify');
+        return;
+      }
       setError(e?.message ?? 'Something went wrong. Please try again.');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleResend() {
+    setResending(true);
+    try {
+      await resendConfirmationEmail(email.trim());
+      setResentOk(true);
+    } catch {
+      // silently fail — don't reveal whether the email exists
+    } finally {
+      setResending(false);
     }
   }
 
@@ -226,6 +244,63 @@ export function AuthScreen() {
 
             <TouchableOpacity onPress={handleSkipVehicle} style={{ marginTop: 4 }}>
               <Text style={a.skipTxt}>Skip for now</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    );
+  }
+
+  // ── Email confirmation UI ─────────────────────────────────────────────────
+
+  if (mode === 'verify') {
+    return (
+      <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
+          <View style={a.logoWrap}>
+            <View style={a.logoIcon}><Feather name="zap" size={32} color={C.green} /></View>
+            <Text style={a.logoTitle}>EV Navigator</Text>
+            <Text style={a.logoSub}>Malaysia's EV companion</Text>
+          </View>
+
+          <View style={a.card}>
+            <View style={a.successIcon}>
+              <Feather name="mail" size={28} color={C.green} />
+            </View>
+            <Text style={a.cardTitle}>Confirm your email</Text>
+            <Text style={a.cardSub}>
+              We sent a confirmation link to{'\n'}
+              <Text style={{ color: C.text, fontWeight: '700' }}>{email}</Text>
+              {'\n\n'}Open it to activate your account, then come back and sign in.
+            </Text>
+
+            {resentOk ? (
+              <View style={a.infoBox}>
+                <Feather name="check-circle" size={13} color={C.green} />
+                <Text style={a.infoText}>Confirmation email resent!</Text>
+              </View>
+            ) : (
+              <TouchableOpacity
+                style={[a.secondaryBtn, resending && a.submitBtnDisabled]}
+                onPress={handleResend}
+                disabled={resending}
+                activeOpacity={0.8}
+              >
+                {resending
+                  ? <ActivityIndicator color={C.green} size="small" />
+                  : <>
+                      <Feather name="refresh-cw" size={14} color={C.green} />
+                      <Text style={a.secondaryBtnTxt}>Resend confirmation email</Text>
+                    </>
+                }
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity
+              onPress={() => { setMode('login'); setError(''); setResentOk(false); }}
+              style={{ marginTop: 4 }}
+            >
+              <Text style={a.skipTxt}>Back to Sign In</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -479,6 +554,12 @@ const a = StyleSheet.create({
   forgotTxt:  { fontSize: 12, color: C.green, fontWeight: '600' },
 
   successIcon: { width: 56, height: 56, borderRadius: 16, backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 4 },
+
+  infoBox:  { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.green + '18', borderRadius: 8, padding: 10, borderWidth: 1, borderColor: C.green + '30' },
+  infoText: { fontSize: 12, color: C.green, flex: 1, fontWeight: '600' },
+
+  secondaryBtn:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, height: 48, borderWidth: 1, borderColor: C.green, marginTop: 4 },
+  secondaryBtnTxt: { fontSize: 14, fontWeight: '600', color: C.green },
 
   // Step 2 — shared
   row:       { flexDirection: 'row', gap: 10 },

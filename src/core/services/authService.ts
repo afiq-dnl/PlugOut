@@ -1,6 +1,8 @@
 import { supabase } from './supabase';
 import { logger } from '../logger';
 
+export const EMAIL_CONFIRMATION_REQUIRED = 'EMAIL_CONFIRMATION_REQUIRED';
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -11,17 +13,26 @@ export async function signUp(email: string, password: string, name: string): Pro
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { name } },
+    options: {
+      data: { name },
+      emailRedirectTo: 'evnavigator://confirm-email',
+    },
   });
   if (error) throw error;
   if (!data.user) throw new Error('Sign up failed');
 
-  // If email confirmation is enabled, session won't exist yet — sign in immediately
   if (!data.session) {
-    return signIn(email, password);
+    const err: any = new Error(EMAIL_CONFIRMATION_REQUIRED);
+    err.code = EMAIL_CONFIRMATION_REQUIRED;
+    throw err;
   }
 
   return { id: data.user.id, email: data.user.email!, name };
+}
+
+export async function resendConfirmationEmail(email: string): Promise<void> {
+  const { error } = await supabase.auth.resend({ type: 'signup', email });
+  if (error) throw error;
 }
 
 export async function signIn(email: string, password: string): Promise<AuthUser> {
