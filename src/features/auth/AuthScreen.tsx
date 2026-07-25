@@ -4,7 +4,7 @@ import {
   KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { signIn, signUp } from '../../core/services/authService';
+import { signIn, signUp, requestPasswordReset } from '../../core/services/authService';
 import { useStore } from '../../core/store';
 import { ConnectorType, EVVehicle } from '../../core/types';
 import { uuidv4 } from '../../core/utils';
@@ -23,14 +23,15 @@ export function AuthScreen() {
   const setVehicle    = useStore(s => s.setVehicle);
   const setBatteryPct = useStore(s => s.setBatteryPct);
 
-  const [mode,     setMode]     = useState<'login' | 'signup'>('login');
+  const [mode,     setMode]     = useState<'login' | 'signup' | 'forgot'>('login');
   const [step,     setStep]     = useState<1 | 2>(1);
   const [name,     setName]     = useState('');
   const [email,    setEmail]    = useState('');
   const [password, setPassword] = useState('');
-  const [loading,  setLoading]  = useState(false);
-  const [error,    setError]    = useState('');
-  const [showPass, setShowPass] = useState(false);
+  const [loading,       setLoading]       = useState(false);
+  const [error,         setError]         = useState('');
+  const [showPass,      setShowPass]      = useState(false);
+  const [resetSent,     setResetSent]     = useState(false);
 
   // Step 2 vehicle picker state
   const [vPickerStep, setVPickerStep] = useState<VPickerStep>('brand');
@@ -82,6 +83,20 @@ export function AuthScreen() {
       }
     } catch (e: any) {
       setError(e?.message ?? 'Something went wrong. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleForgotPassword() {
+    setError('');
+    if (!email.trim()) { setError('Please enter your email address'); return; }
+    setLoading(true);
+    try {
+      await requestPasswordReset(email.trim());
+      setResetSent(true);
+    } catch (e: any) {
+      setError(e?.message ?? 'Could not send reset email. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -218,6 +233,85 @@ export function AuthScreen() {
     );
   }
 
+  // ── Forgot password UI ────────────────────────────────────────────────────
+
+  if (mode === 'forgot') {
+    return (
+      <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
+          <View style={a.logoWrap}>
+            <View style={a.logoIcon}><Feather name="zap" size={32} color={C.green} /></View>
+            <Text style={a.logoTitle}>EV Navigator</Text>
+            <Text style={a.logoSub}>Malaysia's EV companion</Text>
+          </View>
+
+          <View style={a.card}>
+            {resetSent ? (
+              <>
+                <View style={a.successIcon}>
+                  <Feather name="mail" size={28} color={C.green} />
+                </View>
+                <Text style={a.cardTitle}>Check your email</Text>
+                <Text style={a.cardSub}>
+                  We sent a password reset link to {email}. Open it to set a new password.
+                </Text>
+                <TouchableOpacity
+                  style={a.submitBtn}
+                  onPress={() => { setMode('login'); setResetSent(false); setError(''); }}
+                  activeOpacity={0.85}
+                >
+                  <Feather name="arrow-left" size={16} color="#fff" />
+                  <Text style={a.submitBtnText}>Back to Sign In</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <Text style={a.cardTitle}>Reset password</Text>
+                <Text style={a.cardSub}>Enter your email and we'll send you a reset link.</Text>
+
+                <Field
+                  icon="mail"
+                  placeholder="Email address"
+                  value={email}
+                  onChange={setEmail}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoFocus
+                />
+
+                {error ? (
+                  <View style={a.errorBox}>
+                    <Feather name="alert-circle" size={13} color={C.red} />
+                    <Text style={a.errorText}>{error}</Text>
+                  </View>
+                ) : null}
+
+                <TouchableOpacity
+                  style={[a.submitBtn, loading && a.submitBtnDisabled]}
+                  onPress={handleForgotPassword}
+                  activeOpacity={0.85}
+                  disabled={loading}
+                >
+                  {loading
+                    ? <ActivityIndicator color="#fff" size="small" />
+                    : <>
+                        <Feather name="send" size={16} color="#fff" />
+                        <Text style={a.submitBtnText}>Send Reset Link</Text>
+                      </>
+                  }
+                </TouchableOpacity>
+
+                <TouchableOpacity onPress={() => { setMode('login'); setError(''); }} style={{ marginTop: 4 }}>
+                  <Text style={a.skipTxt}>Back to Sign In</Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    );
+  }
+
   // ── Step 1 UI ─────────────────────────────────────────────────────────────
 
   return (
@@ -281,6 +375,15 @@ export function AuthScreen() {
               <Feather name={showPass ? 'eye-off' : 'eye'} size={16} color={C.textMuted} />
             </TouchableOpacity>
           </View>
+
+          {mode === 'login' && (
+            <TouchableOpacity
+              onPress={() => { setMode('forgot'); setError(''); setResetSent(false); }}
+              style={a.forgotLink}
+            >
+              <Text style={a.forgotTxt}>Forgot password?</Text>
+            </TouchableOpacity>
+          )}
 
           {error ? (
             <View style={a.errorBox}>
@@ -371,6 +474,11 @@ const a = StyleSheet.create({
   submitBtnText:     { fontSize: 15, fontWeight: '700', color: '#fff' },
 
   footer: { fontSize: 11, color: C.textMuted, textAlign: 'center' },
+
+  forgotLink: { alignSelf: 'flex-end', marginTop: -4 },
+  forgotTxt:  { fontSize: 12, color: C.green, fontWeight: '600' },
+
+  successIcon: { width: 56, height: 56, borderRadius: 16, backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 4 },
 
   // Step 2 — shared
   row:       { flexDirection: 'row', gap: 10 },

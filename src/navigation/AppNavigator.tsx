@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import * as Linking from 'expo-linking';
 import { Feather } from '@expo/vector-icons';
 import { HomeScreen } from '../features/home/HomeScreen';
 import { NavigationScreen } from '../features/navigation/NavigationScreen';
@@ -7,6 +8,8 @@ import { ServiceScreen } from '../features/service/ServiceScreen';
 import { CommunityScreen } from '../features/community/CommunityScreen';
 import { DashboardScreen } from '../features/profile/DashboardScreen';
 import { AuthScreen } from '../features/auth/AuthScreen';
+import { ResetPasswordScreen } from '../features/auth/ResetPasswordScreen';
+import { supabase } from '../core/services/supabase';
 import { useStore } from '../core/store';
 import { useLocation } from '../core/hooks/useLocation';
 import { useNearbyChargers } from '../core/hooks/useNearbyChargers';
@@ -23,7 +26,8 @@ const TABS: { key: AppTab; icon: React.ComponentProps<typeof Feather>['name']; l
 ];
 
 export function AppNavigator() {
-  const [activeTab, setActiveTab] = useState<AppTab>('Home');
+  const [activeTab,   setActiveTab]   = useState<AppTab>('Home');
+  const [showReset,   setShowReset]   = useState(false);
 
   const profile         = useStore(s => s.profile);
   const profileLoaded   = useStore(s => s.profileLoaded);
@@ -38,6 +42,39 @@ export function AppNavigator() {
     loadBatteryPct();
   }, []);
 
+  useEffect(() => {
+    async function handleUrl(url: string) {
+      if (!url.includes('reset-password')) return;
+
+      // PKCE flow: evnavigator://reset-password?code=...
+      const query = url.split('?')[1]?.split('#')[0] ?? '';
+      const queryParams = Object.fromEntries(
+        query.split('&').filter(Boolean).map(p => p.split('=').map(decodeURIComponent))
+      );
+      if (queryParams.code) {
+        const { error } = await supabase.auth.exchangeCodeForSession(url);
+        if (!error) { setShowReset(true); return; }
+      }
+
+      // Implicit flow: evnavigator://reset-password#access_token=...&type=recovery
+      const hash = url.split('#')[1] ?? '';
+      const hashParams = Object.fromEntries(
+        hash.split('&').filter(Boolean).map(p => p.split('=').map(decodeURIComponent))
+      );
+      if (hashParams.type === 'recovery' && hashParams.access_token) {
+        const { error } = await supabase.auth.setSession({
+          access_token: hashParams.access_token,
+          refresh_token: hashParams.refresh_token ?? '',
+        });
+        if (!error) setShowReset(true);
+      }
+    }
+
+    Linking.getInitialURL().then(url => { if (url) handleUrl(url); });
+    const sub = Linking.addEventListener('url', ({ url }) => handleUrl(url));
+    return () => sub.remove();
+  }, []);
+
   if (!profileLoaded) {
     return (
       <View style={s.splash}>
@@ -49,6 +86,8 @@ export function AppNavigator() {
       </View>
     );
   }
+
+  if (showReset) return <ResetPasswordScreen onDone={() => setShowReset(false)} />;
 
   if (!profile) return <AuthScreen />;
 
