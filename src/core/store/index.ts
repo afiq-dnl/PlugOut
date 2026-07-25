@@ -9,6 +9,7 @@ import { fetchVehicle, saveVehicle, saveChargingSession, fetchChargingSessions }
 import { logger } from '../logger';
 
 const BATTERY_PCT_KEY = '@ev_navigator/battery_pct';
+const THEME_PREF_KEY  = '@ev_navigator/theme_pref';
 
 export interface UserProfile {
   id?: string;   // Supabase user id
@@ -58,6 +59,11 @@ interface EVNavigatorState {
   // Pending in-app navigation target
   pendingNavTarget: GeoResult | null;
   setPendingNavTarget: (target: GeoResult | null) => void;
+
+  // Theme
+  themePref: 'light' | 'dark';
+  setThemePref: (pref: 'light' | 'dark') => void;
+  loadThemePref: () => Promise<void>;
 
   // Navigation
   isNavigating: boolean;
@@ -202,6 +208,19 @@ export const useStore = create<EVNavigatorState>((set, get) => ({
   // ── Pending nav target ────────────────────────────────────────────────────────
   pendingNavTarget: null,
   setPendingNavTarget: (pendingNavTarget) => set({ pendingNavTarget }),
+
+  // ── Theme ────────────────────────────────────────────────────────────────────
+  themePref: 'light',
+  setThemePref: (themePref) => {
+    set({ themePref });
+    AsyncStorage.setItem(THEME_PREF_KEY, themePref).catch(() => {});
+  },
+  loadThemePref: async () => {
+    try {
+      const stored = await AsyncStorage.getItem(THEME_PREF_KEY);
+      if (stored === 'dark' || stored === 'light') set({ themePref: stored });
+    } catch { /* no-op */ }
+  },
 
   // ── Navigation ────────────────────────────────────────────────────────────────
   isNavigating: false,

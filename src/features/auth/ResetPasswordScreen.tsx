@@ -5,13 +5,17 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { updatePassword } from '../../core/services/authService';
-import { C } from '../../theme/colors';
+import { useThemeColors } from '../../core/hooks/useThemeColors';
+import type { ColorSet } from '../../theme/themes';
 
 interface Props {
   onDone: () => void;
 }
 
 export function ResetPasswordScreen({ onDone }: Props) {
+  const C = useThemeColors();
+  const s = React.useMemo(() => makeStyles(C), [C]);
+
   const [password,  setPassword]  = useState('');
   const [confirm,   setConfirm]   = useState('');
   const [showPass,  setShowPass]  = useState(false);
@@ -63,7 +67,6 @@ export function ResetPasswordScreen({ onDone }: Props) {
               <Text style={s.cardTitle}>Set new password</Text>
               <Text style={s.cardSub}>Choose a new password for your account.</Text>
 
-              {/* New password */}
               <View style={s.inputWrap}>
                 <Feather name="lock" size={16} color={C.textMuted} style={{ marginRight: 10 }} />
                 <TextInput
@@ -81,7 +84,6 @@ export function ResetPasswordScreen({ onDone }: Props) {
                 </TouchableOpacity>
               </View>
 
-              {/* Confirm password */}
               <View style={s.inputWrap}>
                 <Feather name="lock" size={16} color={C.textMuted} style={{ marginRight: 10 }} />
                 <TextInput
@@ -127,28 +129,30 @@ export function ResetPasswordScreen({ onDone }: Props) {
   );
 }
 
-const s = StyleSheet.create({
-  root:   { flex: 1, backgroundColor: C.bg },
-  scroll: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 24 },
+function makeStyles(C: ColorSet) {
+  return StyleSheet.create({
+    root:   { flex: 1, backgroundColor: C.bg },
+    scroll: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 24 },
 
-  logoWrap:  { alignItems: 'center', gap: 8 },
-  logoIcon:  { width: 72, height: 72, borderRadius: 22, backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted, alignItems: 'center', justifyContent: 'center' },
-  logoTitle: { fontSize: 26, fontWeight: '800', color: C.text },
-  logoSub:   { fontSize: 14, color: C.textMuted, textAlign: 'center' },
+    logoWrap:  { alignItems: 'center', gap: 8 },
+    logoIcon:  { width: 72, height: 72, borderRadius: 22, backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted, alignItems: 'center', justifyContent: 'center' },
+    logoTitle: { fontSize: 26, fontWeight: '800', color: C.text },
+    logoSub:   { fontSize: 14, color: C.textMuted, textAlign: 'center' },
 
-  card:     { backgroundColor: C.card, borderRadius: 20, padding: 20, gap: 14, borderWidth: 1, borderColor: C.border },
-  cardTitle:{ fontSize: 20, fontWeight: '800', color: C.text },
-  cardSub:  { fontSize: 13, color: C.textMuted, marginTop: -6 },
+    card:     { backgroundColor: C.card, borderRadius: 20, padding: 20, gap: 14, borderWidth: 1, borderColor: C.border },
+    cardTitle:{ fontSize: 20, fontWeight: '800', color: C.text },
+    cardSub:  { fontSize: 13, color: C.textMuted, marginTop: -6 },
 
-  inputWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, paddingHorizontal: 12, height: 48 },
-  input:     { flex: 1, fontSize: 14, color: C.text },
+    inputWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, paddingHorizontal: 12, height: 48 },
+    input:     { flex: 1, fontSize: 14, color: C.text },
 
-  errorBox:  { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.red + '18', borderRadius: 8, padding: 10, borderWidth: 1, borderColor: C.red + '30' },
-  errorText: { fontSize: 12, color: C.red, flex: 1 },
+    errorBox:  { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.red + '18', borderRadius: 8, padding: 10, borderWidth: 1, borderColor: C.red + '30' },
+    errorText: { fontSize: 12, color: C.red, flex: 1 },
 
-  submitBtn:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.green, borderRadius: 12, height: 50, marginTop: 4 },
-  submitBtnDisabled: { opacity: 0.6 },
-  submitBtnText:     { fontSize: 15, fontWeight: '700', color: '#fff' },
+    submitBtn:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.green, borderRadius: 12, height: 50, marginTop: 4 },
+    submitBtnDisabled: { opacity: 0.6 },
+    submitBtnText:     { fontSize: 15, fontWeight: '700', color: '#fff' },
 
-  successIcon: { width: 56, height: 56, borderRadius: 16, backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 4 },
-});
+    successIcon: { width: 56, height: 56, borderRadius: 16, backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 4 },
+  });
+}

@@ -8,17 +8,53 @@ import { signIn, signUp, requestPasswordReset, resendConfirmationEmail, EMAIL_CO
 import { useStore } from '../../core/store';
 import { ConnectorType, EVVehicle } from '../../core/types';
 import { uuidv4 } from '../../core/utils';
-import { C } from '../../theme/colors';
+import { useThemeColors } from '../../core/hooks/useThemeColors';
 import { MALAYSIAN_EVS, EVBrand, EVModelSpec } from '../../core/data/malaysianEVs';
+import type { ColorSet } from '../../theme/themes';
 
 // ─── Vehicle step types ───────────────────────────────────────────────────────
 
 const CONNECTOR_OPTIONS: ConnectorType[] = ['CCS', 'Type2', 'CHAdeMO'];
 type VPickerStep = 'brand' | 'model' | 'details';
 
+// ─── Small reusable field ─────────────────────────────────────────────────────
+
+function Field({
+  icon, placeholder, value, onChange, keyboardType, autoCapitalize, autoFocus,
+}: {
+  icon: React.ComponentProps<typeof Feather>['name'];
+  placeholder: string;
+  value: string;
+  onChange: (v: string) => void;
+  keyboardType?: 'default' | 'email-address' | 'number-pad';
+  autoCapitalize?: 'none' | 'words' | 'sentences';
+  autoFocus?: boolean;
+}) {
+  const C = useThemeColors();
+  const a = React.useMemo(() => makeStyles(C), [C]);
+  return (
+    <View style={a.inputWrap}>
+      <Feather name={icon} size={16} color={C.textMuted} style={{ marginRight: 10 }} />
+      <TextInput
+        style={a.input}
+        placeholder={placeholder}
+        placeholderTextColor={C.textMuted}
+        value={value}
+        onChangeText={onChange}
+        keyboardType={keyboardType ?? 'default'}
+        autoCapitalize={autoCapitalize ?? 'sentences'}
+        autoFocus={autoFocus}
+      />
+    </View>
+  );
+}
+
 // ─── Main screen ──────────────────────────────────────────────────────────────
 
 export function AuthScreen() {
+  const C = useThemeColors();
+  const a = React.useMemo(() => makeStyles(C), [C]);
+
   const setProfile    = useStore(s => s.setProfile);
   const setVehicle    = useStore(s => s.setVehicle);
   const setBatteryPct = useStore(s => s.setBatteryPct);
@@ -76,11 +112,9 @@ export function AuthScreen() {
         : await signUp(email.trim(), password, name.trim());
 
       if (mode === 'signup') {
-        // Hold profile — show vehicle setup step first
         setPendingProfile({ id: user.id, name: user.name, email: user.email });
         setStep(2);
       } else {
-        // Login: navigate straight to app
         setProfile({ id: user.id, name: user.name, email: user.email, createdAt: new Date().toISOString() });
       }
     } catch (e: any) {
@@ -489,111 +523,83 @@ export function AuthScreen() {
   );
 }
 
-// ─── Small reusable field ─────────────────────────────────────────────────────
+function makeStyles(C: ColorSet) {
+  return StyleSheet.create({
+    root:   { flex: 1, backgroundColor: C.bg },
+    scroll: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 24 },
 
-function Field({
-  icon, placeholder, value, onChange, keyboardType, autoCapitalize, autoFocus,
-}: {
-  icon: React.ComponentProps<typeof Feather>['name'];
-  placeholder: string;
-  value: string;
-  onChange: (v: string) => void;
-  keyboardType?: 'default' | 'email-address' | 'number-pad';
-  autoCapitalize?: 'none' | 'words' | 'sentences';
-  autoFocus?: boolean;
-}) {
-  return (
-    <View style={a.inputWrap}>
-      <Feather name={icon} size={16} color={C.textMuted} style={{ marginRight: 10 }} />
-      <TextInput
-        style={a.input}
-        placeholder={placeholder}
-        placeholderTextColor={C.textMuted}
-        value={value}
-        onChangeText={onChange}
-        keyboardType={keyboardType ?? 'default'}
-        autoCapitalize={autoCapitalize ?? 'sentences'}
-        autoFocus={autoFocus}
-      />
-    </View>
-  );
+    logoWrap:  { alignItems: 'center', gap: 8 },
+    logoIcon:  { width: 72, height: 72, borderRadius: 22, backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted, alignItems: 'center', justifyContent: 'center' },
+    logoTitle: { fontSize: 26, fontWeight: '800', color: C.text },
+    logoSub:   { fontSize: 14, color: C.textMuted, textAlign: 'center' },
+
+    card:     { backgroundColor: C.card, borderRadius: 20, padding: 20, gap: 14, borderWidth: 1, borderColor: C.border },
+    cardTitle:{ fontSize: 20, fontWeight: '800', color: C.text },
+    cardSub:  { fontSize: 13, color: C.textMuted, marginTop: -6 },
+
+    modeRow:          { flexDirection: 'row', backgroundColor: C.surface, borderRadius: 12, padding: 3 },
+    modeBtn:          { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 10 },
+    modeBtnActive:    { backgroundColor: C.green },
+    modeBtnText:      { fontSize: 14, fontWeight: '600', color: C.textMuted },
+    modeBtnTextActive:{ color: '#fff' },
+
+    inputWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, paddingHorizontal: 12, height: 48 },
+    input:     { flex: 1, fontSize: 14, color: C.text },
+
+    errorBox: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.red + '18', borderRadius: 8, padding: 10, borderWidth: 1, borderColor: C.red + '30' },
+    errorText:{ fontSize: 12, color: C.red, flex: 1 },
+
+    submitBtn:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.green, borderRadius: 12, height: 50, marginTop: 4 },
+    submitBtnDisabled: { opacity: 0.6 },
+    submitBtnText:     { fontSize: 15, fontWeight: '700', color: '#fff' },
+
+    footer: { fontSize: 11, color: C.textMuted, textAlign: 'center' },
+
+    forgotLink: { alignSelf: 'flex-end', marginTop: -4 },
+    forgotTxt:  { fontSize: 12, color: C.green, fontWeight: '600' },
+
+    successIcon: { width: 56, height: 56, borderRadius: 16, backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 4 },
+
+    infoBox:  { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.green + '18', borderRadius: 8, padding: 10, borderWidth: 1, borderColor: C.green + '30' },
+    infoText: { fontSize: 12, color: C.green, flex: 1, fontWeight: '600' },
+
+    secondaryBtn:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, height: 48, borderWidth: 1, borderColor: C.green, marginTop: 4 },
+    secondaryBtnTxt: { fontSize: 14, fontWeight: '600', color: C.green },
+
+    // Step 2 — shared
+    row:       { flexDirection: 'row', gap: 10 },
+    fieldLabel:{ fontSize: 12, fontWeight: '600', color: C.textSub, marginBottom: -6 },
+    chips:     { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+    chip:      { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
+    chipActive:{ backgroundColor: C.green, borderColor: C.green },
+    chipTxt:   { fontSize: 13, fontWeight: '600', color: C.textSub },
+    chipTxtActive: { color: '#fff' },
+    skipTxt:   { textAlign: 'center', fontSize: 13, color: C.textMuted, paddingTop: 4 },
+
+    // Step 2 — picker header
+    step2Header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    backBtn:     { width: 30, height: 30, borderRadius: 8, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
+
+    // Step 2 — brand grid
+    brandGrid:    { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+    brandCard:    { width: '29%', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 10, alignItems: 'center', gap: 5 },
+    brandDot:     { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+    brandInitial: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
+    brandName:    { fontSize: 10, fontWeight: '700', color: C.text, textAlign: 'center' },
+
+    // Step 2 — model list
+    modelRow:  { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12 },
+    modelName: { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 2 },
+    modelMeta: { fontSize: 11, color: C.textMuted },
+
+    // Step 2 — details
+    summaryChip: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
+    summaryDot:  { width: 8, height: 8, borderRadius: 4 },
+    summaryTxt:  { flex: 1, fontSize: 13, fontWeight: '700' },
+    changeTxt:   { fontSize: 12, color: C.textMuted, fontWeight: '600' },
+    specsRow:    { flexDirection: 'row', gap: 8 },
+    specBox:     { flex: 1, backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, borderColor: C.border, padding: 10, alignItems: 'center' },
+    specVal:     { fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 2 },
+    specLbl:     { fontSize: 10, color: C.textMuted },
+  });
 }
-
-const a = StyleSheet.create({
-  root:   { flex: 1, backgroundColor: C.bg },
-  scroll: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 24 },
-
-  logoWrap:  { alignItems: 'center', gap: 8 },
-  logoIcon:  { width: 72, height: 72, borderRadius: 22, backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted, alignItems: 'center', justifyContent: 'center' },
-  logoTitle: { fontSize: 26, fontWeight: '800', color: C.text },
-  logoSub:   { fontSize: 14, color: C.textMuted, textAlign: 'center' },
-
-  card:     { backgroundColor: C.card, borderRadius: 20, padding: 20, gap: 14, borderWidth: 1, borderColor: C.border },
-  cardTitle:{ fontSize: 20, fontWeight: '800', color: C.text },
-  cardSub:  { fontSize: 13, color: C.textMuted, marginTop: -6 },
-
-  modeRow:          { flexDirection: 'row', backgroundColor: C.surface, borderRadius: 12, padding: 3 },
-  modeBtn:          { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 10 },
-  modeBtnActive:    { backgroundColor: C.green },
-  modeBtnText:      { fontSize: 14, fontWeight: '600', color: C.textMuted },
-  modeBtnTextActive:{ color: '#fff' },
-
-  inputWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, paddingHorizontal: 12, height: 48 },
-  input:     { flex: 1, fontSize: 14, color: C.text },
-
-  errorBox: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.red + '18', borderRadius: 8, padding: 10, borderWidth: 1, borderColor: C.red + '30' },
-  errorText:{ fontSize: 12, color: C.red, flex: 1 },
-
-  submitBtn:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.green, borderRadius: 12, height: 50, marginTop: 4 },
-  submitBtnDisabled: { opacity: 0.6 },
-  submitBtnText:     { fontSize: 15, fontWeight: '700', color: '#fff' },
-
-  footer: { fontSize: 11, color: C.textMuted, textAlign: 'center' },
-
-  forgotLink: { alignSelf: 'flex-end', marginTop: -4 },
-  forgotTxt:  { fontSize: 12, color: C.green, fontWeight: '600' },
-
-  successIcon: { width: 56, height: 56, borderRadius: 16, backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 4 },
-
-  infoBox:  { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.green + '18', borderRadius: 8, padding: 10, borderWidth: 1, borderColor: C.green + '30' },
-  infoText: { fontSize: 12, color: C.green, flex: 1, fontWeight: '600' },
-
-  secondaryBtn:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, height: 48, borderWidth: 1, borderColor: C.green, marginTop: 4 },
-  secondaryBtnTxt: { fontSize: 14, fontWeight: '600', color: C.green },
-
-  // Step 2 — shared
-  row:       { flexDirection: 'row', gap: 10 },
-  fieldLabel:{ fontSize: 12, fontWeight: '600', color: C.textSub, marginBottom: -6 },
-  chips:     { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  chip:      { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
-  chipActive:{ backgroundColor: C.green, borderColor: C.green },
-  chipTxt:   { fontSize: 13, fontWeight: '600', color: C.textSub },
-  chipTxtActive: { color: '#fff' },
-  skipTxt:   { textAlign: 'center', fontSize: 13, color: C.textMuted, paddingTop: 4 },
-
-  // Step 2 — picker header
-  step2Header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  backBtn:     { width: 30, height: 30, borderRadius: 8, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
-
-  // Step 2 — brand grid
-  brandGrid:    { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
-  brandCard:    { width: '29%', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 10, alignItems: 'center', gap: 5 },
-  brandDot:     { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  brandInitial: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
-  brandName:    { fontSize: 10, fontWeight: '700', color: C.text, textAlign: 'center' },
-
-  // Step 2 — model list
-  modelRow:  { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12 },
-  modelName: { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 2 },
-  modelMeta: { fontSize: 11, color: C.textMuted },
-
-  // Step 2 — details
-  summaryChip: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
-  summaryDot:  { width: 8, height: 8, borderRadius: 4 },
-  summaryTxt:  { flex: 1, fontSize: 13, fontWeight: '700' },
-  changeTxt:   { fontSize: 12, color: C.textMuted, fontWeight: '600' },
-  specsRow:    { flexDirection: 'row', gap: 8 },
-  specBox:     { flex: 1, backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, borderColor: C.border, padding: 10, alignItems: 'center' },
-  specVal:     { fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 2 },
-  specLbl:     { fontSize: 10, color: C.textMuted },
-});

@@ -9,7 +9,8 @@ import { useStore } from '../../core/store';
 import { getThreads, createThread } from '../../core/services/forumService';
 import { useNetworkStatus } from '../../core/hooks/useNetworkStatus';
 import { ForumThread, ForumCategory } from '../../core/types';
-import { C } from '../../theme/colors';
+import { useThemeColors } from '../../core/hooks/useThemeColors';
+import type { ColorSet } from '../../theme/themes';
 
 // ─── Tab types ────────────────────────────────────────────────────────────────
 
@@ -27,9 +28,11 @@ function timeAgo(ms: number): string {
   return `${Math.floor(h / 24)}d ago`;
 }
 
-// ─── Section components ───────────────────────────────────────────────────────
+// ─── ThreadCard ───────────────────────────────────────────────────────────────
 
 function ThreadCard({ t }: { t: ForumThread }) {
+  const C = useThemeColors();
+  const tc = React.useMemo(() => makeThreadStyles(C), [C]);
   return (
     <View style={tc.card}>
       <View style={tc.top}>
@@ -58,21 +61,35 @@ function ThreadCard({ t }: { t: ForumThread }) {
   );
 }
 
-const tc = StyleSheet.create({
-  card:       { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14, marginBottom: 10 },
-  top:        { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
-  avatar:     { width: 34, height: 34, borderRadius: 17, backgroundColor: C.green + '22', alignItems: 'center', justifyContent: 'center' },
-  avatarTxt:  { fontSize: 14, fontWeight: '700', color: C.green },
-  author:     { fontSize: 13, fontWeight: '700', color: C.text },
-  time:       { fontSize: 11, color: C.textMuted, marginTop: 1 },
-  vehiclePill:{ backgroundColor: C.blue + '22', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
-  vehicleTxt: { fontSize: 10, color: C.blue, fontWeight: '600' },
-  title:      { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 4 },
-  preview:    { fontSize: 13, color: C.textMuted, lineHeight: 18, marginBottom: 10 },
-  footer:     { flexDirection: 'row', gap: 14 },
-  stat:       { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  statTxt:    { fontSize: 12, color: C.textMuted },
-});
+function makeThreadStyles(C: ColorSet) {
+  return StyleSheet.create({
+    card:       { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14, marginBottom: 10 },
+    top:        { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
+    avatar:     { width: 34, height: 34, borderRadius: 17, backgroundColor: C.green + '22', alignItems: 'center', justifyContent: 'center' },
+    avatarTxt:  { fontSize: 14, fontWeight: '700', color: C.green },
+    author:     { fontSize: 13, fontWeight: '700', color: C.text },
+    time:       { fontSize: 11, color: C.textMuted, marginTop: 1 },
+    vehiclePill:{ backgroundColor: C.blue + '22', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
+    vehicleTxt: { fontSize: 10, color: C.blue, fontWeight: '600' },
+    title:      { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 4 },
+    preview:    { fontSize: 13, color: C.textMuted, lineHeight: 18, marginBottom: 10 },
+    footer:     { flexDirection: 'row', gap: 14 },
+    stat:       { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    statTxt:    { fontSize: 12, color: C.textMuted },
+  });
+}
+
+// ─── EmptyState ───────────────────────────────────────────────────────────────
+
+function EmptyState({ icon, msg }: { icon: 'message-circle'; msg: string }) {
+  const C = useThemeColors();
+  return (
+    <View style={{ alignItems: 'center', paddingVertical: 48, gap: 12 }}>
+      <Feather name={icon} size={36} color={C.textMuted} />
+      <Text style={{ fontSize: 14, color: C.textMuted }}>{msg}</Text>
+    </View>
+  );
+}
 
 // ─── Main screen ──────────────────────────────────────────────────────────────
 
@@ -85,6 +102,10 @@ const CATEGORIES: { key: ForumCategory; label: string }[] = [
 ];
 
 export function CommunityScreen() {
+  const C = useThemeColors();
+  const s  = React.useMemo(() => makeScreenStyles(C), [C]);
+  const cm = React.useMemo(() => makeComposeStyles(C), [C]);
+
   const profile = useStore(s => s.profile);
   const vehicle = useStore(s => s.vehicle);
   const { isConnected } = useNetworkStatus();
@@ -211,7 +232,6 @@ export function CommunityScreen() {
 
       <ScrollView style={s.scroll} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
 
-        {/* Offline / load error notice */}
         {loadError && threads.length === 0 && (
           <View style={s.offlineBox}>
             <Feather name={isConnected === false ? 'wifi-off' : 'alert-circle'} size={14} color={C.yellow} />
@@ -223,7 +243,6 @@ export function CommunityScreen() {
           </View>
         )}
 
-        {/* ALL tab */}
         {activeTab === 'All' && (
           <>
             {topThread && (
@@ -246,7 +265,6 @@ export function CommunityScreen() {
           </>
         )}
 
-        {/* DISCUSSION tab */}
         {activeTab === 'Discussion' && (
           <View style={s.section}>
             <Text style={s.sectionTitle}>{discThreads.length} Discussions</Text>
@@ -269,62 +287,50 @@ export function CommunityScreen() {
   );
 }
 
+function makeScreenStyles(C: ColorSet) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: C.bg },
 
-function EmptyState({ icon, msg }: { icon: 'message-circle'; msg: string }) {
-  return (
-    <View style={em.wrap}>
-      <Feather name={icon} size={36} color={C.textMuted} />
-      <Text style={em.txt}>{msg}</Text>
-    </View>
-  );
+    topBar:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8 },
+    header:     { fontSize: 26, fontWeight: '800', color: C.text },
+    composeBtn: { width: 38, height: 38, borderRadius: 12, backgroundColor: C.greenDim, alignItems: 'center', justifyContent: 'center' },
+
+    tabsScroll:   { flexShrink: 0, maxHeight: 48 },
+    tabsContent:  { paddingHorizontal: 16, gap: 8, alignItems: 'center' },
+    tab:          { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
+    tabActive:    { backgroundColor: C.green, borderColor: C.green },
+    tabTxt:       { fontSize: 13, fontWeight: '600', color: C.textSub },
+    tabTxtActive: { color: '#fff' },
+
+    scroll:  { flex: 1 },
+    content: { padding: 16, paddingTop: 12 },
+
+    section:     { marginBottom: 20 },
+    sectionRow:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+    sectionTitle:{ fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 12 },
+    seeAll:      { fontSize: 13, color: C.green, fontWeight: '600' },
+
+    offlineBox:  { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.yellow + '18', borderRadius: 10, borderWidth: 1, borderColor: C.yellow + '40', padding: 12, marginBottom: 8 },
+    offlineTxt:  { flex: 1, fontSize: 13, color: C.yellow, lineHeight: 18 },
+  });
 }
 
-const em = StyleSheet.create({
-  wrap: { alignItems: 'center', paddingVertical: 48, gap: 12 },
-  txt:  { fontSize: 14, color: C.textMuted },
-});
-
-const s = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: C.bg },
-
-  topBar:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8 },
-  header:     { fontSize: 26, fontWeight: '800', color: C.text },
-  composeBtn: { width: 38, height: 38, borderRadius: 12, backgroundColor: C.greenDim, alignItems: 'center', justifyContent: 'center' },
-
-  tabsScroll:   { flexShrink: 0, maxHeight: 48 },
-  tabsContent:  { paddingHorizontal: 16, gap: 8, alignItems: 'center' },
-  tab:          { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
-  tabActive:    { backgroundColor: C.green, borderColor: C.green },
-  tabTxt:       { fontSize: 13, fontWeight: '600', color: C.textSub },
-  tabTxtActive: { color: '#fff' },
-
-  scroll:  { flex: 1 },
-  content: { padding: 16, paddingTop: 12 },
-
-  section:     { marginBottom: 20 },
-  sectionRow:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  sectionTitle:{ fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 12 },
-  seeAll:      { fontSize: 13, color: C.green, fontWeight: '600' },
-
-  offlineBox:  { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.yellow + '18', borderRadius: 10, borderWidth: 1, borderColor: C.yellow + '40', padding: 12, marginBottom: 8 },
-  offlineTxt:  { flex: 1, fontSize: 13, color: C.yellow, lineHeight: 18 },
-
-});
-
-const cm = StyleSheet.create({
-  root:       { flex: 1, backgroundColor: C.bg },
-  header:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderBottomWidth: 1, borderBottomColor: C.border },
-  cancel:     { fontSize: 15, color: C.textSub },
-  title:      { fontSize: 16, fontWeight: '700', color: C.text },
-  post:       { fontSize: 15, fontWeight: '700', color: C.green },
-  scroll:     { flex: 1 },
-  content:    { padding: 16 },
-  titleInput: { fontSize: 17, fontWeight: '600', color: C.text, borderBottomWidth: 1, borderBottomColor: C.border, paddingVertical: 12, marginBottom: 12 },
-  bodyInput:  { fontSize: 14, color: C.text, minHeight: 120, lineHeight: 22, marginBottom: 20 },
-  catLabel:   { fontSize: 12, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 },
-  catRow:     { gap: 8, paddingBottom: 8 },
-  catChip:    { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
-  catChipActive:{ backgroundColor: C.green, borderColor: C.green },
-  catTxt:     { fontSize: 13, fontWeight: '600', color: C.textSub },
-  catTxtActive: { color: '#fff' },
-});
+function makeComposeStyles(C: ColorSet) {
+  return StyleSheet.create({
+    root:       { flex: 1, backgroundColor: C.bg },
+    header:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderBottomWidth: 1, borderBottomColor: C.border },
+    cancel:     { fontSize: 15, color: C.textSub },
+    title:      { fontSize: 16, fontWeight: '700', color: C.text },
+    post:       { fontSize: 15, fontWeight: '700', color: C.green },
+    scroll:     { flex: 1 },
+    content:    { padding: 16 },
+    titleInput: { fontSize: 17, fontWeight: '600', color: C.text, borderBottomWidth: 1, borderBottomColor: C.border, paddingVertical: 12, marginBottom: 12 },
+    bodyInput:  { fontSize: 14, color: C.text, minHeight: 120, lineHeight: 22, marginBottom: 20 },
+    catLabel:   { fontSize: 12, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 },
+    catRow:     { gap: 8, paddingBottom: 8 },
+    catChip:    { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
+    catChipActive:{ backgroundColor: C.green, borderColor: C.green },
+    catTxt:     { fontSize: 13, fontWeight: '600', color: C.textSub },
+    catTxtActive: { color: '#fff' },
+  });
+}

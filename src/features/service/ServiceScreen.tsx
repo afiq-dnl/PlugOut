@@ -6,34 +6,24 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../../core/store';
-import { C } from '../../theme/colors';
+import { useThemeColors } from '../../core/hooks/useThemeColors';
 import { getCarImageUrl, getBrandColor } from '../../core/utils/carImages';
 import { CONFIG } from '../../core/config';
+import type { ColorSet } from '../../theme/themes';
 
-// Opens the native phone dialer; falls back to an alert with the number if
-// the device can't make calls (Simulator, iPad without cellular, etc.).
 function dial(number: string) {
   Linking.openURL(`tel:${number}`).catch(() =>
     Alert.alert('Call', number, [{ text: 'OK' }])
   );
 }
 
-// ─── Tile definitions ─────────────────────────────────────────────────────────
-
-const TILES = [
-  { icon: 'circle'         as const, label: 'Tyre Services',    sub: 'Find EV-rated tyres',  color: C.blue    },
-  { icon: 'tool'           as const, label: 'Workshop',         sub: 'Nearby EV workshops',  color: C.yellow  },
-  { icon: 'alert-triangle' as const, label: 'SOS',              sub: 'Emergency roadside',   color: C.red     },
-  { icon: 'shield'         as const, label: 'Insurance',        sub: 'EV-specific plans',    color: C.green   },
-  { icon: 'file-text'      as const, label: 'Road Tax',         sub: 'Renew & check status', color: C.textSub },
-  { icon: 'zap'            as const, label: 'Charging History', sub: 'Your sessions',        color: C.green   },
-] as const;
-
 // ─── Health gauge ─────────────────────────────────────────────────────────────
 
 function HealthBar({ label, value, barPct, unit, color }: {
   label: string; value: number | string; barPct?: number; unit: string; color: string;
 }) {
+  const C = useThemeColors();
+  const h = React.useMemo(() => makeHealthStyles(C), [C]);
   const fill = barPct !== undefined ? Math.min(barPct, 100) : Math.min(Number(value), 100);
   return (
     <View style={h.wrap}>
@@ -48,19 +38,23 @@ function HealthBar({ label, value, barPct, unit, color }: {
   );
 }
 
-const h = StyleSheet.create({
-  wrap:  { marginBottom: 12 },
-  top:   { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 },
-  label: { fontSize: 13, color: C.textSub },
-  val:   { fontSize: 13, fontWeight: '700' },
-  unit:  { fontSize: 11, fontWeight: '400', color: C.textMuted },
-  track: { height: 6, backgroundColor: C.surface, borderRadius: 3, overflow: 'hidden' },
-  fill:  { height: '100%', borderRadius: 3 },
-});
+function makeHealthStyles(C: ColorSet) {
+  return StyleSheet.create({
+    wrap:  { marginBottom: 12 },
+    top:   { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 },
+    label: { fontSize: 13, color: C.textSub },
+    val:   { fontSize: 13, fontWeight: '700' },
+    unit:  { fontSize: 11, fontWeight: '400', color: C.textMuted },
+    track: { height: 6, backgroundColor: C.surface, borderRadius: 3, overflow: 'hidden' },
+    fill:  { height: '100%', borderRadius: 3 },
+  });
+}
 
 // ─── Car image with brand-colour fallback ─────────────────────────────────────
 
 function CarHeroImage({ make, model }: { make: string; model: string }) {
+  const C = useThemeColors();
+  const s = React.useMemo(() => makeScreenStyles(C), [C]);
   const [failed, setFailed] = useState(false);
   const brandColor = getBrandColor(make);
   const uri = getCarImageUrl(make, model);
@@ -91,6 +85,8 @@ function ModalRow({ icon, color, title, sub, action, actionLabel }: {
   color: string; title: string; sub?: string;
   action?: () => void; actionLabel?: string;
 }) {
+  const C = useThemeColors();
+  const m = React.useMemo(() => makeModalStyles(C), [C]);
   return (
     <View style={m.row}>
       <View style={[m.rowIcon, { backgroundColor: color + '22' }]}>
@@ -110,36 +106,40 @@ function ModalRow({ icon, color, title, sub, action, actionLabel }: {
 }
 
 function SectionLabel({ label }: { label: string }) {
+  const C = useThemeColors();
+  const m = React.useMemo(() => makeModalStyles(C), [C]);
   return <Text style={m.sectionLabel}>{label}</Text>;
 }
 
-const m = StyleSheet.create({
-  overlay:      { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
-  sheet:        { backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingBottom: 36 },
-  handleWrap:   { alignItems: 'center', paddingTop: 12, paddingBottom: 8 },
-  handle:       { width: 40, height: 4, backgroundColor: C.border, borderRadius: 2 },
-  titleRow:     { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 20 },
-  titleBlock:   { flex: 1 },
-  sheetTitle:   { fontSize: 20, fontWeight: '800', color: C.text, marginBottom: 3 },
-  sheetSub:     { fontSize: 13, color: C.textMuted },
-  closeBtn:     { width: 32, height: 32, borderRadius: 16, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-  sectionLabel: { fontSize: 11, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 1.1, marginBottom: 10, marginTop: 16 },
-  row:          { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14, marginBottom: 8 },
-  rowIcon:      { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  rowTitle:     { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 2 },
-  rowSub:       { fontSize: 12, color: C.textMuted },
-  actionBtn:    { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 10, borderWidth: 1, backgroundColor: 'transparent' },
-  actionTxt:    { fontSize: 13, fontWeight: '700' },
-  infoBox:      { backgroundColor: C.surface, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14, marginBottom: 8 },
-  infoTitle:    { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 6 },
-  infoLine:     { fontSize: 13, color: C.textSub, lineHeight: 20 },
-  badge:        { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.greenDim, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 8, alignSelf: 'flex-start' },
-  badgeTxt:     { fontSize: 12, fontWeight: '700', color: C.green },
-  stepRow:      { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 10 },
-  stepNum:      { width: 24, height: 24, borderRadius: 12, backgroundColor: C.green + '22', alignItems: 'center', justifyContent: 'center' },
-  stepNumTxt:   { fontSize: 12, fontWeight: '800', color: C.green },
-  stepTxt:      { flex: 1, fontSize: 13, color: C.textSub, lineHeight: 20 },
-});
+function makeModalStyles(C: ColorSet) {
+  return StyleSheet.create({
+    overlay:      { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
+    sheet:        { backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingBottom: 36 },
+    handleWrap:   { alignItems: 'center', paddingTop: 12, paddingBottom: 8 },
+    handle:       { width: 40, height: 4, backgroundColor: C.border, borderRadius: 2 },
+    titleRow:     { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 20 },
+    titleBlock:   { flex: 1 },
+    sheetTitle:   { fontSize: 20, fontWeight: '800', color: C.text, marginBottom: 3 },
+    sheetSub:     { fontSize: 13, color: C.textMuted },
+    closeBtn:     { width: 32, height: 32, borderRadius: 16, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+    sectionLabel: { fontSize: 11, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 1.1, marginBottom: 10, marginTop: 16 },
+    row:          { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14, marginBottom: 8 },
+    rowIcon:      { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+    rowTitle:     { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 2 },
+    rowSub:       { fontSize: 12, color: C.textMuted },
+    actionBtn:    { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 10, borderWidth: 1, backgroundColor: 'transparent' },
+    actionTxt:    { fontSize: 13, fontWeight: '700' },
+    infoBox:      { backgroundColor: C.surface, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14, marginBottom: 8 },
+    infoTitle:    { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 6 },
+    infoLine:     { fontSize: 13, color: C.textSub, lineHeight: 20 },
+    badge:        { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.greenDim, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 8, alignSelf: 'flex-start' },
+    badgeTxt:     { fontSize: 12, fontWeight: '700', color: C.green },
+    stepRow:      { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 10 },
+    stepNum:      { width: 24, height: 24, borderRadius: 12, backgroundColor: C.green + '22', alignItems: 'center', justifyContent: 'center' },
+    stepNumTxt:   { fontSize: 12, fontWeight: '800', color: C.green },
+    stepTxt:      { flex: 1, fontSize: 13, color: C.textSub, lineHeight: 20 },
+  });
+}
 
 // ─── Modal content per service ─────────────────────────────────────────────────
 
@@ -154,6 +154,7 @@ const SERVICE_META: Record<ServiceType, { title: string; sub: string }> = {
 };
 
 function SOSContent() {
+  const C = useThemeColors();
   return (
     <>
       <SectionLabel label="Emergency Numbers" />
@@ -170,6 +171,7 @@ function SOSContent() {
 }
 
 function WorkshopContent() {
+  const C = useThemeColors();
   return (
     <>
       <SectionLabel label="Tesla" />
@@ -191,6 +193,8 @@ function WorkshopContent() {
 }
 
 function TyreContent({ vehicleMake }: { vehicleMake?: string }) {
+  const C = useThemeColors();
+  const m = React.useMemo(() => makeModalStyles(C), [C]);
   const isTesla = vehicleMake?.toLowerCase() === 'tesla';
   return (
     <>
@@ -219,6 +223,8 @@ function TyreContent({ vehicleMake }: { vehicleMake?: string }) {
 }
 
 function RoadTaxContent() {
+  const C = useThemeColors();
+  const m = React.useMemo(() => makeModalStyles(C), [C]);
   const steps = [
     'Prepare your IC, vehicle grant, and valid motor insurance certificate.',
     'Log in to MyEG or visit a Pos Malaysia / JPJ counter.',
@@ -253,6 +259,8 @@ function RoadTaxContent() {
 }
 
 function InsuranceContent() {
+  const C = useThemeColors();
+  const m = React.useMemo(() => makeModalStyles(C), [C]);
   return (
     <>
       <View style={m.badge}>
@@ -284,17 +292,17 @@ function InsuranceContent() {
 function ServiceBottomSheet({
   type, vehicleMake, onClose,
 }: { type: ServiceType | null; vehicleMake?: string; onClose: () => void }) {
+  const C = useThemeColors();
+  const m = React.useMemo(() => makeModalStyles(C), [C]);
   const meta = type ? SERVICE_META[type] : null;
   return (
     <Modal visible={type !== null} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={m.overlay} onPress={onClose}>
         <Pressable style={m.sheet} onPress={() => {}}>
-          {/* Drag handle — centred pill, tapping it also closes */}
           <TouchableOpacity style={m.handleWrap} onPress={onClose} activeOpacity={0.6}>
             <View style={m.handle} />
           </TouchableOpacity>
 
-          {/* Title + X on the same row */}
           {meta && (
             <View style={m.titleRow}>
               <View style={m.titleBlock}>
@@ -331,11 +339,24 @@ function ServiceBottomSheet({
 interface Props { onNavigateToProfile: () => void }
 
 export function ServiceScreen({ onNavigateToProfile }: Props) {
+  const C = useThemeColors();
+  const s = React.useMemo(() => makeScreenStyles(C), [C]);
+
   const vehicle    = useStore(s => s.vehicle);
   const batteryPct = useStore(s => s.batteryPct);
   const sessions   = useStore(s => s.chargingSessions);
 
   const [activeModal, setActiveModal] = useState<ServiceType | null>(null);
+
+  // TILES defined here to access dynamic C
+  const TILES = [
+    { icon: 'circle'         as const, label: 'Tyre Services',    sub: 'Find EV-rated tyres',  color: C.blue    },
+    { icon: 'tool'           as const, label: 'Workshop',         sub: 'Nearby EV workshops',  color: C.yellow  },
+    { icon: 'alert-triangle' as const, label: 'SOS',              sub: 'Emergency roadside',   color: C.red     },
+    { icon: 'shield'         as const, label: 'Insurance',        sub: 'EV-specific plans',    color: C.green   },
+    { icon: 'file-text'      as const, label: 'Road Tax',         sub: 'Renew & check status', color: C.textSub },
+    { icon: 'zap'            as const, label: 'Charging History', sub: 'Your sessions',        color: C.green   },
+  ];
 
   const totalKwh    = sessions.reduce((sum, s) => sum + s.kwhAdded, 0);
   const co2Offset   = Math.round(totalKwh * CONFIG.EMISSIONS.MY_GRID_CO2_KG_PER_KWH);
@@ -352,7 +373,6 @@ export function ServiceScreen({ onNavigateToProfile }: Props) {
   return (
     <SafeAreaView style={s.safe} edges={['top']}>
       <ScrollView style={s.scroll} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
-        {/* Header */}
         <Text style={s.header}>Service Centre</Text>
         <Text style={s.sub}>Keep your EV in top condition</Text>
 
@@ -455,46 +475,48 @@ export function ServiceScreen({ onNavigateToProfile }: Props) {
   );
 }
 
-const s = StyleSheet.create({
-  safe:    { flex: 1, backgroundColor: C.bg },
-  scroll:  { flex: 1 },
-  content: { padding: 16 },
+function makeScreenStyles(C: ColorSet) {
+  return StyleSheet.create({
+    safe:    { flex: 1, backgroundColor: C.bg },
+    scroll:  { flex: 1 },
+    content: { padding: 16 },
 
-  header: { fontSize: 26, fontWeight: '800', color: C.text, marginBottom: 4 },
-  sub:    { fontSize: 14, color: C.textMuted, marginBottom: 20 },
+    header: { fontSize: 26, fontWeight: '800', color: C.text, marginBottom: 4 },
+    sub:    { fontSize: 14, color: C.textMuted, marginBottom: 20 },
 
-  heroCard:      { backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.border, padding: 16, marginBottom: 20 },
-  heroTop:       { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
-  heroImg:       { width: 72, height: 52, borderRadius: 10, overflow: 'hidden' },
-  heroMake:      { fontSize: 17, fontWeight: '800', color: C.text },
-  heroYear:      { fontSize: 13, color: C.textMuted, marginTop: 2 },
-  statusPill:    { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.greenDim, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 },
-  statusDot:     { width: 7, height: 7, borderRadius: 3.5, backgroundColor: C.green },
-  statusTxt:     { fontSize: 12, fontWeight: '700', color: C.green },
-  heroDivider:   { height: 1, backgroundColor: C.border, marginBottom: 14 },
-  heroStats:     { flexDirection: 'row' },
-  heroStat:      { flex: 1, alignItems: 'center' },
-  heroStatVal:   { fontSize: 17, fontWeight: '800', color: C.text, marginBottom: 2 },
-  heroStatLabel: { fontSize: 11, color: C.textMuted },
-  heroStatDiv:   { width: 1, backgroundColor: C.border },
+    heroCard:      { backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.border, padding: 16, marginBottom: 20 },
+    heroTop:       { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
+    heroImg:       { width: 72, height: 52, borderRadius: 10, overflow: 'hidden' },
+    heroMake:      { fontSize: 17, fontWeight: '800', color: C.text },
+    heroYear:      { fontSize: 13, color: C.textMuted, marginTop: 2 },
+    statusPill:    { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.greenDim, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 },
+    statusDot:     { width: 7, height: 7, borderRadius: 3.5, backgroundColor: C.green },
+    statusTxt:     { fontSize: 12, fontWeight: '700', color: C.green },
+    heroDivider:   { height: 1, backgroundColor: C.border, marginBottom: 14 },
+    heroStats:     { flexDirection: 'row' },
+    heroStat:      { flex: 1, alignItems: 'center' },
+    heroStatVal:   { fontSize: 17, fontWeight: '800', color: C.text, marginBottom: 2 },
+    heroStatLabel: { fontSize: 11, color: C.textMuted },
+    heroStatDiv:   { width: 1, backgroundColor: C.border },
 
-  noVehicleCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 16, marginBottom: 20 },
-  noVehicleTxt:  { flex: 1, fontSize: 13, color: C.textSub },
+    noVehicleCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 16, marginBottom: 20 },
+    noVehicleTxt:  { flex: 1, fontSize: 13, color: C.textSub },
 
-  section:      { marginBottom: 20 },
-  sectionTitle: { fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 4 },
-  sectionNote:  { fontSize: 12, color: C.textMuted, marginBottom: 12 },
-  healthCard:   { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 16 },
+    section:      { marginBottom: 20 },
+    sectionTitle: { fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 4 },
+    sectionNote:  { fontSize: 12, color: C.textMuted, marginBottom: 12 },
+    healthCard:   { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 16 },
 
-  grid:      { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile:      { width: '47%', backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14 },
-  tileIcon:  { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
-  tileLabel: { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 3 },
-  tileSub:   { fontSize: 12, color: C.textMuted },
+    grid:      { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    tile:      { width: '47%', backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14 },
+    tileIcon:  { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+    tileLabel: { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 3 },
+    tileSub:   { fontSize: 12, color: C.textMuted },
 
-  reminderCard:   { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 16 },
-  reminderTitle:  { fontSize: 14, fontWeight: '700', color: C.text },
-  reminderSub:    { fontSize: 12, color: C.textMuted, marginTop: 2 },
-  reminderBtn:    { backgroundColor: C.yellow + '22', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
-  reminderBtnTxt: { fontSize: 13, fontWeight: '700', color: C.yellow },
-});
+    reminderCard:   { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 16 },
+    reminderTitle:  { fontSize: 14, fontWeight: '700', color: C.text },
+    reminderSub:    { fontSize: 12, color: C.textMuted, marginTop: 2 },
+    reminderBtn:    { backgroundColor: C.yellow + '22', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
+    reminderBtnTxt: { fontSize: 13, fontWeight: '700', color: C.yellow },
+  });
+}

@@ -13,9 +13,10 @@ import { supabase } from '../core/services/supabase';
 import { useStore } from '../core/store';
 import { useLocation } from '../core/hooks/useLocation';
 import { useNearbyChargers } from '../core/hooks/useNearbyChargers';
-import { C } from '../theme/colors';
+import { useThemeColors } from '../core/hooks/useThemeColors';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { useNetworkStatus } from '../core/hooks/useNetworkStatus';
+import type { ColorSet } from '../theme/themes';
 
 export type AppTab = 'Home' | 'Navigation' | 'Service' | 'Community' | 'Profile';
 
@@ -28,6 +29,9 @@ const TABS: { key: AppTab; icon: React.ComponentProps<typeof Feather>['name']; l
 ];
 
 export function AppNavigator() {
+  const C = useThemeColors();
+  const s = React.useMemo(() => makeStyles(C), [C]);
+
   const [activeTab,   setActiveTab]   = useState<AppTab>('Home');
   const [showReset,   setShowReset]   = useState(false);
   const { isConnected } = useNetworkStatus();
@@ -36,6 +40,7 @@ export function AppNavigator() {
   const profileLoaded   = useStore(s => s.profileLoaded);
   const loadProfile     = useStore(s => s.loadProfile);
   const loadBatteryPct  = useStore(s => s.loadBatteryPct);
+  const loadThemePref   = useStore(s => s.loadThemePref);
 
   useLocation();
   useNearbyChargers();
@@ -43,6 +48,7 @@ export function AppNavigator() {
   useEffect(() => {
     loadProfile();
     loadBatteryPct();
+    loadThemePref();
   }, []);
 
   useEffect(() => {
@@ -64,7 +70,6 @@ export function AppNavigator() {
       if (qp.code) {
         const { error } = await supabase.auth.exchangeCodeForSession(url);
         if (!error && isReset) setShowReset(true);
-        // isConfirm: onAuthStateChange fires → store updates → app loads automatically
         return;
       }
 
@@ -75,7 +80,6 @@ export function AppNavigator() {
           refresh_token: hp.refresh_token ?? '',
         });
         if (!error && hp.type === 'recovery') setShowReset(true);
-        // type === 'signup': onAuthStateChange fires → store updates → app loads automatically
       }
     }
 
@@ -112,13 +116,10 @@ export function AppNavigator() {
 
   return (
     <View style={s.root}>
-      {/* Tab content */}
       <View style={s.content}>{renderTab()}</View>
 
-      {/* Offline banner — sits just above the tab bar */}
       {isConnected === false && <OfflineBanner />}
 
-      {/* Bottom tab bar */}
       <View style={s.tabBar}>
         {TABS.map(tab => {
           const active = activeTab === tab.key;
@@ -147,25 +148,27 @@ export function AppNavigator() {
   );
 }
 
-const s = StyleSheet.create({
-  root:    { flex: 1, backgroundColor: C.bg },
-  content: { flex: 1 },
+function makeStyles(C: ColorSet) {
+  return StyleSheet.create({
+    root:    { flex: 1, backgroundColor: C.bg },
+    content: { flex: 1 },
 
-  splash:      { flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  splashIcon:  { width: 80, height: 80, borderRadius: 24, backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted, alignItems: 'center', justifyContent: 'center' },
-  splashTitle: { fontSize: 28, fontWeight: '800', color: C.text },
+    splash:      { flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', gap: 12 },
+    splashIcon:  { width: 80, height: 80, borderRadius: 24, backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted, alignItems: 'center', justifyContent: 'center' },
+    splashTitle: { fontSize: 28, fontWeight: '800', color: C.text },
 
-  tabBar: {
-    flexDirection: 'row',
-    backgroundColor: C.card,
-    borderTopWidth: 1,
-    borderTopColor: C.border,
-    paddingBottom: 24,
-    paddingTop: 8,
-  },
-  tabItem:    { flex: 1, alignItems: 'center', gap: 4 },
-  tabIconWrap:{ width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  tabIconWrapActive: { backgroundColor: C.greenDim },
-  tabLabel:   { fontSize: 10, fontWeight: '600', color: C.textMuted },
-  tabLabelActive: { color: C.green },
-});
+    tabBar: {
+      flexDirection: 'row',
+      backgroundColor: C.card,
+      borderTopWidth: 1,
+      borderTopColor: C.border,
+      paddingBottom: 24,
+      paddingTop: 8,
+    },
+    tabItem:    { flex: 1, alignItems: 'center', gap: 4 },
+    tabIconWrap:{ width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+    tabIconWrapActive: { backgroundColor: C.greenDim },
+    tabLabel:   { fontSize: 10, fontWeight: '600', color: C.textMuted },
+    tabLabelActive: { color: C.green },
+  });
+}

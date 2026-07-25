@@ -1,16 +1,2 @@
-export const C = {
-  bg:         '#EDF8F2',
-  surface:    '#E0F3EA',
-  card:       '#FFFFFF',
-  card2:      '#F5FBFB',
-  border:     '#C4E6D4',
-  green:      '#27C27A',
-  greenDim:   '#27C27A18',
-  greenMuted: '#27C27A35',
-  text:       '#111827',
-  textSub:    '#4B5563',
-  textMuted:  '#9CA3AF',
-  red:        '#EF4444',
-  yellow:     '#F59E0B',
-  blue:       '#3B82F6',
-} as const;
+export { LIGHT as C } from './themes';
+export type { ColorSet } from './themes';

@@ -9,8 +9,9 @@ import { useStore } from '../../core/store';
 import { getThreads } from '../../core/services/forumService';
 import { ForumThread } from '../../core/types';
 import { haversineKm } from '../../core/utils';
-import { C } from '../../theme/colors';
+import { useThemeColors } from '../../core/hooks/useThemeColors';
 import { getCarImageUrl, getBrandColor } from '../../core/utils/carImages';
+import type { ColorSet } from '../../theme/themes';
 
 export type AppTab = 'Home' | 'Navigation' | 'Service' | 'Community' | 'Profile';
 
@@ -23,7 +24,6 @@ interface NewsItem {
   image: string | null;
   url: string;
 }
-
 
 function timeAgo(dateStr: string | number): string {
   const diff = Date.now() - (typeof dateStr === 'number' ? dateStr : new Date(dateStr).getTime());
@@ -67,6 +67,9 @@ function CarImage({ make, model, style }: { make: string; model: string; style: 
 }
 
 export function HomeScreen({ onNavigate }: Props) {
+  const C = useThemeColors();
+  const s = React.useMemo(() => makeStyles(C), [C]);
+
   const profile        = useStore(s => s.profile);
   const vehicle        = useStore(s => s.vehicle);
   const batteryPct     = useStore(s => s.batteryPct);
@@ -318,76 +321,78 @@ export function HomeScreen({ onNavigate }: Props) {
   );
 }
 
-const s = StyleSheet.create({
-  safe:    { flex: 1, backgroundColor: C.bg },
-  scroll:  { flex: 1 },
-  content: { padding: 16, paddingBottom: 32 },
+function makeStyles(C: ColorSet) {
+  return StyleSheet.create({
+    safe:    { flex: 1, backgroundColor: C.bg },
+    scroll:  { flex: 1 },
+    content: { padding: 16, paddingBottom: 32 },
 
-  header:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 },
-  greeting: { fontSize: 14, color: C.textSub },
-  name:     { fontSize: 22, fontWeight: '800', color: C.text },
-  bell:     { width: 40, height: 40, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+    header:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 },
+    greeting: { fontSize: 14, color: C.textSub },
+    name:     { fontSize: 22, fontWeight: '800', color: C.text },
+    bell:     { width: 40, height: 40, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
 
-  vehicleCard:  { backgroundColor: C.card, borderRadius: 18, marginBottom: 16, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
-  vehicleBody:  { flexDirection: 'row', minHeight: 140 },
-  carPanel:     { width: '44%' },
-  vehicleRight: { flex: 1, justifyContent: 'center', padding: 14, paddingLeft: 12 },
-  vehicleYear:  { fontSize: 11, color: C.textMuted, marginBottom: 4 },
-  vehicleName:  { fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 10 },
-  batteryRow:   { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
-  batteryBig:   { fontSize: 34, fontWeight: '800', color: C.text },
-  rangeKm:      { fontSize: 18, fontWeight: '700', color: C.textSub },
-  rangeLabel:   { fontSize: 10, color: C.textMuted },
-  bar:          { height: 6, borderRadius: 3, backgroundColor: C.border, overflow: 'hidden' },
-  barFill:      { height: '100%', borderRadius: 3 },
+    vehicleCard:  { backgroundColor: C.card, borderRadius: 18, marginBottom: 16, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
+    vehicleBody:  { flexDirection: 'row', minHeight: 140 },
+    carPanel:     { width: '44%' },
+    vehicleRight: { flex: 1, justifyContent: 'center', padding: 14, paddingLeft: 12 },
+    vehicleYear:  { fontSize: 11, color: C.textMuted, marginBottom: 4 },
+    vehicleName:  { fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 10 },
+    batteryRow:   { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
+    batteryBig:   { fontSize: 34, fontWeight: '800', color: C.text },
+    rangeKm:      { fontSize: 18, fontWeight: '700', color: C.textSub },
+    rangeLabel:   { fontSize: 10, color: C.textMuted },
+    bar:          { height: 6, borderRadius: 3, backgroundColor: C.border, overflow: 'hidden' },
+    barFill:      { height: '100%', borderRadius: 3 },
 
-  vehicleFooter: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.border, paddingVertical: 12, paddingHorizontal: 14 },
-  vehicleStat:   { flex: 1, alignItems: 'center' },
-  statLabel:     { fontSize: 10, color: C.textMuted, marginBottom: 3 },
-  statVal:       { fontSize: 11, fontWeight: '600', color: C.textSub },
-  vDivider:      { width: 1, backgroundColor: C.border },
+    vehicleFooter: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.border, paddingVertical: 12, paddingHorizontal: 14 },
+    vehicleStat:   { flex: 1, alignItems: 'center' },
+    statLabel:     { fontSize: 10, color: C.textMuted, marginBottom: 3 },
+    statVal:       { fontSize: 11, fontWeight: '600', color: C.textSub },
+    vDivider:      { width: 1, backgroundColor: C.border },
 
-  noVehicle:      { backgroundColor: C.card, borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16, borderWidth: 1, borderColor: C.border },
-  noVehicleTitle: { fontSize: 14, fontWeight: '700', color: C.textSub },
-  noVehicleSub:   { fontSize: 12, color: C.textMuted },
+    noVehicle:      { backgroundColor: C.card, borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16, borderWidth: 1, borderColor: C.border },
+    noVehicleTitle: { fontSize: 14, fontWeight: '700', color: C.textSub },
+    noVehicleSub:   { fontSize: 12, color: C.textMuted },
 
-  quickRow:  { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 },
-  quickItem: { alignItems: 'center', flex: 1 },
-  quickIcon: { width: 56, height: 56, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
-  quickLabel:{ fontSize: 10, fontWeight: '600', color: C.textSub, textAlign: 'center' },
+    quickRow:  { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 },
+    quickItem: { alignItems: 'center', flex: 1 },
+    quickIcon: { width: 56, height: 56, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+    quickLabel:{ fontSize: 10, fontWeight: '600', color: C.textSub, textAlign: 'center' },
 
-  section:     { marginBottom: 16 },
-  sectionRow:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  sectionTitle:{ fontSize: 15, fontWeight: '700', color: C.text },
-  viewAllRow:  { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  viewAll:     { fontSize: 13, color: C.green, fontWeight: '600' },
+    section:     { marginBottom: 16 },
+    sectionRow:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+    sectionTitle:{ fontSize: 15, fontWeight: '700', color: C.text },
+    viewAllRow:  { flexDirection: 'row', alignItems: 'center', gap: 2 },
+    viewAll:     { fontSize: 13, color: C.green, fontWeight: '600' },
 
-  chargerRow:     { backgroundColor: C.card, borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: C.border },
-  chargerIconWrap:{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  chargerName:    { fontSize: 13, fontWeight: '600', color: C.text, marginBottom: 2 },
-  chargerMeta:    { fontSize: 11, color: C.textMuted },
-  availPill:      { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
-  availTxt:       { fontSize: 11, fontWeight: '700' },
+    chargerRow:     { backgroundColor: C.card, borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: C.border },
+    chargerIconWrap:{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+    chargerName:    { fontSize: 13, fontWeight: '600', color: C.text, marginBottom: 2 },
+    chargerMeta:    { fontSize: 11, color: C.textMuted },
+    availPill:      { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
+    availTxt:       { fontSize: 11, fontWeight: '700' },
 
-  newsCard:  { backgroundColor: C.card, borderRadius: 14, padding: 12, flexDirection: 'row', gap: 12, borderWidth: 1, borderColor: C.border },
-  newsThumb: { width: 72, height: 72, borderRadius: 10, backgroundColor: C.card2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  newsBody:  { flex: 1, justifyContent: 'center' },
-  newsTitle: { fontSize: 13, fontWeight: '600', color: C.text, lineHeight: 18, marginBottom: 6 },
-  newsMeta:  { fontSize: 11, color: C.textMuted },
+    newsCard:  { backgroundColor: C.card, borderRadius: 14, padding: 12, flexDirection: 'row', gap: 12, borderWidth: 1, borderColor: C.border },
+    newsThumb: { width: 72, height: 72, borderRadius: 10, backgroundColor: C.card2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+    newsBody:  { flex: 1, justifyContent: 'center' },
+    newsTitle: { fontSize: 13, fontWeight: '600', color: C.text, lineHeight: 18, marginBottom: 6 },
+    newsMeta:  { fontSize: 11, color: C.textMuted },
 
-  feedCard:      { backgroundColor: C.card, borderRadius: 14, padding: 12, flexDirection: 'row', gap: 10, borderWidth: 1, borderColor: C.border },
-  feedAvatar:    { width: 38, height: 38, borderRadius: 19, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' },
-  feedAvatarTxt: { fontSize: 15, fontWeight: '800', color: '#fff' },
-  feedTop:       { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
-  feedAuthor:    { fontSize: 13, fontWeight: '700', color: C.text },
-  feedTime:      { fontSize: 11, color: C.textMuted },
-  feedContent:   { fontSize: 12, color: C.textSub, lineHeight: 17, marginBottom: 6 },
-  feedMeta:      { flexDirection: 'row', alignItems: 'center' },
-  feedMetaTxt:   { fontSize: 11, color: C.textMuted, marginLeft: 4 },
+    feedCard:      { backgroundColor: C.card, borderRadius: 14, padding: 12, flexDirection: 'row', gap: 10, borderWidth: 1, borderColor: C.border },
+    feedAvatar:    { width: 38, height: 38, borderRadius: 19, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' },
+    feedAvatarTxt: { fontSize: 15, fontWeight: '800', color: '#fff' },
+    feedTop:       { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
+    feedAuthor:    { fontSize: 13, fontWeight: '700', color: C.text },
+    feedTime:      { fontSize: 11, color: C.textMuted },
+    feedContent:   { fontSize: 12, color: C.textSub, lineHeight: 17, marginBottom: 6 },
+    feedMeta:      { flexDirection: 'row', alignItems: 'center' },
+    feedMetaTxt:   { fontSize: 11, color: C.textMuted, marginLeft: 4 },
 
-  emptyFeed:    { backgroundColor: C.card, borderRadius: 14, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: C.border },
-  emptyFeedTxt: { fontSize: 13, color: C.textMuted },
+    emptyFeed:    { backgroundColor: C.card, borderRadius: 14, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: C.border },
+    emptyFeedTxt: { fontSize: 13, color: C.textMuted },
 
-  newsEmpty:    { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: C.border },
-  newsEmptyTxt: { flex: 1, fontSize: 12, color: C.textMuted, lineHeight: 17 },
-});
+    newsEmpty:    { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: C.border },
+    newsEmptyTxt: { flex: 1, fontSize: 12, color: C.textMuted, lineHeight: 17 },
+  });
+}
