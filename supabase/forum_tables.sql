@@ -3,9 +3,18 @@
 -- Paste and run the entire file in Supabase → SQL Editor → New query
 -- ─────────────────────────────────────────────────────────────────────────────
 
+-- ─── 0. Drop existing tables (safe re-run) ───────────────────────────────────
+
+DROP TABLE IF EXISTS public.forum_replies  CASCADE;
+DROP TABLE IF EXISTS public.forum_threads  CASCADE;
+DROP FUNCTION IF EXISTS public.inc_reply_count()       CASCADE;
+DROP FUNCTION IF EXISTS public.toggle_thread_upvote(text, text) CASCADE;
+DROP FUNCTION IF EXISTS public.toggle_reply_upvote(text, text)  CASCADE;
+DROP FUNCTION IF EXISTS public.verify_status_report(text, text) CASCADE;
+
 -- ─── 1. Tables ────────────────────────────────────────────────────────────────
 
-CREATE TABLE IF NOT EXISTS public.forum_threads (
+CREATE TABLE public.forum_threads (
   id              text        PRIMARY KEY,
   title           text        NOT NULL,
   content         text        NOT NULL,
@@ -24,7 +33,7 @@ CREATE TABLE IF NOT EXISTS public.forum_threads (
   created_at      timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS public.forum_replies (
+CREATE TABLE public.forum_replies (
   id               text        PRIMARY KEY,
   thread_id        text        NOT NULL REFERENCES public.forum_threads(id) ON DELETE CASCADE,
   content          text        NOT NULL,
@@ -42,10 +51,10 @@ CREATE TABLE IF NOT EXISTS public.forum_replies (
 
 -- ─── 2. Indexes ───────────────────────────────────────────────────────────────
 
-CREATE INDEX IF NOT EXISTS forum_threads_category_idx ON public.forum_threads(category);
-CREATE INDEX IF NOT EXISTS forum_threads_created_idx  ON public.forum_threads(created_at DESC);
-CREATE INDEX IF NOT EXISTS forum_threads_pinned_idx   ON public.forum_threads(is_pinned);
-CREATE INDEX IF NOT EXISTS forum_replies_thread_idx   ON public.forum_replies(thread_id);
+CREATE INDEX forum_threads_category_idx ON public.forum_threads(category);
+CREATE INDEX forum_threads_created_idx  ON public.forum_threads(created_at DESC);
+CREATE INDEX forum_threads_pinned_idx   ON public.forum_threads(is_pinned);
+CREATE INDEX forum_replies_thread_idx   ON public.forum_replies(thread_id);
 
 -- ─── 3. Trigger: auto-increment reply_count on each new reply ─────────────────
 
