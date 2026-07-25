@@ -10,33 +10,10 @@ import { getThreads, createThread } from '../../core/services/forumService';
 import { ForumThread, ForumCategory } from '../../core/types';
 import { C } from '../../theme/colors';
 
-// ─── Static placeholder data ──────────────────────────────────────────────────
-
-const STATIC_REVIEWS = [
-  { id: 'r1', charger: 'MesaRaya ENEGEM PJ', rating: 4.5, comment: 'Fast 50kW charger, usually available. Parking can be tight on weekdays.', author: 'Faiz R.', vehicle: 'BYD Atto 3', date: '2 days ago' },
-  { id: 'r2', charger: 'IONIQ Charging KLCC', rating: 5,   comment: 'Super clean and well-maintained. Air-conditioned waiting lounge is a bonus.', author: 'Nadia T.', vehicle: 'Tesla Model 3', date: '5 days ago' },
-  { id: 'r3', charger: 'TNB Recharger Cheras', rating: 3.5, comment: 'One of the two units was down when I visited. Support was responsive though.', author: 'Amir K.', vehicle: 'Volvo XC40 Recharge', date: '1 week ago' },
-];
-
-const STATIC_CLUBS = [
-  { id: 'c1', name: 'Malaysia EV Owners',   members: 4210, icon: '⚡' },
-  { id: 'c2', name: 'Tesla Malaysia Community', members: 1830, icon: '🚘' },
-  { id: 'c3', name: 'BYD Club MY',           members: 920,  icon: '🔋' },
-  { id: 'c4', name: 'Proton Saga EV Owners', members: 670,  icon: '🇲🇾' },
-  { id: 'c5', name: 'KL EV Carpool',         members: 340,  icon: '🚗' },
-];
-
-const STATIC_EVENTS = [
-  { id: 'e1', title: 'EV Road Trip: KL → Penang',     date: 'Aug 3, 2026',  location: 'Starts KLCC',       spots: 12 },
-  { id: 'e2', title: 'Free Charging Weekend – PJCity', date: 'Jul 26, 2026', location: 'PJ City Mall',      spots: 0  },
-  { id: 'e3', title: 'EV Maintenance Talk (Zoom)',     date: 'Jul 28, 2026', location: 'Online',            spots: 48 },
-  { id: 'e4', title: 'Charging Network Forum',         date: 'Aug 10, 2026', location: 'MACC, Putrajaya',  spots: 30 },
-];
-
 // ─── Tab types ────────────────────────────────────────────────────────────────
 
-type Tab = 'All' | 'Discussion' | 'Reviews' | 'Clubs' | 'Events';
-const TABS: Tab[] = ['All', 'Discussion', 'Reviews', 'Clubs', 'Events'];
+type Tab = 'All' | 'Discussion';
+const TABS: Tab[] = ['All', 'Discussion'];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -47,23 +24,6 @@ function timeAgo(ms: number): string {
   const h = Math.floor(m / 60);
   if (h < 24) return `${h}h ago`;
   return `${Math.floor(h / 24)}d ago`;
-}
-
-function Stars({ n }: { n: number }) {
-  const full = Math.floor(n);
-  const half = n - full >= 0.5;
-  return (
-    <View style={{ flexDirection: 'row' }}>
-      {Array.from({ length: 5 }, (_, i) => {
-        const filled = i < full || (i === full && half);
-        return (
-          <Text key={i} style={{ fontSize: 14, color: filled ? C.yellow : C.border, lineHeight: 16 }}>
-            {filled ? '★' : '☆'}
-          </Text>
-        );
-      })}
-    </View>
-  );
 }
 
 // ─── Section components ───────────────────────────────────────────────────────
@@ -250,66 +210,23 @@ export function CommunityScreen() {
         {/* ALL tab */}
         {activeTab === 'All' && (
           <>
-            {/* Trending discussion */}
             {topThread && (
               <View style={s.section}>
                 <Text style={s.sectionTitle}>Trending Discussion</Text>
                 <ThreadCard t={topThread} />
               </View>
             )}
-
-            {/* Top Reviews */}
-            <View style={s.section}>
-              <View style={s.sectionRow}>
-                <Text style={s.sectionTitle}>Top Charger Reviews</Text>
-                <TouchableOpacity onPress={() => setActiveTab('Reviews')}>
-                  <Text style={s.seeAll}>See all</Text>
-                </TouchableOpacity>
-              </View>
-              {STATIC_REVIEWS.slice(0, 2).map(r => (
-                <View key={r.id} style={s.reviewCard}>
-                  <View style={s.reviewTop}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={s.reviewCharger}>{r.charger}</Text>
-                      <Stars n={r.rating} />
-                    </View>
-                    <Text style={s.reviewDate}>{r.date}</Text>
-                  </View>
-                  <Text style={s.reviewComment} numberOfLines={2}>{r.comment}</Text>
-                  <Text style={s.reviewAuthor}>{r.author} · {r.vehicle}</Text>
-                </View>
-              ))}
-            </View>
-
-            {/* EV Clubs */}
-            <View style={s.section}>
-              <View style={s.sectionRow}>
-                <Text style={s.sectionTitle}>EV Clubs</Text>
-                <TouchableOpacity onPress={() => setActiveTab('Clubs')}>
-                  <Text style={s.seeAll}>See all</Text>
-                </TouchableOpacity>
-              </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.clubsRow}>
-                {STATIC_CLUBS.map(c => (
-                  <TouchableOpacity key={c.id} style={s.clubCard}>
-                    <Text style={s.clubIcon}>{c.icon}</Text>
-                    <Text style={s.clubName} numberOfLines={2}>{c.name}</Text>
-                    <Text style={s.clubMembers}>{c.members.toLocaleString()} members</Text>
+            {allThreads.length > 1 && (
+              <View style={s.section}>
+                <View style={s.sectionRow}>
+                  <Text style={s.sectionTitle}>Recent Discussions</Text>
+                  <TouchableOpacity onPress={() => setActiveTab('Discussion')}>
+                    <Text style={s.seeAll}>See all</Text>
                   </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
-
-            {/* Upcoming Events */}
-            <View style={s.section}>
-              <View style={s.sectionRow}>
-                <Text style={s.sectionTitle}>Upcoming Events</Text>
-                <TouchableOpacity onPress={() => setActiveTab('Events')}>
-                  <Text style={s.seeAll}>See all</Text>
-                </TouchableOpacity>
+                </View>
+                {allThreads.slice(1, 4).map(t => <ThreadCard key={t.id} t={t} />)}
               </View>
-              {STATIC_EVENTS.slice(0, 2).map(e => <EventCard key={e.id} e={e} />)}
-            </View>
+            )}
           </>
         )}
 
@@ -325,93 +242,12 @@ export function CommunityScreen() {
           </View>
         )}
 
-        {/* REVIEWS tab */}
-        {activeTab === 'Reviews' && (
-          <View style={s.section}>
-            <Text style={s.sectionTitle}>Charger Reviews</Text>
-            {STATIC_REVIEWS.map(r => (
-              <View key={r.id} style={s.reviewCard}>
-                <View style={s.reviewTop}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.reviewCharger}>{r.charger}</Text>
-                    <Stars n={r.rating} />
-                  </View>
-                  <Text style={s.reviewDate}>{r.date}</Text>
-                </View>
-                <Text style={s.reviewComment}>{r.comment}</Text>
-                <Text style={s.reviewAuthor}>{r.author} · {r.vehicle}</Text>
-              </View>
-            ))}
-          </View>
-        )}
-
-        {/* CLUBS tab */}
-        {activeTab === 'Clubs' && (
-          <View style={s.section}>
-            <Text style={s.sectionTitle}>EV Clubs in Malaysia</Text>
-            {STATIC_CLUBS.map(c => (
-              <TouchableOpacity key={c.id} style={s.clubRow}>
-                <View style={s.clubRowIcon}><Text style={{ fontSize: 24 }}>{c.icon}</Text></View>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.clubName}>{c.name}</Text>
-                  <Text style={s.clubMembers}>{c.members.toLocaleString()} members</Text>
-                </View>
-                <Feather name="chevron-right" size={16} color={C.textMuted} />
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
-
-        {/* EVENTS tab */}
-        {activeTab === 'Events' && (
-          <View style={s.section}>
-            <Text style={s.sectionTitle}>Upcoming Events</Text>
-            {STATIC_EVENTS.map(e => <EventCard key={e.id} e={e} />)}
-          </View>
-        )}
-
         <View style={{ height: 32 }} />
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function EventCard({ e }: { e: typeof STATIC_EVENTS[0] }) {
-  return (
-    <View style={ev.card}>
-      <View style={ev.dateBox}>
-        <Text style={ev.dateTxt}>{e.date.split(',')[0].split(' ')[1]}</Text>
-        <Text style={ev.monthTxt}>{e.date.split(' ')[0]}</Text>
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={ev.title} numberOfLines={2}>{e.title}</Text>
-        <View style={ev.locRow}>
-          <Feather name="map-pin" size={11} color={C.textMuted} />
-          <Text style={ev.loc}>{e.location}</Text>
-        </View>
-      </View>
-      {e.spots === 0 ? (
-        <View style={ev.fullPill}><Text style={ev.fullTxt}>Full</Text></View>
-      ) : (
-        <View style={ev.spotsPill}><Text style={ev.spotsTxt}>{e.spots} spots</Text></View>
-      )}
-    </View>
-  );
-}
-
-const ev = StyleSheet.create({
-  card:     { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14, marginBottom: 10 },
-  dateBox:  { width: 44, height: 44, borderRadius: 10, backgroundColor: C.green + '22', alignItems: 'center', justifyContent: 'center' },
-  dateTxt:  { fontSize: 17, fontWeight: '800', color: C.green, lineHeight: 20 },
-  monthTxt: { fontSize: 9, fontWeight: '600', color: C.green, textTransform: 'uppercase' },
-  title:    { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 3 },
-  locRow:   { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  loc:      { fontSize: 11, color: C.textMuted },
-  fullPill: { backgroundColor: C.red + '22', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
-  fullTxt:  { fontSize: 11, fontWeight: '700', color: C.red },
-  spotsPill:{ backgroundColor: C.green + '22', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
-  spotsTxt: { fontSize: 11, fontWeight: '700', color: C.green },
-});
 
 function EmptyState({ icon, msg }: { icon: 'message-circle'; msg: string }) {
   return (
@@ -449,21 +285,6 @@ const s = StyleSheet.create({
   sectionTitle:{ fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 12 },
   seeAll:      { fontSize: 13, color: C.green, fontWeight: '600' },
 
-  reviewCard:    { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14, marginBottom: 10 },
-  reviewTop:     { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 8 },
-  reviewCharger: { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 4 },
-  reviewComment: { fontSize: 13, color: C.textSub, lineHeight: 18, marginBottom: 6 },
-  reviewAuthor:  { fontSize: 11, color: C.textMuted },
-  reviewDate:    { fontSize: 11, color: C.textMuted },
-
-  clubsRow: { gap: 10, paddingBottom: 4 },
-  clubCard: { width: 110, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 12, alignItems: 'center', gap: 6 },
-  clubIcon: { fontSize: 28 },
-  clubName: { fontSize: 12, fontWeight: '700', color: C.text, textAlign: 'center' },
-  clubMembers:{ fontSize: 11, color: C.textMuted },
-
-  clubRow:    { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14, marginBottom: 10 },
-  clubRowIcon:{ width: 44, height: 44, borderRadius: 12, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
 });
 
 const cm = StyleSheet.create({
