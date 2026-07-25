@@ -11,6 +11,7 @@ import { C } from '../../theme/colors';
 import { ConnectorType, EVVehicle } from '../../core/types';
 import { uuidv4 } from '../../core/utils';
 import { MALAYSIAN_EVS, EVBrand, EVModelSpec } from '../../core/data/malaysianEVs';
+import { CONFIG } from '../../core/config';
 
 // ─── Vehicle picker modal ─────────────────────────────────────────────────────
 
@@ -298,7 +299,7 @@ export function DashboardScreen() {
 
   const totalKwh  = sessions.reduce((acc, r) => acc + r.kwhAdded, 0);
   const totalCost = sessions.reduce((acc, r) => acc + (r.cost ?? 0), 0);
-  const co2Saved  = totalKwh * 0.21;
+  const co2Saved  = totalKwh * CONFIG.EMISSIONS.MY_GRID_CO2_KG_PER_KWH;
 
   const initials = profile?.name
     .split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase() ?? '?';

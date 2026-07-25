@@ -107,14 +107,14 @@ export function CommunityScreen() {
 
   async function handlePost() {
     if (!postTitle.trim() || !postBody.trim()) return;
-    if (!profile) return;
+    if (!profile?.id) return;
     setPosting(true);
     try {
       await createThread({
         title: postTitle.trim(),
         content: postBody.trim(),
         category: postCat,
-        authorId: profile.id ?? 'anon',
+        authorId: profile.id,
         authorName: profile.name ?? 'Anonymous',
         reputationTags: vehicle ? [`${vehicle.make} ${vehicle.model} Owner`] : [],
         vehicleTag: vehicle ? `${vehicle.make} ${vehicle.model}` : undefined,

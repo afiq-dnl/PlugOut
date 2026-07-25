@@ -1,5 +1,4 @@
-export const OPEN_CHARGE_MAP_API_KEY = process.env.EXPO_PUBLIC_OCM_API_KEY ?? '3438d0ba-b0f5-4531-a7ff-e66f5df5340e';
-export const MAPBOX_ACCESS_TOKEN = 'YOUR_MAPBOX_TOKEN';     // https://account.mapbox.com
+export const OPEN_CHARGE_MAP_API_KEY = process.env.EXPO_PUBLIC_OCM_API_KEY ?? '';
 
 export const OCM_BASE_URL = 'https://api.openchargemap.io/v3';
 

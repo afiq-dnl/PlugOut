@@ -859,7 +859,7 @@ export function ForumScreen() {
   const vehicle  = useStore((s) => s.vehicle);
   const sessions = useStore((s) => s.chargingSessions);
 
-  const userId         = profile?.email ?? 'anonymous';
+  const userId         = profile?.id ?? '';
   const reputationTags = computeReputationTags(vehicle, sessions);
   const vehicleTag     = vehicle ? `${vehicle.make} ${vehicle.model}` : undefined;
 

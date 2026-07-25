@@ -255,7 +255,7 @@ export function TripPlannerScreen() {
           <View style={styles.petrolNote}>
             <Feather name="info" size={12} color="#4b4f6a" />
             <Text style={styles.petrolNoteText}>
-              Petrol estimate based on 8L/100km at RON95 RM2.05/L
+              Petrol estimate: {AVG_PETROL_L_PER_100KM}L/100km at RON95 RM{PETROL_PRICE_PER_L.toFixed(2)}/L · Network rates are estimates — verify in each network's app
             </Text>
           </View>
         </>

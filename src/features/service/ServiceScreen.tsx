@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../../core/store';
 import { C } from '../../theme/colors';
 import { getCarImageUrl, getBrandColor } from '../../core/utils/carImages';
+import { CONFIG } from '../../core/config';
 
 // Opens the native phone dialer; falls back to an alert with the number if
 // the device can't make calls (Simulator, iPad without cellular, etc.).
@@ -30,7 +31,10 @@ const TILES = [
 
 // ─── Health gauge ─────────────────────────────────────────────────────────────
 
-function HealthBar({ label, value, unit, color }: { label: string; value: number; unit: string; color: string }) {
+function HealthBar({ label, value, barPct, unit, color }: {
+  label: string; value: number | string; barPct?: number; unit: string; color: string;
+}) {
+  const fill = barPct !== undefined ? Math.min(barPct, 100) : Math.min(Number(value), 100);
   return (
     <View style={h.wrap}>
       <View style={h.top}>
@@ -38,7 +42,7 @@ function HealthBar({ label, value, unit, color }: { label: string; value: number
         <Text style={[h.val, { color }]}>{value}<Text style={h.unit}> {unit}</Text></Text>
       </View>
       <View style={h.track}>
-        <View style={[h.fill, { width: `${Math.min(value, 100)}%` as any, backgroundColor: color }]} />
+        <View style={[h.fill, { width: `${fill}%` as any, backgroundColor: color }]} />
       </View>
     </View>
   );
@@ -226,7 +230,7 @@ function RoadTaxContent() {
     <>
       <View style={m.badge}>
         <Feather name="tag" size={12} color={C.green} />
-        <Text style={m.badgeTxt}>EV road tax exemption applies until 2025</Text>
+        <Text style={m.badgeTxt}>EV road tax exemption currently applies — verify latest at JPJ</Text>
       </View>
 
       <SectionLabel label="How to Renew" />
@@ -329,8 +333,14 @@ interface Props { onNavigateToProfile: () => void }
 export function ServiceScreen({ onNavigateToProfile }: Props) {
   const vehicle    = useStore(s => s.vehicle);
   const batteryPct = useStore(s => s.batteryPct);
+  const sessions   = useStore(s => s.chargingSessions);
 
   const [activeModal, setActiveModal] = useState<ServiceType | null>(null);
+
+  const totalKwh    = sessions.reduce((sum, s) => sum + s.kwhAdded, 0);
+  const co2Offset   = Math.round(totalKwh * CONFIG.EMISSIONS.MY_GRID_CO2_KG_PER_KWH);
+  const statusLabel = batteryPct >= 60 ? 'Good' : batteryPct >= 30 ? 'Fair' : 'Low';
+  const statusColor = batteryPct >= 60 ? C.green : batteryPct >= 30 ? C.yellow : C.red;
 
   function handleTile(label: string) {
     if (label === 'Charging History') { onNavigateToProfile(); return; }
@@ -355,9 +365,9 @@ export function ServiceScreen({ onNavigateToProfile }: Props) {
                 <Text style={s.heroMake}>{vehicle.make} {vehicle.model}</Text>
                 <Text style={s.heroYear}>{vehicle.year}{vehicle.color ? ` · ${vehicle.color}` : ''}</Text>
               </View>
-              <View style={s.statusPill}>
-                <View style={s.statusDot} />
-                <Text style={s.statusTxt}>Good</Text>
+              <View style={[s.statusPill, { backgroundColor: statusColor + '22' }]}>
+                <View style={[s.statusDot, { backgroundColor: statusColor }]} />
+                <Text style={[s.statusTxt, { color: statusColor }]}>{statusLabel}</Text>
               </View>
             </View>
             <View style={s.heroDivider} />
@@ -389,11 +399,11 @@ export function ServiceScreen({ onNavigateToProfile }: Props) {
         {vehicle && (
           <View style={s.section}>
             <Text style={s.sectionTitle}>Vehicle Health</Text>
-            <Text style={s.sectionNote}>Based on your recent charging &amp; driving data</Text>
+            <Text style={s.sectionNote}>Derived from your charging sessions</Text>
             <View style={s.healthCard}>
-              <HealthBar label="Battery Level"       value={batteryPct} unit="%"     color={C.green}  />
-              <HealthBar label="Tyre Pressure (avg)" value={36}         unit="PSI"   color={C.blue}   />
-              <HealthBar label="Eco Score"            value={82}         unit="/ 100" color={C.yellow} />
+              <HealthBar label="Battery Level"    value={Math.round(batteryPct)} unit="%"        color={C.green}  />
+              <HealthBar label="Sessions Logged"  value={sessions.length}        unit="sessions"  color={C.blue}   barPct={Math.min(sessions.length / 10 * 100, 100)} />
+              <HealthBar label="CO₂ Offset"       value={co2Offset}              unit="kg"        color={C.yellow} barPct={Math.min(co2Offset / 50 * 100, 100)} />
             </View>
           </View>
         )}
