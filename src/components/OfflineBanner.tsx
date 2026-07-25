@@ -6,7 +6,7 @@ import { C } from '../theme/colors';
 export function OfflineBanner() {
   return (
     <View style={s.banner}>
-      <Feather name="wifi-off" size={13} color={C.bg} />
+      <Feather name="wifi-off" size={13} color={C.text} />
       <Text style={s.text}>No internet connection</Text>
     </View>
   );
@@ -24,6 +24,6 @@ const s = StyleSheet.create({
   text: {
     fontSize: 12,
     fontWeight: '700',
-    color: C.bg,
+    color: C.text,
   },
 });
