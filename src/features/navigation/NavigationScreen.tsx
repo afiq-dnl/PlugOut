@@ -83,9 +83,10 @@ export function NavigationScreen() {
   const [customOrigin, setCustomOrigin] = useState<GeoResult | null>(null);
 
   const [activeFilters, setActiveFilters] = useState<Set<FilterKey>>(new Set(['ccs', 'type2']));
-  const [analysis,  setAnalysis]  = useState<SmartRouteAnalysis | null>(null);
-  const [routeLine, setRouteLine] = useState<Coordinates[]>([]);
-  const [loading,   setLoading]   = useState(false);
+  const [analysis,     setAnalysis]     = useState<SmartRouteAnalysis | null>(null);
+  const [routeLine,    setRouteLine]    = useState<Coordinates[]>([]);
+  const [loading,      setLoading]      = useState(false);
+  const [isNavigating, setIsNavigating] = useState(false);
 
   const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -175,15 +176,49 @@ export function NavigationScreen() {
     });
   });
 
+  function haversineKm(a: Coordinates, b: Coordinates): number {
+    const R = 6371;
+    const dLat = (b.latitude  - a.latitude)  * Math.PI / 180;
+    const dLon = (b.longitude - a.longitude) * Math.PI / 180;
+    const x = Math.sin(dLat / 2) ** 2 +
+      Math.cos(a.latitude * Math.PI / 180) * Math.cos(b.latitude * Math.PI / 180) *
+      Math.sin(dLon / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+  }
+
+  const distToDestKm = React.useMemo(() => {
+    if (!userLocation || !destination) return null;
+    return haversineKm(userLocation, destination.coordinates);
+  }, [userLocation, destination]);
+
+  const etaMin = distToDestKm !== null
+    ? Math.max(1, Math.round(distToDestKm / 60 * 60))
+    : (analysis?.durationMin ?? null);
+
+  // Auto-arrive when within 50 m
+  useEffect(() => {
+    if (!isNavigating || distToDestKm === null) return;
+    if (distToDestKm < 0.05) {
+      setIsNavigating(false);
+      Alert.alert('Arrived!', `You have arrived at ${destination?.label ?? 'your destination'}.`);
+    }
+  }, [distToDestKm, isNavigating]);
+
   function handleStartNavigation() {
     if (!destination) return;
-    const { latitude, longitude } = destination.coordinates;
-    const label = encodeURIComponent(destination.label);
-    const appleUrl  = `maps://maps.apple.com/?daddr=${latitude},${longitude}&q=${label}`;
-    const googleUrl = `https://maps.google.com/?q=${latitude},${longitude}`;
-    Linking.canOpenURL(appleUrl)
-      .then(can => Linking.openURL(can ? appleUrl : googleUrl))
-      .catch(() => Alert.alert('Cannot open maps', 'Please open your maps app manually.'));
+    setIsNavigating(true);
+    Keyboard.dismiss();
+  }
+
+  function handleEndNavigation() {
+    setIsNavigating(false);
+    if (routeLine.length > 1) {
+      const lngs = routeLine.map(p => p.longitude);
+      const lats  = routeLine.map(p => p.latitude);
+      const ne: [number, number] = [Math.max(...lngs), Math.max(...lats)];
+      const sw: [number, number] = [Math.min(...lngs), Math.min(...lats)];
+      cameraRef.current?.fitBounds(ne, sw, [80, 40, 220, 40], 600);
+    }
   }
 
   // GeoJSON LineString for the route polyline
@@ -208,13 +243,23 @@ export function NavigationScreen() {
         compassEnabled={false}
         scaleBarEnabled={false}
       >
-        <Camera
-          ref={cameraRef}
-          zoomLevel={11}
-          centerCoordinate={[DEFAULT_REGION.longitude, DEFAULT_REGION.latitude]}
-          animationMode="none"
-          animationDuration={0}
-        />
+        {isNavigating ? (
+          <Camera
+            ref={cameraRef}
+            followUserLocation={true}
+            followUserMode="course"
+            followZoomLevel={17}
+            followPitch={45}
+          />
+        ) : (
+          <Camera
+            ref={cameraRef}
+            zoomLevel={11}
+            centerCoordinate={[DEFAULT_REGION.longitude, DEFAULT_REGION.latitude]}
+            animationMode="none"
+            animationDuration={0}
+          />
+        )}
 
         <Mapbox.UserLocation visible={true} />
 
@@ -273,8 +318,8 @@ export function NavigationScreen() {
         )}
       </Mapbox.MapView>
 
-      {/* Top panel */}
-      <SafeAreaView style={s.topPanel} edges={['top']}>
+      {/* Top panel — hidden while navigating */}
+      <SafeAreaView style={[s.topPanel, isNavigating && { display: 'none' }]} edges={['top']}>
         <View style={s.inputCard}>
           <View style={s.inputRow}>
             <View style={s.dot} />
@@ -351,7 +396,41 @@ export function NavigationScreen() {
       </SafeAreaView>
 
       {/* Bottom panel — shown when route is calculated */}
-      {(loading || analysis || routeLine.length > 1) && (
+      {/* Navigation HUD */}
+      {isNavigating && (
+        <View style={s.navHUD}>
+          <SafeAreaView edges={['bottom']}>
+            <View style={s.navStats}>
+              <View style={s.navStat}>
+                <Text style={s.navVal}>
+                  {distToDestKm !== null
+                    ? distToDestKm < 1
+                      ? `${Math.round(distToDestKm * 1000)} m`
+                      : `${distToDestKm.toFixed(1)} km`
+                    : '—'}
+                </Text>
+                <Text style={s.navLabel}>Remaining</Text>
+              </View>
+              <View style={s.navDivider} />
+              <View style={s.navStat}>
+                <Text style={s.navVal}>{etaMin !== null ? fmtMin(etaMin) : '—'}</Text>
+                <Text style={s.navLabel}>ETA</Text>
+              </View>
+              <View style={s.navDivider} />
+              <View style={[s.navStat, { flex: 2 }]}>
+                <Text style={s.navDest} numberOfLines={1}>{destination?.label ?? ''}</Text>
+                <Text style={s.navLabel}>Destination</Text>
+              </View>
+            </View>
+            <TouchableOpacity style={s.endNavBtn} onPress={handleEndNavigation}>
+              <Text style={s.endNavTxt}>End Navigation</Text>
+            </TouchableOpacity>
+          </SafeAreaView>
+        </View>
+      )}
+
+      {/* Route summary panel */}
+      {!isNavigating && (loading || analysis || routeLine.length > 1) && (
         <View style={s.bottomPanel}>
           {loading ? (
             <View style={s.loadingRow}>
@@ -495,5 +574,15 @@ function makeStyles(C: ColorSet) {
 
     startBtn:    { backgroundColor: C.green, borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
     startBtnTxt: { fontSize: 16, fontWeight: '800', color: '#fff' },
+
+    navHUD:     { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: 1, borderColor: C.border, padding: 16 },
+    navStats:   { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
+    navStat:    { flex: 1, alignItems: 'center' },
+    navVal:     { fontSize: 20, fontWeight: '800', color: C.text, marginBottom: 3 },
+    navLabel:   { fontSize: 10, color: C.textMuted },
+    navDivider: { width: 1, height: 36, backgroundColor: C.border },
+    navDest:    { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 3 },
+    endNavBtn:  { backgroundColor: C.red, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
+    endNavTxt:  { fontSize: 16, fontWeight: '800', color: '#fff' },
   });
 }
