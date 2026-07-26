@@ -80,6 +80,8 @@ export function NavigationScreen() {
   const [destLoading, setDestLoading] = useState(false);
   const [destination, setDestination] = useState<GeoResult | null>(null);
 
+  const [customOrigin, setCustomOrigin] = useState<GeoResult | null>(null);
+
   const [activeFilters, setActiveFilters] = useState<Set<FilterKey>>(new Set(['ccs', 'type2']));
   const [analysis,  setAnalysis]  = useState<SmartRouteAnalysis | null>(null);
   const [routeLine, setRouteLine] = useState<Coordinates[]>([]);
@@ -87,7 +89,7 @@ export function NavigationScreen() {
 
   const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const origin: Coordinates = userLocation ?? {
+  const origin: Coordinates = customOrigin?.coordinates ?? userLocation ?? {
     latitude:  DEFAULT_REGION.latitude,
     longitude: DEFAULT_REGION.longitude,
   };
@@ -115,9 +117,23 @@ export function NavigationScreen() {
     }).catch(() => {}).finally(() => setLoading(false));
   }, [destination]);
 
+  function handleSwap() {
+    if (!destination) return;
+    const prevDest = destination;
+    const prevOrigin: GeoResult = customOrigin ?? {
+      label: 'My Location',
+      coordinates: userLocation ?? { latitude: DEFAULT_REGION.latitude, longitude: DEFAULT_REGION.longitude },
+    };
+    setCustomOrigin({ label: prevDest.label, coordinates: prevDest.coordinates });
+    setDestination(prevOrigin);
+    setDestText(prevOrigin.label);
+    setDestResults([]);
+  }
+
   function handleSearch(text: string) {
     setDestText(text);
     setDestination(null);
+    setCustomOrigin(null);
     setAnalysis(null);
     setRouteLine([]);
     if (searchTimeout.current) clearTimeout(searchTimeout.current);
@@ -261,9 +277,9 @@ export function NavigationScreen() {
         <View style={s.inputCard}>
           <View style={s.inputRow}>
             <View style={s.dot} />
-            <Text style={s.originText}>My Location</Text>
-            <TouchableOpacity style={s.swapBtn} onPress={() => {}}>
-              <Feather name="refresh-cw" size={14} color={C.textSub} />
+            <Text style={s.originText} numberOfLines={1}>{customOrigin?.label ?? 'My Location'}</Text>
+            <TouchableOpacity style={s.swapBtn} onPress={handleSwap} disabled={!destination}>
+              <Feather name="refresh-cw" size={14} color={destination ? C.green : C.textSub} />
             </TouchableOpacity>
           </View>
           <View style={s.inputDivider} />
@@ -278,7 +294,7 @@ export function NavigationScreen() {
             />
             {destLoading && <ActivityIndicator size="small" color={C.green} />}
             {destText.length > 0 && !destLoading && (
-              <TouchableOpacity onPress={() => { setDestText(''); setDestination(null); setDestResults([]); }}>
+              <TouchableOpacity onPress={() => { setDestText(''); setDestination(null); setCustomOrigin(null); setDestResults([]); }}>
                 <Feather name="x" size={14} color={C.textMuted} />
               </TouchableOpacity>
             )}

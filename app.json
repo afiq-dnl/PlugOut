@@ -50,12 +50,8 @@
           "photosPermission": "EV Navigator needs photo access to let you attach images to forum posts."
         }
       ],
-      [
-        "@rnmapbox/maps",
-        {
-          "RNMapboxMapsDownloadToken": "pk.eyJ1IjoiYWZpcWRubCIsImEiOiJjbXMwaXJ5dm4wNmg3MnlxdGN1MjBwODd0In0.hK4_zF9qAN-EVDNsYmgVEw"
-        }
-      ]
+      "@rnmapbox/maps",
+      "@sentry/react-native"
     ],
     "extra": {
       "eas": {
