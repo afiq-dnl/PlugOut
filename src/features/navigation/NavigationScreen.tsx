@@ -3,7 +3,7 @@ import {
   View, Text, StyleSheet, TouchableOpacity, TextInput,
   ActivityIndicator, ScrollView, Keyboard, Platform, Linking, Alert,
 } from 'react-native';
-import MapView, { Marker, Polyline, PROVIDER_DEFAULT } from 'react-native-maps';
+import Mapbox, { Camera } from '@rnmapbox/maps';
 import { Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../../core/store';
@@ -14,6 +14,8 @@ import { Coordinates } from '../../core/types';
 import { DEFAULT_REGION, STATUS_COLORS } from '../../core/constants';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
 import type { ColorSet } from '../../theme/themes';
+
+const MAP_STYLE = 'mapbox://styles/mapbox/navigation-night-v1';
 
 const FILTERS = [
   { key: 'ccs',   label: 'CCS (DC Fast)' },
@@ -66,12 +68,12 @@ export function NavigationScreen() {
   const C = useThemeColors();
   const s = React.useMemo(() => makeStyles(C), [C]);
 
-  const mapRef = useRef<MapView>(null);
+  const cameraRef = useRef<Camera>(null);
 
-  const userLocation   = useStore(s => s.userLocation);
-  const vehicle        = useStore(s => s.vehicle);
-  const batteryPct     = useStore(s => s.batteryPct);
-  const nearbyChargers = useStore(s => s.nearbyChargers);
+  const userLocation   = useStore(st => st.userLocation);
+  const vehicle        = useStore(st => st.vehicle);
+  const batteryPct     = useStore(st => st.batteryPct);
+  const nearbyChargers = useStore(st => st.nearbyChargers);
 
   const [destText,    setDestText]    = useState('');
   const [destResults, setDestResults] = useState<GeoResult[]>([]);
@@ -104,10 +106,12 @@ export function NavigationScreen() {
       if (route?.geometry) setRouteLine(route.geometry);
       const pts: Coordinates[] = [origin, destination.coordinates];
       if (a.suggestion) pts.push(a.suggestion.charger.coordinates);
-      mapRef.current?.fitToCoordinates(pts, {
-        edgePadding: { top: 80, right: 40, bottom: 320, left: 40 },
-        animated: true,
-      });
+      // Fit camera to bounds covering all route points
+      const lngs = pts.map(p => p.longitude);
+      const lats = pts.map(p => p.latitude);
+      const ne: [number, number] = [Math.max(...lngs), Math.max(...lats)];
+      const sw: [number, number] = [Math.min(...lngs), Math.min(...lats)];
+      cameraRef.current?.fitBounds(ne, sw, [80, 40, 320, 40], 800);
     }).catch(() => {}).finally(() => setLoading(false));
   }, [destination]);
 
@@ -165,47 +169,92 @@ export function NavigationScreen() {
       .catch(() => Alert.alert('Cannot open maps', 'Please open your maps app manually.'));
   }
 
+  // GeoJSON LineString for the route polyline
+  const routeGeoJSON = React.useMemo(() => {
+    if (routeLine.length < 2) return null;
+    return {
+      type: 'Feature' as const,
+      properties: {},
+      geometry: {
+        type: 'LineString' as const,
+        coordinates: routeLine.map(c => [c.longitude, c.latitude]),
+      },
+    };
+  }, [routeLine]);
+
   return (
     <View style={s.root}>
       {/* Map */}
-      <MapView
-        ref={mapRef}
+      <Mapbox.MapView
         style={StyleSheet.absoluteFill}
-        provider={PROVIDER_DEFAULT}
-        initialRegion={DEFAULT_REGION}
-        showsUserLocation
-        showsMyLocationButton={false}
-        customMapStyle={MAP_STYLE}
+        styleURL={MAP_STYLE}
+        compassEnabled={false}
+        scaleBarEnabled={false}
       >
+        <Camera
+          ref={cameraRef}
+          zoomLevel={11}
+          centerCoordinate={[DEFAULT_REGION.longitude, DEFAULT_REGION.latitude]}
+          animationMode="none"
+          animationDuration={0}
+        />
+
+        <Mapbox.UserLocation visible={true} />
+
+        {/* Charger markers */}
         {visibleChargers.map(c => (
-          <Marker key={c.id} coordinate={c.coordinates} onPress={() => setDestination({ label: c.name, coordinates: c.coordinates })}>
+          <Mapbox.PointAnnotation
+            key={c.id}
+            id={`charger-${c.id}`}
+            coordinate={[c.coordinates.longitude, c.coordinates.latitude]}
+            onSelected={() => setDestination({ label: c.name, coordinates: c.coordinates })}
+          >
             <View style={[s.chargerMarker, { backgroundColor: STATUS_COLORS[c.status] }]}>
               <Feather name="zap" size={10} color="#fff" />
             </View>
-          </Marker>
+          </Mapbox.PointAnnotation>
         ))}
 
+        {/* Destination pin */}
         {destination && (
-          <Marker
-            coordinate={destination.coordinates}
-            pinColor={C.red}
-          />
+          <Mapbox.PointAnnotation
+            id="destination"
+            coordinate={[destination.coordinates.longitude, destination.coordinates.latitude]}
+          >
+            <View style={s.destMarker} />
+          </Mapbox.PointAnnotation>
         )}
+
+        {/* Recommended charge stop */}
         {analysis?.suggestion && (
-          <Marker coordinate={analysis.suggestion.charger.coordinates}>
+          <Mapbox.PointAnnotation
+            id="chargeStop"
+            coordinate={[
+              analysis.suggestion.charger.coordinates.longitude,
+              analysis.suggestion.charger.coordinates.latitude,
+            ]}
+          >
             <View style={s.stopMarker}>
               <Feather name="zap" size={12} color="#fff" />
             </View>
-          </Marker>
+          </Mapbox.PointAnnotation>
         )}
-        {routeLine.length > 1 && (
-          <Polyline
-            coordinates={routeLine}
-            strokeColor={C.green}
-            strokeWidth={3}
-          />
+
+        {/* Route polyline */}
+        {routeGeoJSON && (
+          <Mapbox.ShapeSource id="routeSource" shape={routeGeoJSON}>
+            <Mapbox.LineLayer
+              id="routeLayer"
+              style={{
+                lineColor: C.green,
+                lineWidth: 3,
+                lineCap: 'round',
+                lineJoin: 'round',
+              }}
+            />
+          </Mapbox.ShapeSource>
         )}
-      </MapView>
+      </Mapbox.MapView>
 
       {/* Top panel */}
       <SafeAreaView style={s.topPanel} edges={['top']}>
@@ -364,17 +413,6 @@ export function NavigationScreen() {
   );
 }
 
-// Dark map style — intentionally fixed regardless of app theme
-const MAP_STYLE = [
-  { elementType: 'geometry',          stylers: [{ color: '#0a2535' }] },
-  { elementType: 'labels.text.fill',  stylers: [{ color: '#7AB5C5' }] },
-  { elementType: 'labels.text.stroke',stylers: [{ color: '#071E26' }] },
-  { featureType: 'road',              elementType: 'geometry',        stylers: [{ color: '#13374A' }] },
-  { featureType: 'road',              elementType: 'geometry.stroke', stylers: [{ color: '#071E26' }] },
-  { featureType: 'water',             elementType: 'geometry',        stylers: [{ color: '#071E26' }] },
-  { featureType: 'poi',               elementType: 'geometry',        stylers: [{ color: '#0E2E3D' }] },
-];
-
 function makeStyles(C: ColorSet) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: C.bg },
@@ -408,6 +446,7 @@ function makeStyles(C: ColorSet) {
     chipTxtActive:{ color: '#fff' },
 
     chargerMarker: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.6)' },
+    destMarker:    { width: 16, height: 16, borderRadius: 8, backgroundColor: C.red, borderWidth: 2.5, borderColor: '#fff' },
     stopMarker:    { width: 26, height: 26, borderRadius: 13, backgroundColor: C.yellow, alignItems: 'center', justifyContent: 'center' },
 
     bottomPanel: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: 1, borderColor: C.border, padding: 16, paddingBottom: Platform.OS === 'ios' ? 30 : 16 },
