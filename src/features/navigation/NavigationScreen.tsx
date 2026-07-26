@@ -95,20 +95,21 @@ export function NavigationScreen() {
   };
 
   useEffect(() => {
-    if (!destination || !vehicle) return;
+    if (!destination) return;
     setLoading(true);
     setAnalysis(null);
     setRouteLine([]);
 
-    Promise.all([
-      analyzeRoute(origin, destination.coordinates, vehicle, batteryPct, nearbyChargers),
-      getRoute(origin, destination.coordinates).catch(() => null),
-    ]).then(([a, route]) => {
+    const routePromise = getRoute(origin, destination.coordinates).catch(() => null);
+    const analysisPromise = vehicle
+      ? analyzeRoute(origin, destination.coordinates, vehicle, batteryPct, nearbyChargers)
+      : Promise.resolve(null);
+
+    Promise.all([analysisPromise, routePromise]).then(([a, route]) => {
       setAnalysis(a);
       if (route?.geometry) setRouteLine(route.geometry);
       const pts: Coordinates[] = [origin, destination.coordinates];
-      if (a.suggestion) pts.push(a.suggestion.charger.coordinates);
-      // Fit camera to bounds covering all route points
+      if (a?.suggestion) pts.push(a.suggestion.charger.coordinates);
       const lngs = pts.map(p => p.longitude);
       const lats = pts.map(p => p.latitude);
       const ne: [number, number] = [Math.max(...lngs), Math.max(...lats)];
@@ -350,7 +351,7 @@ export function NavigationScreen() {
       </SafeAreaView>
 
       {/* Bottom panel — shown when route is calculated */}
-      {(loading || analysis) && (
+      {(loading || analysis || routeLine.length > 1) && (
         <View style={s.bottomPanel}>
           {loading ? (
             <View style={s.loadingRow}>
@@ -422,6 +423,10 @@ export function NavigationScreen() {
                 <Text style={s.startBtnTxt}>Start Navigation</Text>
               </TouchableOpacity>
             </>
+          ) : routeLine.length > 1 ? (
+            <TouchableOpacity style={s.startBtn} onPress={handleStartNavigation}>
+              <Text style={s.startBtnTxt}>Start Navigation</Text>
+            </TouchableOpacity>
           ) : null}
         </View>
       )}
