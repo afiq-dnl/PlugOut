@@ -156,7 +156,7 @@ export function CommunityScreen() {
 
   const topThread   = threads[0] ?? null;
   const allThreads  = threads;
-  const discThreads = threads;
+  const discThreads = threads.filter(t => !t.isStatusReport && t.category !== 'local_updates');
 
   return (
     <SafeAreaView style={s.safe} edges={['top']}>
@@ -245,6 +245,9 @@ export function CommunityScreen() {
 
         {activeTab === 'All' && (
           <>
+            {allThreads.length === 0 && !loadError && (
+              <EmptyState icon="message-circle" msg="No discussions yet. Be the first to start one!" />
+            )}
             {topThread && (
               <View style={s.section}>
                 <Text style={s.sectionTitle}>Trending Discussion</Text>

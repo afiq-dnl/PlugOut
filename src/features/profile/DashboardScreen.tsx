@@ -308,7 +308,7 @@ export function DashboardScreen() {
   const co2Saved  = totalKwh * CONFIG.EMISSIONS.MY_GRID_CO2_KG_PER_KWH;
 
   const initials = profile?.name
-    .split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase() ?? '?';
+    ?.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase() ?? '?';
 
   const joinedDate = profile?.createdAt
     ? new Date(profile.createdAt).toLocaleDateString('en-MY', { day: 'numeric', month: 'long', year: 'numeric' })

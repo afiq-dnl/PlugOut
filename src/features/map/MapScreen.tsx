@@ -312,7 +312,7 @@ export function MapScreen() {
         {/* Range circle */}
         {rangeKm > 0 && (
           <Circle
-            center={{ latitude: DEFAULT_REGION.latitude, longitude: DEFAULT_REGION.longitude }}
+            center={userLocation ?? { latitude: DEFAULT_REGION.latitude, longitude: DEFAULT_REGION.longitude }}
             radius={rangeKm * 1000}
             strokeColor="#3b82f655"
             fillColor="#3b82f610"

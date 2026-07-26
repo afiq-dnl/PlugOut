@@ -234,6 +234,7 @@ function ComposeScreen({ onClose, onSubmit }: {
   onClose: () => void;
   onSubmit: (title: string, content: string, category: ForumCategory, images: string[]) => Promise<void>;
 }) {
+  const profile = useStore((s) => s.profile);
   const [title,       setTitle]       = useState('');
   const [content,     setContent]     = useState('');
   const [category,    setCategory]    = useState<ForumCategory>('general');
@@ -312,7 +313,7 @@ function ComposeScreen({ onClose, onSubmit }: {
           <View style={cs.composeRow}>
             {/* Avatar */}
             <View style={cs.avatar}>
-              <Text style={cs.avatarText}>Y</Text>
+              <Text style={cs.avatarText}>{(profile?.name ?? 'A')[0].toUpperCase()}</Text>
             </View>
 
             <View style={cs.fields}>
@@ -532,8 +533,8 @@ const comp = StyleSheet.create({
 
 // ─── Thread detail view ───────────────────────────────────────────────────────
 
-function ThreadDetailView({ threadId, userId, reputationTags, vehicleTag, onBack }: {
-  threadId: string; userId: string; reputationTags: string[]; vehicleTag?: string; onBack: () => void;
+function ThreadDetailView({ threadId, userId, authorName, reputationTags, vehicleTag, onBack }: {
+  threadId: string; userId: string; authorName: string; reputationTags: string[]; vehicleTag?: string; onBack: () => void;
 }) {
   const [thread,         setThread]         = useState<ForumThread | null>(null);
   const [replies,        setReplies]        = useState<ForumReply[]>([]);
@@ -579,7 +580,7 @@ function ThreadDetailView({ threadId, userId, reputationTags, vehicleTag, onBack
       threadId,
       content,
       authorId: userId,
-      authorName: 'You',
+      authorName,
       reputationTags,
       vehicleTag,
       isStatusReport: isStatus,
@@ -708,8 +709,8 @@ const dv = StyleSheet.create({
 
 // ─── Forum list view ──────────────────────────────────────────────────────────
 
-function ForumListView({ userId, reputationTags, vehicleTag, onSelectThread }: {
-  userId: string; reputationTags: string[]; vehicleTag?: string; onSelectThread: (id: string) => void;
+function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelectThread }: {
+  userId: string; authorName: string; reputationTags: string[]; vehicleTag?: string; onSelectThread: (id: string) => void;
 }) {
   const [threads,        setThreads]        = useState<ForumThread[]>([]);
   const [activeCategory, setActiveCategory] = useState<ForumCategory | 'all'>('all');
@@ -744,7 +745,7 @@ function ForumListView({ userId, reputationTags, vehicleTag, onSelectThread }: {
   }
 
   async function handleNewThread(title: string, content: string, category: ForumCategory, images: string[]) {
-    await createThread({ title, content, category, authorId: userId, authorName: 'You', reputationTags, vehicleTag });
+    await createThread({ title, content, category, authorId: userId, authorName, reputationTags, vehicleTag });
     closeCompose();
     await load();
   }
@@ -860,6 +861,7 @@ export function ForumScreen() {
   const sessions = useStore((s) => s.chargingSessions);
 
   const userId         = profile?.id ?? '';
+  const authorName     = profile?.name ?? 'Anonymous';
   const reputationTags = computeReputationTags(vehicle, sessions);
   const vehicleTag     = vehicle ? `${vehicle.make} ${vehicle.model}` : undefined;
 
@@ -883,6 +885,7 @@ export function ForumScreen() {
       {/* List view — always mounted */}
       <ForumListView
         userId={userId}
+        authorName={authorName}
         reputationTags={reputationTags}
         vehicleTag={vehicleTag}
         onSelectThread={navigateToThread}
@@ -894,6 +897,7 @@ export function ForumScreen() {
           <ThreadDetailView
             threadId={activeThreadId}
             userId={userId}
+            authorName={authorName}
             reputationTags={reputationTags}
             vehicleTag={vehicleTag}
             onBack={navigateBack}

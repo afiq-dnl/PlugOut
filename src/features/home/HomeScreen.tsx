@@ -245,10 +245,10 @@ export function HomeScreen({ onNavigate }: Props) {
         <View style={s.section}>
           <View style={s.sectionRow}>
             <Text style={s.sectionTitle}>EV News</Text>
-            <View style={s.viewAllRow}>
+            <TouchableOpacity style={s.viewAllRow} onPress={() => Linking.openURL('https://news.google.com/search?q=EV+Malaysia+electric+car').catch(() => {})}>
               <Text style={s.viewAll}>View All</Text>
               <Feather name="chevron-right" size={13} color={C.green} />
-            </View>
+            </TouchableOpacity>
           </View>
           {newsLoading ? (
             <ActivityIndicator color={C.green} style={{ paddingVertical: 24 }} />
