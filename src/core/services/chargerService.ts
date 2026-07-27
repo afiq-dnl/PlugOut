@@ -39,6 +39,7 @@ function mapOCMToCharger(raw: any): EVCharger {
     connectors,
     operator: raw.OperatorInfo?.Title,
     network: raw.OperatorInfo?.WebsiteURL,
+    pricing: raw.UsageCost ?? undefined,
     lastUpdated: raw.DateLastStatusUpdate ?? new Date().toISOString(),
     rating: undefined,
     totalReviews: raw.NumberOfPoints,
@@ -57,7 +58,7 @@ export async function fetchNearbyChargers(
     distance: radiusKm,
     distanceunit: 'KM',
     maxresults: 500,
-    compact: true,
+    compact: false,
     verbose: false,
     key: OPEN_CHARGE_MAP_API_KEY,
   };

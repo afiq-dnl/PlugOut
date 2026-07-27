@@ -89,6 +89,20 @@ export function ChargerSheet({ charger, onClose, onNavigate }: Props) {
         <Text style={styles.operator}>Operated by {charger.operator}</Text>
       )}
 
+      {charger.pricing && (
+        <View style={styles.pricingRow}>
+          <Feather name="tag" size={13} color="#22c55e" />
+          <Text style={styles.pricingText}>{charger.pricing}</Text>
+        </View>
+      )}
+
+      {!charger.pricing && (
+        <View style={styles.pricingRow}>
+          <Feather name="tag" size={13} color="#4b4f6a" />
+          <Text style={styles.pricingUnknown}>Pricing not available</Text>
+        </View>
+      )}
+
       {/* Connectors */}
       <Text style={styles.sectionTitle}>Connectors</Text>
       <View style={styles.connectorGrid}>
@@ -165,6 +179,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#252840', alignItems: 'center', justifyContent: 'center',
   },
   operator: { fontSize: 12, color: '#8b8fa8', marginTop: 8 },
+  pricingRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
+  pricingText: { fontSize: 13, color: '#22c55e', fontWeight: '600', flex: 1 },
+  pricingUnknown: { fontSize: 12, color: '#4b4f6a', flex: 1 },
   sectionTitle: { fontSize: 13, fontWeight: '700', color: '#8b8fa8', marginTop: 16, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.8 },
   connectorGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   connectorCard: {
