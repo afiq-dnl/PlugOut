@@ -305,11 +305,23 @@ export function NavigationScreen() {
         {/* Route polyline */}
         {routeGeoJSON && (
           <Mapbox.ShapeSource id="routeSource" shape={routeGeoJSON}>
+            {/* Casing — dark outline so the route stands out over any map style */}
+            <Mapbox.LineLayer
+              id="routeCasing"
+              style={{
+                lineColor: '#000000',
+                lineWidth: 10,
+                lineCap: 'round',
+                lineJoin: 'round',
+                lineOpacity: 0.35,
+              }}
+            />
+            {/* Route fill */}
             <Mapbox.LineLayer
               id="routeLayer"
               style={{
-                lineColor: C.green,
-                lineWidth: 3,
+                lineColor: '#3D9FFF',
+                lineWidth: 7,
                 lineCap: 'round',
                 lineJoin: 'round',
               }}
