@@ -44,22 +44,22 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>EV Navigator needs camera access to take photos for community posts.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>EV Navigator needs location access to show chargers and navigate routes.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
 	<string>EV Navigator uses your location to track your trip and notify you of nearby chargers.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>EV Navigator needs your location to show nearby chargers and plan routes.</string>
-	<key>NSMotionUsageDescription</key>
-	<string>Allow $(PRODUCT_NAME) to detect your current motion activity</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>EV Navigator needs access to your photo library to attach images and videos to community posts.</string>
-	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>EV Navigator needs permission to save photos to your library.</string>
-	<key>NSCameraUsageDescription</key>
-	<string>EV Navigator needs camera access to take photos for community posts.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>EV Navigator needs microphone access to record videos for community posts.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Allow $(PRODUCT_NAME) to detect your current motion activity</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>EV Navigator needs permission to save photos to your library.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>EV Navigator needs access to your photo library to attach images and videos to community posts.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
