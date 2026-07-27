@@ -385,13 +385,15 @@ export function DashboardScreen() {
         <Text style={s.sectionTitle}>Lifetime Stats</Text>
         <View style={s.statsGrid}>
           {[
-            { icon: 'zap',         color: C.green,   val: sessions.length > 0 ? totalKwh.toFixed(1)         : '—', unit: 'kWh charged' },
-            { icon: 'dollar-sign', color: C.blue,    val: sessions.length > 0 ? `RM ${totalCost.toFixed(2)}`  : '—', unit: 'total spent' },
-            { icon: 'clock',       color: C.yellow,  val: sessions.length > 0 ? String(sessions.length)      : '—', unit: 'sessions' },
-            { icon: 'wind',        color: C.textSub, val: sessions.length > 0 ? `${co2Saved.toFixed(1)} kg`   : '—', unit: 'CO₂ saved' },
+            { icon: 'zap',   label: undefined,   color: C.green,   val: sessions.length > 0 ? totalKwh.toFixed(1)          : '—', unit: 'kWh charged' },
+            { icon: undefined, label: 'RM',      color: C.blue,    val: sessions.length > 0 ? `RM ${totalCost.toFixed(2)}`  : '—', unit: 'total spent' },
+            { icon: 'clock', label: undefined,   color: C.yellow,  val: sessions.length > 0 ? String(sessions.length)       : '—', unit: 'sessions' },
+            { icon: 'wind',  label: undefined,   color: C.textSub, val: sessions.length > 0 ? `${co2Saved.toFixed(1)} kg`   : '—', unit: 'CO₂ saved' },
           ].map(stat => (
             <View key={stat.unit} style={[s.statCard, { borderColor: stat.color + '30', backgroundColor: stat.color + '0a' }]}>
-              <Feather name={stat.icon as any} size={16} color={stat.color} style={{ marginBottom: 8 }} />
+              {stat.label
+                ? <Text style={[s.statIconLabel, { color: stat.color }]}>{stat.label}</Text>
+                : <Feather name={stat.icon as any} size={16} color={stat.color} style={{ marginBottom: 8 }} />}
               <Text style={s.statValue}>{stat.val}</Text>
               <Text style={s.statUnit}>{stat.unit}</Text>
             </View>
@@ -466,9 +468,10 @@ function makeDashStyles(C: ColorSet) {
     settingsLabel:   { fontSize: 14, fontWeight: '600', color: C.text },
 
     statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 28 },
-    statCard:  { width: '47%', borderRadius: 14, padding: 16, borderWidth: 1 },
-    statValue: { fontSize: 20, fontWeight: '800', color: C.text, marginBottom: 3 },
-    statUnit:  { fontSize: 11, color: C.textMuted },
+    statCard:      { width: '47%', borderRadius: 14, padding: 16, borderWidth: 1 },
+    statValue:     { fontSize: 20, fontWeight: '800', color: C.text, marginBottom: 3 },
+    statUnit:      { fontSize: 11, color: C.textMuted },
+    statIconLabel: { fontSize: 15, fontWeight: '800', marginBottom: 8 },
 
     emptyBox:  { alignItems: 'center', paddingVertical: 48, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.border },
     emptyText: { fontSize: 15, fontWeight: '700', color: C.textMuted, marginBottom: 6 },
