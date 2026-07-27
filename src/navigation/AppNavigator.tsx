@@ -38,9 +38,10 @@ export function AppNavigator() {
 
   const profile         = useStore(s => s.profile);
   const profileLoaded   = useStore(s => s.profileLoaded);
-  const loadProfile     = useStore(s => s.loadProfile);
-  const loadBatteryPct  = useStore(s => s.loadBatteryPct);
-  const loadThemePref   = useStore(s => s.loadThemePref);
+  const loadProfile              = useStore(s => s.loadProfile);
+  const loadBatteryPct           = useStore(s => s.loadBatteryPct);
+  const loadThemePref            = useStore(s => s.loadThemePref);
+  const loadDriverProfileFromStorage = useStore(s => s.loadDriverProfileFromStorage);
 
   useLocation();
   useNearbyChargers();
@@ -49,6 +50,7 @@ export function AppNavigator() {
     loadProfile();
     loadBatteryPct();
     loadThemePref();
+    loadDriverProfileFromStorage();
   }, []);
 
   useEffect(() => {

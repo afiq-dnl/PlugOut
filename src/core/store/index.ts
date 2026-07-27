@@ -6,6 +6,7 @@ import { RouteStep } from '../services/routeService';
 import { signOut as supabaseSignOut } from '../services/authService';
 import { supabase } from '../services/supabase';
 import { fetchVehicle, saveVehicle, saveChargingSession, fetchChargingSessions } from '../services/userService';
+import { loadDriverProfile, DriverProfile, DEFAULT_PROFILE } from '../services/drivingTelemetry';
 import { logger } from '../logger';
 
 const BATTERY_PCT_KEY = '@ev_navigator/battery_pct';
@@ -64,6 +65,11 @@ interface EVNavigatorState {
   themePref: 'light' | 'dark';
   setThemePref: (pref: 'light' | 'dark') => void;
   loadThemePref: () => Promise<void>;
+
+  // Driver profile
+  driverProfile: DriverProfile;
+  setDriverProfile: (p: DriverProfile) => void;
+  loadDriverProfileFromStorage: () => Promise<void>;
 
   // Navigation
   isNavigating: boolean;
@@ -220,6 +226,18 @@ export const useStore = create<EVNavigatorState>((set, get) => ({
       const stored = await AsyncStorage.getItem(THEME_PREF_KEY);
       if (stored === 'dark' || stored === 'light') set({ themePref: stored });
     } catch { /* no-op */ }
+  },
+
+  // ── Driver profile ────────────────────────────────────────────────────────────
+  driverProfile: { ...DEFAULT_PROFILE },
+  setDriverProfile: (driverProfile) => set({ driverProfile }),
+  loadDriverProfileFromStorage: async () => {
+    try {
+      const p = await loadDriverProfile();
+      set({ driverProfile: p });
+    } catch (e) {
+      logger.error('loadDriverProfile', e);
+    }
   },
 
   // ── Navigation ────────────────────────────────────────────────────────────────

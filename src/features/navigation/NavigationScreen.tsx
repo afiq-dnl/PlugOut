@@ -7,6 +7,9 @@ import Mapbox, { Camera } from '@rnmapbox/maps';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../../core/store';
+import {
+  startTrip, endTrip, updateDriverProfile, recordSpeed, calcSmartETA,
+} from '../../core/services/drivingTelemetry';
 import { searchPlaces, GeoResult } from '../../core/services/geocodingService';
 import { analyzeRoute, SmartRouteAnalysis } from '../../core/services/smartRouteService';
 import { getRoute, RouteStep } from '../../core/services/routeService';
@@ -84,10 +87,12 @@ export function NavigationScreen() {
 
   const cameraRef = useRef<Camera>(null);
 
-  const userLocation   = useStore(st => st.userLocation);
-  const vehicle        = useStore(st => st.vehicle);
-  const batteryPct     = useStore(st => st.batteryPct);
-  const nearbyChargers = useStore(st => st.nearbyChargers);
+  const userLocation    = useStore(st => st.userLocation);
+  const vehicle         = useStore(st => st.vehicle);
+  const batteryPct      = useStore(st => st.batteryPct);
+  const nearbyChargers  = useStore(st => st.nearbyChargers);
+  const driverProfile   = useStore(st => st.driverProfile);
+  const setDriverProfile = useStore(st => st.setDriverProfile);
 
   const [destText,    setDestText]    = useState('');
   const [destResults, setDestResults] = useState<GeoResult[]>([]);
@@ -107,7 +112,8 @@ export function NavigationScreen() {
   const [currentStepIdx,      setCurrentStepIdx]      = useState(0);
   const [routeAvgSpeedKmh,    setRouteAvgSpeedKmh]    = useState(50);
 
-  const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchTimeout  = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevLocRef     = useRef<{ loc: typeof userLocation; ts: number } | null>(null);
 
   const origin: Coordinates = customOrigin?.coordinates ?? userLocation ?? {
     latitude:  DEFAULT_REGION.latitude,
@@ -216,9 +222,10 @@ export function NavigationScreen() {
     return haversineKm(userLocation, destination.coordinates);
   }, [userLocation, destination]);
 
-  const etaMin = distToDestKm !== null
-    ? Math.max(1, Math.round(distToDestKm / routeAvgSpeedKmh * 60))
+  const rawEtaMin = distToDestKm !== null
+    ? Math.max(1, Math.round(distToDestKm / driverProfile.avgSpeedKmh * 60))
     : (analysis?.durationMin ?? null);
+  const etaMin = rawEtaMin !== null ? calcSmartETA(rawEtaMin, driverProfile) : null;
 
   // Auto-arrive when within 50 m
   useEffect(() => {
@@ -238,15 +245,43 @@ export function NavigationScreen() {
     if (dist < 0.03) setCurrentStepIdx(i => Math.min(i + 1, routeSteps.length - 1));
   }, [userLocation, isNavigating]);
 
+  // Track speed from consecutive GPS positions while navigating
+  useEffect(() => {
+    if (!isNavigating || !userLocation) return;
+    const now = Date.now();
+    if (prevLocRef.current) {
+      const { loc: prev, ts } = prevLocRef.current;
+      if (prev && ts) {
+        const dtSec = (now - ts) / 1000;
+        if (dtSec > 1 && dtSec < 60) {
+          const distKm = haversineKm(prev, userLocation);
+          const speedKmh = (distKm / dtSec) * 3600;
+          if (speedKmh < 200) recordSpeed(speedKmh);
+        }
+      }
+    }
+    prevLocRef.current = { loc: userLocation, ts: now };
+  }, [userLocation, isNavigating]);
+
   function handleStartNavigation() {
     if (!destination) return;
     setCurrentStepIdx(0);
     setIsNavigating(true);
+    prevLocRef.current = null;
+    const est = analysis ? analysis.durationMin : (etaMin ?? 10);
+    const dist = analysis ? analysis.distanceKm : (distToDestKm ?? 1);
+    startTrip(est, dist);
     Keyboard.dismiss();
   }
 
   function handleEndNavigation() {
     setIsNavigating(false);
+    const summary = endTrip();
+    if (summary) {
+      updateDriverProfile(summary).then(updated => {
+        setDriverProfile(updated);
+      }).catch(() => {});
+    }
     if (routeLine.length > 1) {
       const lngs = routeLine.map(p => p.longitude);
       const lats  = routeLine.map(p => p.latitude);
@@ -489,7 +524,9 @@ export function NavigationScreen() {
               <View style={s.navDivider} />
               <View style={s.navStat}>
                 <Text style={s.navVal}>{etaMin !== null ? fmtMin(etaMin) : '—'}</Text>
-                <Text style={s.navLabel}>ETA</Text>
+                <Text style={s.navLabel}>
+                  {driverProfile.tripsRecorded > 0 ? 'Smart ETA' : 'ETA'}
+                </Text>
               </View>
               <View style={s.navDivider} />
               <View style={[s.navStat, { flex: 2 }]}>

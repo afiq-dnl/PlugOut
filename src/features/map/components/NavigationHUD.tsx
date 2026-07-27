@@ -30,27 +30,23 @@ function maneuverIcon(type: string, modifier?: string): string {
   if (type === 'arrive')  return 'map-marker';
   if (type === 'depart')  return 'navigation-variant';
 
-  if (type === 'roundabout' || type === 'rotary') return 'refresh-cw';
-  if (type === 'exit roundabout' || type === 'exit rotary') return 'corner-up-right';
+  if (type === 'roundabout' || type === 'rotary') return 'refresh';
+  if (type === 'exit roundabout' || type === 'exit rotary') return 'arrow-top-right';
 
-  if (type === 'merge') {
-    return modifier?.includes('left') ? 'git-merge' : 'git-merge';
-  }
-  if (type === 'fork') {
-    return modifier?.includes('left') ? 'git-branch' : 'git-branch';
-  }
-  if (type === 'on ramp')  return 'corner-down-right';
-  if (type === 'off ramp') return 'corner-up-right';
+  if (type === 'merge') return 'call-merge';
+  if (type === 'fork')  return 'source-branch';
+  if (type === 'on ramp')  return 'arrow-bottom-right';
+  if (type === 'off ramp') return 'arrow-top-right';
 
   // turn / end of road / new name / continue
   switch (modifier) {
-    case 'left':         return 'corner-down-left';
-    case 'right':        return 'corner-down-right';
-    case 'slight left':  return 'corner-up-left';
-    case 'slight right': return 'corner-up-right';
+    case 'left':         return 'arrow-bottom-left';
+    case 'right':        return 'arrow-bottom-right';
+    case 'slight left':  return 'arrow-top-left';
+    case 'slight right': return 'arrow-top-right';
     case 'sharp left':   return 'arrow-left';
     case 'sharp right':  return 'arrow-right';
-    case 'uturn':        return 'rotate-ccw';
+    case 'uturn':        return 'rotate-left';
     default:             return 'arrow-up';
   }
 }
@@ -72,8 +68,8 @@ function LaneIndicators({ lanes }: { lanes: RouteStep['lanes'] }) {
         const arrow = l.indications[0] ?? 'straight';
         const icon  = arrow === 'left'           ? 'arrow-left'
                     : arrow === 'right'          ? 'arrow-right'
-                    : arrow === 'slight left'    ? 'corner-up-left'
-                    : arrow === 'slight right'   ? 'corner-up-right'
+                    : arrow === 'slight left'    ? 'arrow-top-left'
+                    : arrow === 'slight right'   ? 'arrow-top-right'
                     : arrow === 'sharp left'     ? 'arrow-left'
                     : arrow === 'sharp right'    ? 'arrow-right'
                     : 'arrow-up';
@@ -108,11 +104,15 @@ interface Props {
   userLocation: Coordinates | null;
   onStop: () => void;
   chargingStopName?: string;
+  /** Driver's calibrated average speed — replaces the 40 km/h default */
+  driverAvgSpeedKmh?: number;
+  drivingStyle?: 'smooth' | 'moderate' | 'aggressive';
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
 export function NavigationHUD({
-  destination, distanceKm, durationMin, arrivalBatteryPct, userLocation, onStop, chargingStopName,
+  destination, distanceKm, durationMin, arrivalBatteryPct, userLocation, onStop,
+  chargingStopName, driverAvgSpeedKmh = 50, drivingStyle,
 }: Props) {
   const steps            = useStore((s) => s.routeSteps);
   const currentStepIndex = useStore((s) => s.currentStepIndex);
@@ -158,8 +158,7 @@ export function NavigationHUD({
       .reduce((sum, s) => sum + s.distance, 0);
     if (remaining > 0) {
       setRemainingKm(remaining / 1000);
-      // Estimate time from remaining distance at average 40 km/h urban speed
-      const speedMs = 40_000 / 3600;
+      const speedMs = (driverAvgSpeedKmh * 1000) / 3600;
       setRemainingMin(remaining / speedMs / 60);
     }
   }, [currentStepIndex, steps, userLocation]);
@@ -268,13 +267,17 @@ export function NavigationHUD({
             </View>
           </>
         )}
-        {/* Step counter — helps driver understand progress */}
-        {hasSteps && (
+        {/* Driving style badge */}
+        {drivingStyle && (
           <>
             <View style={styles.bottomDivider} />
             <View style={styles.bottomStat}>
-              <Text style={styles.bottomVal}>{currentStepIndex + 1}/{steps.length}</Text>
-              <Text style={styles.bottomLabel}>Step</Text>
+              <MaterialCommunityIcons
+                name={drivingStyle === 'smooth' ? 'leaf' : drivingStyle === 'aggressive' ? 'lightning-bolt' : 'speedometer-medium'}
+                size={14}
+                color={drivingStyle === 'smooth' ? '#22c55e' : drivingStyle === 'aggressive' ? '#ef4444' : '#f59e0b'}
+              />
+              <Text style={[styles.bottomLabel, { marginTop: 1 }]}>{drivingStyle}</Text>
             </View>
           </>
         )}

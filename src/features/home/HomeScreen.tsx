@@ -6,6 +6,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useStore } from '../../core/store';
+import { calcSmartRange } from '../../core/services/drivingTelemetry';
 import { getThreads } from '../../core/services/forumService';
 import { ForumThread } from '../../core/types';
 import { haversineKm } from '../../core/utils';
@@ -73,6 +74,7 @@ export function HomeScreen({ onNavigate }: Props) {
   const profile        = useStore(s => s.profile);
   const vehicle        = useStore(s => s.vehicle);
   const batteryPct     = useStore(s => s.batteryPct);
+  const driverProfile  = useStore(s => s.driverProfile);
   const nearbyChargers = useStore(s => s.nearbyChargers);
   const userLocation   = useStore(s => s.userLocation);
 
@@ -100,7 +102,12 @@ export function HomeScreen({ onNavigate }: Props) {
     }).catch(() => {});
   }, []);
 
-  const estRangeKm = vehicle ? Math.round(vehicle.rangeKm * batteryPct / 100) : 0;
+  const estRangeKm = vehicle
+    ? driverProfile.tripsRecorded > 0
+      ? calcSmartRange(batteryPct, vehicle.rangeKm, driverProfile)
+      : Math.round(vehicle.rangeKm * batteryPct / 100)
+    : 0;
+  const isSmartRange = vehicle !== null && driverProfile.tripsRecorded > 0;
 
   const QUICK: { label: string; icon: string; color: string; onPress: () => void }[] = [
     { label: 'Find Charger', icon: 'lightning-bolt',          color: C.green,   onPress: () => onNavigate('Navigation') },
@@ -155,7 +162,7 @@ export function HomeScreen({ onNavigate }: Props) {
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={s.rangeKm}>{estRangeKm} km</Text>
-                    <Text style={s.rangeLabel}>Est. Range</Text>
+                    <Text style={s.rangeLabel}>{isSmartRange ? 'Smart Range' : 'Est. Range'}</Text>
                   </View>
                 </View>
               </View>
