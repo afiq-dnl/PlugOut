@@ -11,9 +11,9 @@ export function getCarImageUrl(make: string, model: string): string {
     `?customer=${IMAGIN_CUSTOMER}` +
     `&make=${m}` +
     `&modelFamily=${mod}` +
-    `&angle=22` +
+    `&angle=23` +
     `&width=600` +
-    `&zoomType=fullscreen`
+    `&zoomType=cutout`
   );
 }
 
