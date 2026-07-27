@@ -1,8 +1,8 @@
 {
   "expo.jsEngine": "hermes",
-  "ios.buildReactNativeFromSource": "true",
-  "EXPO_USE_PRECOMPILED_MODULES": "false",
-  "EX_DEV_CLIENT_NETWORK_INSPECTOR": "true",
+  "ios.buildReactNativeFromSource": "false",
+  "EXPO_USE_PRECOMPILED_MODULES": "true",
+  "EX_DEV_CLIENT_NETWORK_INSPECTOR": "false",
   "expo.inlineModules.watchedDirectories": "[]",
   "expo.inlineModules.xcodeProjectTargets": "{\"mainTarget\":\"EVNavigator\",\"targets\":[]}"
 }
