@@ -82,11 +82,13 @@ export function NavigationScreen() {
 
   const [customOrigin, setCustomOrigin] = useState<GeoResult | null>(null);
 
-  const [activeFilters, setActiveFilters] = useState<Set<FilterKey>>(new Set(['ccs', 'type2']));
-  const [analysis,     setAnalysis]     = useState<SmartRouteAnalysis | null>(null);
-  const [routeLine,    setRouteLine]    = useState<Coordinates[]>([]);
-  const [loading,      setLoading]      = useState(false);
-  const [isNavigating, setIsNavigating] = useState(false);
+  const [activeFilters,       setActiveFilters]       = useState<Set<FilterKey>>(new Set(['ccs', 'type2']));
+  const [analysis,            setAnalysis]            = useState<SmartRouteAnalysis | null>(null);
+  const [routeLine,           setRouteLine]           = useState<Coordinates[]>([]);
+  const [loading,             setLoading]             = useState(false);
+  const [isNavigating,        setIsNavigating]        = useState(false);
+  const [chargeStopIncluded,  setChargeStopIncluded]  = useState(false);
+  const [stopRouteLoading,    setStopRouteLoading]    = useState(false);
 
   const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -100,6 +102,7 @@ export function NavigationScreen() {
     setLoading(true);
     setAnalysis(null);
     setRouteLine([]);
+    setChargeStopIncluded(false);
 
     const routePromise = getRoute(origin, destination.coordinates).catch(() => null);
     const analysisPromise = vehicle
@@ -218,6 +221,22 @@ export function NavigationScreen() {
       const ne: [number, number] = [Math.max(...lngs), Math.max(...lats)];
       const sw: [number, number] = [Math.min(...lngs), Math.min(...lats)];
       cameraRef.current?.fitBounds(ne, sw, [80, 40, 220, 40], 600);
+    }
+  }
+
+  async function handleToggleChargeStop() {
+    if (!destination || !analysis?.suggestion) return;
+    const next = !chargeStopIncluded;
+    setChargeStopIncluded(next);
+    setStopRouteLoading(true);
+    try {
+      const waypoints = next ? [analysis.suggestion.charger.coordinates] : [];
+      const route = await getRoute(origin, destination.coordinates, waypoints);
+      if (route?.geometry) setRouteLine(route.geometry);
+    } catch {
+      setChargeStopIncluded(!next); // revert on error
+    } finally {
+      setStopRouteLoading(false);
     }
   }
 
@@ -490,10 +509,26 @@ export function NavigationScreen() {
                     <View style={s.stepBody}>
                       <Text style={s.stepTitle}>Charge Stop (recommended)</Text>
                       <Text style={s.stepSub} numberOfLines={1}>{analysis.suggestion.charger.name}</Text>
+                      {analysis.suggestion.charger.pricing ? (
+                        <Text style={s.stopPrice}>{analysis.suggestion.charger.pricing}</Text>
+                      ) : null}
                     </View>
-                    <View style={{ alignItems: 'flex-end' }}>
+                    <View style={{ alignItems: 'flex-end', gap: 4 }}>
                       <Text style={s.chargeTime}>{analysis.suggestion.chargingMin} min</Text>
                       <Text style={s.chargeAdded}>+{analysis.suggestion.chargeToPct - analysis.suggestion.chargeFromPct}%</Text>
+                      <TouchableOpacity
+                        style={[s.addStopBtn, chargeStopIncluded && s.addStopBtnActive]}
+                        onPress={handleToggleChargeStop}
+                        disabled={stopRouteLoading}
+                      >
+                        {stopRouteLoading ? (
+                          <ActivityIndicator size="small" color={chargeStopIncluded ? '#fff' : C.yellow} />
+                        ) : (
+                          <Text style={[s.addStopTxt, chargeStopIncluded && s.addStopTxtActive]}>
+                            {chargeStopIncluded ? '✓ In Route' : '+ Add Stop'}
+                          </Text>
+                        )}
+                      </TouchableOpacity>
                     </View>
                   </View>
                 )}
@@ -583,6 +618,11 @@ function makeStyles(C: ColorSet) {
 
     chargeTime:  { fontSize: 12, fontWeight: '700', color: C.text },
     chargeAdded: { fontSize: 11, color: C.green },
+    stopPrice:   { fontSize: 11, color: C.yellow, marginTop: 2 },
+    addStopBtn:  { borderWidth: 1, borderColor: C.yellow, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, minWidth: 72, alignItems: 'center' },
+    addStopBtnActive: { backgroundColor: C.yellow, borderColor: C.yellow },
+    addStopTxt:  { fontSize: 11, fontWeight: '700', color: C.yellow },
+    addStopTxtActive: { color: '#000' },
 
     startBtn:    { backgroundColor: C.green, borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
     startBtnTxt: { fontSize: 16, fontWeight: '800', color: '#fff' },
