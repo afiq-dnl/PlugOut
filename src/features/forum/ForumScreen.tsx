@@ -21,16 +21,16 @@ const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 const CATEGORIES: { key: ForumCategory | 'all'; label: string; icon: string; color: string }[] = [
   { key: 'all',          label: 'All',            icon: 'grid',          color: '#8b8fa8' },
   { key: 'range_anxiety',label: 'Range & Battery', icon: 'battery',       color: '#3b82f6' },
-  { key: 'hardware',     label: 'Hardware Help',   icon: 'tool',          color: '#ef4444' },
-  { key: 'local_updates',label: 'Local Updates',   icon: 'map-pin',       color: '#22c55e' },
-  { key: 'charging_tips',label: 'Charging Tips',   icon: 'zap',           color: '#f59e0b' },
-  { key: 'general',      label: 'General',         icon: 'message-circle',color: '#a78bfa' },
+  { key: 'hardware',     label: 'Hardware Help',   icon: 'tools',          color: '#ef4444' },
+  { key: 'local_updates',label: 'Local Updates',   icon: 'map-marker',       color: '#22c55e' },
+  { key: 'charging_tips',label: 'Charging Tips',   icon: 'lightning-bolt',           color: '#f59e0b' },
+  { key: 'general',      label: 'General',         icon: 'forum',color: '#a78bfa' },
 ];
 
 const STATUS_META = {
   operational: { color: '#22c55e', label: 'Operational', icon: 'check-circle' },
-  degraded:    { color: '#f59e0b', label: 'Degraded',    icon: 'alert-triangle' },
-  offline:     { color: '#ef4444', label: 'Offline',     icon: 'x-circle' },
+  degraded:    { color: '#f59e0b', label: 'Degraded',    icon: 'alert' },
+  offline:     { color: '#ef4444', label: 'Offline',     icon: 'close-circle' },
 } as const;
 
 // ─── Time-ago helper ──────────────────────────────────────────────────────────

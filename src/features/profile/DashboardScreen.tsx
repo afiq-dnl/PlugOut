@@ -385,10 +385,10 @@ export function DashboardScreen() {
         <Text style={s.sectionTitle}>Lifetime Stats</Text>
         <View style={s.statsGrid}>
           {[
-            { icon: 'zap',   label: undefined,   color: C.green,   val: sessions.length > 0 ? totalKwh.toFixed(1)          : '—', unit: 'kWh charged' },
+            { icon: 'lightning-bolt',   label: undefined,   color: C.green,   val: sessions.length > 0 ? totalKwh.toFixed(1)          : '—', unit: 'kWh charged' },
             { icon: undefined, label: 'RM',      color: C.blue,    val: sessions.length > 0 ? `RM ${totalCost.toFixed(2)}`  : '—', unit: 'total spent' },
             { icon: 'clock', label: undefined,   color: C.yellow,  val: sessions.length > 0 ? String(sessions.length)       : '—', unit: 'sessions' },
-            { icon: 'wind',  label: undefined,   color: C.textSub, val: sessions.length > 0 ? `${co2Saved.toFixed(1)} kg`   : '—', unit: 'CO₂ saved' },
+            { icon: 'leaf',  label: undefined,   color: C.textSub, val: sessions.length > 0 ? `${co2Saved.toFixed(1)} kg`   : '—', unit: 'CO₂ saved' },
           ].map(stat => (
             <View key={stat.unit} style={[s.statCard, { borderColor: stat.color + '30', backgroundColor: stat.color + '0a' }]}>
               {stat.label

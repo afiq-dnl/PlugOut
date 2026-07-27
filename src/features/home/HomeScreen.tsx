@@ -103,10 +103,10 @@ export function HomeScreen({ onNavigate }: Props) {
   const estRangeKm = vehicle ? Math.round(vehicle.rangeKm * batteryPct / 100) : 0;
 
   const QUICK: { label: string; icon: string; color: string; onPress: () => void }[] = [
-    { label: 'Find Charger', icon: 'zap',          color: C.green,   onPress: () => onNavigate('Navigation') },
-    { label: 'Plan Route',   icon: 'navigation',   color: C.blue,    onPress: () => onNavigate('Navigation') },
+    { label: 'Find Charger', icon: 'lightning-bolt',          color: C.green,   onPress: () => onNavigate('Navigation') },
+    { label: 'Plan Route',   icon: 'navigation-variant',   color: C.blue,    onPress: () => onNavigate('Navigation') },
     { label: 'Emergency',    icon: 'alert-circle', color: C.red,     onPress: () => Alert.alert('Emergency Contacts', 'Police: 999\nFire / Ambulance: 994\nPLUS Hotline: 1-800-88-0000', [{ text: 'Call 999', onPress: () => Linking.openURL('tel:999') }, { text: 'Close', style: 'cancel' }]) },
-    { label: 'Book Service', icon: 'tool',         color: C.yellow,  onPress: () => onNavigate('Service') },
+    { label: 'Book Service', icon: 'tools',         color: C.yellow,  onPress: () => onNavigate('Service') },
   ];
 
   return (

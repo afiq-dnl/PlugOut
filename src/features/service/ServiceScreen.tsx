@@ -350,12 +350,12 @@ export function ServiceScreen({ onNavigateToProfile }: Props) {
 
   // TILES defined here to access dynamic C
   const TILES = [
-    { icon: 'circle'         as const, label: 'Tyre Services',    sub: 'Find EV-rated tyres',  color: C.blue    },
-    { icon: 'tool'           as const, label: 'Workshop',         sub: 'Nearby EV workshops',  color: C.yellow  },
-    { icon: 'alert-triangle' as const, label: 'SOS',              sub: 'Emergency roadside',   color: C.red     },
+    { icon: 'circle-outline'         as const, label: 'Tyre Services',    sub: 'Find EV-rated tyres',  color: C.blue    },
+    { icon: 'tools'           as const, label: 'Workshop',         sub: 'Nearby EV workshops',  color: C.yellow  },
+    { icon: 'alert' as const, label: 'SOS',              sub: 'Emergency roadside',   color: C.red     },
     { icon: 'shield'         as const, label: 'Insurance',        sub: 'EV-specific plans',    color: C.green   },
-    { icon: 'file-text'      as const, label: 'Road Tax',         sub: 'Renew & check status', color: C.textSub },
-    { icon: 'zap'            as const, label: 'Charging History', sub: 'Your sessions',        color: C.green   },
+    { icon: 'file-document'      as const, label: 'Road Tax',         sub: 'Renew & check status', color: C.textSub },
+    { icon: 'lightning-bolt'            as const, label: 'Charging History', sub: 'Your sessions',        color: C.green   },
   ];
 
   const totalKwh    = sessions.reduce((sum, s) => sum + s.kwhAdded, 0);
