@@ -6,6 +6,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as ImagePicker from 'expo-image-picker';
 import { useStore } from '../../core/store';
 import { getThreads, createThread } from '../../core/services/forumService';
 import { useNetworkStatus } from '../../core/hooks/useNetworkStatus';
@@ -136,7 +137,6 @@ export function CommunityScreen() {
   useEffect(() => { loadThreads(); }, []);
 
   async function requestPerm(type: 'camera' | 'mediaLibrary') {
-    const ImagePicker = require('expo-image-picker');
     const fn = type === 'camera'
       ? ImagePicker.requestCameraPermissionsAsync
       : ImagePicker.requestMediaLibraryPermissionsAsync;
@@ -150,9 +150,8 @@ export function CommunityScreen() {
 
   async function pickImages() {
     if (!(await requestPerm('mediaLibrary'))) return;
-    const ImagePicker = require('expo-image-picker');
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsMultipleSelection: true,
       quality: 0.85,
       selectionLimit: 4,
@@ -165,9 +164,8 @@ export function CommunityScreen() {
 
   async function pickVideo() {
     if (!(await requestPerm('mediaLibrary'))) return;
-    const ImagePicker = require('expo-image-picker');
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['videos'],
+      mediaTypes: ImagePicker.MediaTypeOptions.Videos,
       allowsMultipleSelection: false,
       videoMaxDuration: 60,
       quality: 0.8,
