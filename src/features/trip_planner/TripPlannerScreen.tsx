@@ -138,7 +138,7 @@ export function TripPlannerScreen() {
       {/* ══ SECTION 1: COST CALCULATOR ══ */}
       <View style={styles.sectionHeader}>
         <View style={styles.sectionIconBox}>
-          <MaterialCommunityIcons name="currency-myr" size={15} color="#3b82f6" />
+          <MaterialCommunityIcons name="currency-sign" size={15} color="#3b82f6" />
         </View>
         <Text style={styles.sectionTitle}>Charging Cost Calculator</Text>
       </View>

@@ -404,7 +404,7 @@ export function DashboardScreen() {
         <Text style={s.sectionTitle}>Charging History</Text>
         {sessions.length === 0 ? (
           <View style={s.emptyBox}>
-            <MaterialCommunityIcons name="lightning-bolt-off" size={32} color={C.textMuted} style={{ marginBottom: 12 }} />
+            <MaterialCommunityIcons name="flash-off" size={32} color={C.textMuted} style={{ marginBottom: 12 }} />
             <Text style={s.emptyText}>No sessions yet</Text>
             <Text style={s.emptySub}>Navigate to a charger and check in to log sessions here.</Text>
           </View>

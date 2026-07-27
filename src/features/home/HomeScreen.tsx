@@ -208,7 +208,7 @@ export function HomeScreen({ onNavigate }: Props) {
           {nearbyChargers.length === 0 ? (
             <TouchableOpacity style={s.chargerRow} onPress={() => onNavigate('Navigation')} activeOpacity={0.8}>
               <View style={[s.chargerIconWrap, { backgroundColor: C.textMuted + '22' }]}>
-                <MaterialCommunityIcons name="lightning-bolt-off" size={16} color={C.textMuted} />
+                <MaterialCommunityIcons name="flash-off" size={16} color={C.textMuted} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.chargerName}>Finding chargers near you…</Text>
