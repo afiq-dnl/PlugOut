@@ -101,13 +101,7 @@ export function NavigationScreen() {
     setAnalysis(null);
     setRouteLine([]);
 
-    const routePromise = getRoute(origin, destination.coordinates).catch((err: any) => {
-      const msg = err?.response?.data
-        ? JSON.stringify(err.response.data)
-        : (err?.message ?? String(err));
-      Alert.alert('Route Error (debug)', msg);
-      return null;
-    });
+    const routePromise = getRoute(origin, destination.coordinates).catch(() => null);
     const analysisPromise = vehicle
       ? analyzeRoute(origin, destination.coordinates, vehicle, batteryPct, nearbyChargers)
       : Promise.resolve(null);

@@ -173,7 +173,6 @@ export async function getRoute(
       overview: 'full',
       geometries: 'geojson',
       steps: true,
-      annotations: false,
       access_token: MAPBOX_TOKEN,
     },
   });
