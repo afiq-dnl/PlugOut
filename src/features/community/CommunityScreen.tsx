@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
   ScrollView, Modal, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator,
+  Image, Alert,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../core/store';
 import { getThreads, createThread } from '../../core/services/forumService';
 import { useNetworkStatus } from '../../core/hooks/useNetworkStatus';
@@ -16,6 +17,8 @@ import type { ColorSet } from '../../theme/themes';
 
 type Tab = 'All' | 'Discussion';
 const TABS: Tab[] = ['All', 'Discussion'];
+
+type MediaItem = { uri: string; type: 'image' | 'video' };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -105,6 +108,7 @@ export function CommunityScreen() {
   const C = useThemeColors();
   const s  = React.useMemo(() => makeScreenStyles(C), [C]);
   const cm = React.useMemo(() => makeComposeStyles(C), [C]);
+  const insets = useSafeAreaInsets();
 
   const profile = useStore(s => s.profile);
   const vehicle = useStore(s => s.vehicle);
@@ -119,6 +123,7 @@ export function CommunityScreen() {
   const [postBody,    setPostBody]    = useState('');
   const [postCat,     setPostCat]     = useState<ForumCategory>('general');
   const [posting,     setPosting]     = useState(false);
+  const [media,       setMedia]       = useState<MediaItem[]>([]);
 
   function loadThreads() {
     setLoadError(false);
@@ -129,6 +134,56 @@ export function CommunityScreen() {
   }
 
   useEffect(() => { loadThreads(); }, []);
+
+  async function requestPerm(type: 'camera' | 'mediaLibrary') {
+    const ImagePicker = require('expo-image-picker');
+    const fn = type === 'camera'
+      ? ImagePicker.requestCameraPermissionsAsync
+      : ImagePicker.requestMediaLibraryPermissionsAsync;
+    const { status } = await fn();
+    if (status !== 'granted') {
+      Alert.alert('Permission needed', `Please allow ${type === 'camera' ? 'camera' : 'photo library'} access in Settings.`);
+      return false;
+    }
+    return true;
+  }
+
+  async function pickImages() {
+    if (!(await requestPerm('mediaLibrary'))) return;
+    const ImagePicker = require('expo-image-picker');
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      quality: 0.85,
+      selectionLimit: 4,
+    });
+    if (!result.canceled) {
+      const picked: MediaItem[] = result.assets.map((a: any) => ({ uri: a.uri, type: 'image' as const }));
+      setMedia(prev => [...prev, ...picked].slice(0, 4));
+    }
+  }
+
+  async function pickVideo() {
+    if (!(await requestPerm('mediaLibrary'))) return;
+    const ImagePicker = require('expo-image-picker');
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['videos'],
+      allowsMultipleSelection: false,
+      videoMaxDuration: 60,
+      quality: 0.8,
+    });
+    if (!result.canceled && result.assets[0]) {
+      setMedia(prev => [...prev, { uri: result.assets[0].uri, type: 'video' }].slice(0, 4));
+    }
+  }
+
+  function closeCompose() {
+    setComposeOpen(false);
+    setPostTitle('');
+    setPostBody('');
+    setPostCat('general');
+    setMedia([]);
+  }
 
   async function handlePost() {
     if (!postTitle.trim() || !postBody.trim()) return;
@@ -144,10 +199,7 @@ export function CommunityScreen() {
         reputationTags: vehicle ? [`${vehicle.make} ${vehicle.model} Owner`] : [],
         vehicleTag: vehicle ? `${vehicle.make} ${vehicle.model}` : undefined,
       });
-      setPostTitle('');
-      setPostBody('');
-      setPostCat('general');
-      setComposeOpen(false);
+      closeCompose();
       loadThreads();
     } finally {
       setPosting(false);
@@ -163,16 +215,13 @@ export function CommunityScreen() {
       {/* Header */}
       <View style={s.topBar}>
         <Text style={s.header}>Community</Text>
-        <TouchableOpacity style={s.composeBtn} onPress={() => setComposeOpen(true)}>
-          <Feather name="edit-2" size={16} color={C.green} />
-        </TouchableOpacity>
       </View>
 
       {/* Compose Modal */}
-      <Modal visible={composeOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setComposeOpen(false)}>
+      <Modal visible={composeOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={closeCompose}>
         <KeyboardAvoidingView style={cm.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={cm.header}>
-            <TouchableOpacity onPress={() => setComposeOpen(false)}>
+            <TouchableOpacity onPress={closeCompose}>
               <Text style={cm.cancel}>Cancel</Text>
             </TouchableOpacity>
             <Text style={cm.title}>New Post</Text>
@@ -201,6 +250,39 @@ export function CommunityScreen() {
               multiline
               textAlignVertical="top"
             />
+
+            {/* Media thumbnails */}
+            {media.length > 0 && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={cm.mediaRow}>
+                {media.map((item, i) => (
+                  <View key={i} style={cm.thumb}>
+                    {item.type === 'image'
+                      ? <Image source={{ uri: item.uri }} style={cm.thumbImg} />
+                      : (
+                        <View style={[cm.thumbImg, cm.videoThumb]}>
+                          <Feather name="play-circle" size={24} color="#fff" />
+                          <Text style={cm.vidTag}>VID</Text>
+                        </View>
+                      )
+                    }
+                    <TouchableOpacity style={cm.removeBtn} onPress={() => setMedia(prev => prev.filter((_, idx) => idx !== i))}>
+                      <Feather name="x" size={10} color="#fff" />
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+
+            {/* Media toolbar */}
+            <View style={cm.toolbar}>
+              <TouchableOpacity style={cm.toolBtn} onPress={pickImages} disabled={media.length >= 4}>
+                <Feather name="image" size={20} color={media.length >= 4 ? C.textMuted : C.green} />
+              </TouchableOpacity>
+              <TouchableOpacity style={cm.toolBtn} onPress={pickVideo} disabled={media.length >= 4}>
+                <Feather name="video" size={20} color={media.length >= 4 ? C.textMuted : C.green} />
+              </TouchableOpacity>
+            </View>
+
             <Text style={cm.catLabel}>Category</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={cm.catRow}>
               {CATEGORIES.map(cat => (
@@ -284,8 +366,17 @@ export function CommunityScreen() {
           </View>
         )}
 
-        <View style={{ height: 32 }} />
+        <View style={{ height: 100 }} />
       </ScrollView>
+
+      {/* Round FAB */}
+      <TouchableOpacity
+        style={[s.fab, { bottom: 16 + insets.bottom }]}
+        onPress={() => setComposeOpen(true)}
+        activeOpacity={0.85}
+      >
+        <Feather name="plus" size={28} color="#fff" />
+      </TouchableOpacity>
     </SafeAreaView>
   );
 }
@@ -294,9 +385,8 @@ function makeScreenStyles(C: ColorSet) {
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: C.bg },
 
-    topBar:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8 },
+    topBar:     { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8 },
     header:     { fontSize: 26, fontWeight: '800', color: C.text },
-    composeBtn: { width: 38, height: 38, borderRadius: 12, backgroundColor: C.greenDim, alignItems: 'center', justifyContent: 'center' },
 
     tabsScroll:   { flexShrink: 0, maxHeight: 48 },
     tabsContent:  { paddingHorizontal: 16, gap: 8, alignItems: 'center' },
@@ -315,6 +405,22 @@ function makeScreenStyles(C: ColorSet) {
 
     offlineBox:  { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.yellow + '18', borderRadius: 10, borderWidth: 1, borderColor: C.yellow + '40', padding: 12, marginBottom: 8 },
     offlineTxt:  { flex: 1, fontSize: 13, color: C.yellow, lineHeight: 18 },
+
+    fab: {
+      position: 'absolute',
+      right: 20,
+      width: 58,
+      height: 58,
+      borderRadius: 29,
+      backgroundColor: C.green,
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.25,
+      shadowRadius: 8,
+      elevation: 8,
+    },
   });
 }
 
@@ -328,7 +434,18 @@ function makeComposeStyles(C: ColorSet) {
     scroll:     { flex: 1 },
     content:    { padding: 16 },
     titleInput: { fontSize: 17, fontWeight: '600', color: C.text, borderBottomWidth: 1, borderBottomColor: C.border, paddingVertical: 12, marginBottom: 12 },
-    bodyInput:  { fontSize: 14, color: C.text, minHeight: 120, lineHeight: 22, marginBottom: 20 },
+    bodyInput:  { fontSize: 14, color: C.text, minHeight: 120, lineHeight: 22, marginBottom: 12 },
+
+    mediaRow:   { gap: 8, paddingBottom: 12 },
+    thumb:      { width: 80, height: 80, borderRadius: 10, overflow: 'hidden' },
+    thumbImg:   { width: 80, height: 80, borderRadius: 10 },
+    videoThumb: { backgroundColor: '#111', alignItems: 'center', justifyContent: 'center', gap: 4 },
+    vidTag:     { fontSize: 9, fontWeight: '800', color: '#fff', letterSpacing: 1 },
+    removeBtn:  { position: 'absolute', top: 4, right: 4, width: 18, height: 18, borderRadius: 9, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
+
+    toolbar:    { flexDirection: 'row', gap: 4, marginBottom: 20, borderTopWidth: 1, borderTopColor: C.border, paddingTop: 12 },
+    toolBtn:    { width: 38, height: 38, borderRadius: 10, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
+
     catLabel:   { fontSize: 12, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 },
     catRow:     { gap: 8, paddingBottom: 8 },
     catChip:    { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
