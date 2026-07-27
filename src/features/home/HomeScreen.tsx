@@ -4,7 +4,7 @@ import {
   TouchableOpacity, Image, ActivityIndicator, Alert, Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useStore } from '../../core/store';
 import { getThreads } from '../../core/services/forumService';
 import { ForumThread } from '../../core/types';
@@ -120,7 +120,7 @@ export function HomeScreen({ onNavigate }: Props) {
             <Text style={s.name}>{firstName}</Text>
           </View>
           <TouchableOpacity style={s.bell}>
-            <Feather name="bell" size={20} color={C.text} />
+            <MaterialCommunityIcons name="bell" size={20} color={C.text} />
           </TouchableOpacity>
         </View>
 
@@ -138,7 +138,7 @@ export function HomeScreen({ onNavigate }: Props) {
                     </Text>
                     <Text style={s.vehicleYear}>{vehicle.year}</Text>
                   </View>
-                  <Feather name="chevron-right" size={18} color={C.green} />
+                  <MaterialCommunityIcons name="chevron-right" size={18} color={C.green} />
                 </View>
                 {/* Red accent line */}
                 <View style={s.accentLine} />
@@ -175,12 +175,12 @@ export function HomeScreen({ onNavigate }: Props) {
           </View>
         ) : (
           <TouchableOpacity style={s.noVehicle} onPress={() => onNavigate('Profile')}>
-            <Feather name="battery" size={18} color={C.textMuted} />
+            <MaterialCommunityIcons name="battery" size={18} color={C.textMuted} />
             <View style={{ flex: 1 }}>
               <Text style={s.noVehicleTitle}>Set up your vehicle</Text>
               <Text style={s.noVehicleSub}>Tap to add your EV details</Text>
             </View>
-            <Feather name="chevron-right" size={16} color={C.textMuted} />
+            <MaterialCommunityIcons name="chevron-right" size={16} color={C.textMuted} />
           </TouchableOpacity>
         )}
 
@@ -189,7 +189,7 @@ export function HomeScreen({ onNavigate }: Props) {
           {QUICK.map(a => (
             <TouchableOpacity key={a.label} style={s.quickItem} onPress={a.onPress} activeOpacity={0.75}>
               <View style={[s.quickIcon, { backgroundColor: a.color + '22', borderColor: a.color + '44' }]}>
-                <Feather name={a.icon as any} size={22} color={a.color} />
+                <MaterialCommunityIcons name={a.icon as any} size={22} color={a.color} />
               </View>
               <Text style={s.quickLabel}>{a.label}</Text>
             </TouchableOpacity>
@@ -202,13 +202,13 @@ export function HomeScreen({ onNavigate }: Props) {
             <Text style={s.sectionTitle}>Nearby Chargers</Text>
             <TouchableOpacity onPress={() => onNavigate('Navigation')} style={s.viewAllRow}>
               <Text style={s.viewAll}>View Map</Text>
-              <Feather name="chevron-right" size={13} color={C.green} />
+              <MaterialCommunityIcons name="chevron-right" size={13} color={C.green} />
             </TouchableOpacity>
           </View>
           {nearbyChargers.length === 0 ? (
             <TouchableOpacity style={s.chargerRow} onPress={() => onNavigate('Navigation')} activeOpacity={0.8}>
               <View style={[s.chargerIconWrap, { backgroundColor: C.textMuted + '22' }]}>
-                <Feather name="zap-off" size={16} color={C.textMuted} />
+                <MaterialCommunityIcons name="lightning-bolt-off" size={16} color={C.textMuted} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.chargerName}>Finding chargers near you…</Text>
@@ -234,7 +234,7 @@ export function HomeScreen({ onNavigate }: Props) {
                   activeOpacity={0.8}
                 >
                   <View style={[s.chargerIconWrap, { backgroundColor: color + '22' }]}>
-                    <Feather name="zap" size={16} color={color} />
+                    <MaterialCommunityIcons name="lightning-bolt" size={16} color={color} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={s.chargerName} numberOfLines={1}>{c.name}</Text>
@@ -255,14 +255,14 @@ export function HomeScreen({ onNavigate }: Props) {
             <Text style={s.sectionTitle}>EV News</Text>
             <TouchableOpacity style={s.viewAllRow} onPress={() => Linking.openURL('https://news.google.com/search?q=EV+Malaysia+electric+car').catch(() => {})}>
               <Text style={s.viewAll}>View All</Text>
-              <Feather name="chevron-right" size={13} color={C.green} />
+              <MaterialCommunityIcons name="chevron-right" size={13} color={C.green} />
             </TouchableOpacity>
           </View>
           {newsLoading ? (
             <ActivityIndicator color={C.green} style={{ paddingVertical: 24 }} />
           ) : news.length === 0 ? (
             <View style={s.newsEmpty}>
-              <Feather name="wifi-off" size={20} color={C.textMuted} />
+              <MaterialCommunityIcons name="wifi-off" size={20} color={C.textMuted} />
               <Text style={s.newsEmptyTxt}>No news available — add a GNews API key to enable</Text>
             </View>
           ) : (
@@ -276,7 +276,7 @@ export function HomeScreen({ onNavigate }: Props) {
                 <View style={s.newsThumb}>
                   {item.image
                     ? <Image source={{ uri: item.image }} style={StyleSheet.absoluteFill} />
-                    : <Feather name="file-text" size={20} color={C.textMuted} />
+                    : <MaterialCommunityIcons name="file-document" size={20} color={C.textMuted} />
                   }
                 </View>
                 <View style={s.newsBody}>
@@ -294,7 +294,7 @@ export function HomeScreen({ onNavigate }: Props) {
             <Text style={s.sectionTitle}>Community Feed</Text>
             <TouchableOpacity onPress={() => onNavigate('Community')} style={s.viewAllRow}>
               <Text style={s.viewAll}>View All</Text>
-              <Feather name="chevron-right" size={13} color={C.green} />
+              <MaterialCommunityIcons name="chevron-right" size={13} color={C.green} />
             </TouchableOpacity>
           </View>
           {threads.map((t, i) => (
@@ -309,9 +309,9 @@ export function HomeScreen({ onNavigate }: Props) {
                 </View>
                 <Text style={s.feedContent} numberOfLines={2}>{t.content}</Text>
                 <View style={s.feedMeta}>
-                  <Feather name="message-circle" size={12} color={C.textMuted} />
+                  <MaterialCommunityIcons name="forum" size={12} color={C.textMuted} />
                   <Text style={s.feedMetaTxt}>{t.replyCount}</Text>
-                  <Feather name="arrow-up" size={12} color={C.textMuted} style={{ marginLeft: 10 }} />
+                  <MaterialCommunityIcons name="arrow-up" size={12} color={C.textMuted} style={{ marginLeft: 10 }} />
                   <Text style={s.feedMetaTxt}>{t.upvotes}</Text>
                 </View>
               </View>

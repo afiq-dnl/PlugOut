@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import type { ScrollView as ScrollViewType } from 'react-native';
 import Slider from '@react-native-community/slider';
-import { Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useStore } from '../../core/store';
 import { EVVehicle } from '../../core/types';
 import { CONNECTOR_LABELS } from '../../core/constants';
@@ -191,7 +191,7 @@ export function VehicleScreen() {
         <View style={styles.activeCard}>
           <View style={styles.activeHeader}>
             <View style={styles.vehicleIconBox}>
-              <Feather name="battery-charging" size={22} color="#3b82f6" />
+              <MaterialCommunityIcons name="battery-charging" size={22} color="#3b82f6" />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.vehicleName}>{displayVehicle.make} {displayVehicle.model}</Text>
@@ -247,7 +247,7 @@ export function VehicleScreen() {
             <View style={styles.sliderLabels}>
               <Text style={styles.sliderLabelText}>1%</Text>
               <View style={styles.rangeEstimate}>
-                <Feather name="navigation" size={11} color="#8b8fa8" />
+                <MaterialCommunityIcons name="navigation-variant" size={11} color="#8b8fa8" />
                 <Text style={styles.rangeEstimateText}>~{estRangeKm} km range</Text>
               </View>
               <Text style={styles.sliderLabelText}>100%</Text>
@@ -256,28 +256,28 @@ export function VehicleScreen() {
 
           {isDirty ? (
             <TouchableOpacity style={styles.confirmBtn} onPress={handleConfirm}>
-              <Feather name="check" size={16} color="#fff" />
+              <MaterialCommunityIcons name="check" size={16} color="#fff" />
               <Text style={styles.confirmBtnText}>
                 Save {pendingVehicle ? `${pendingVehicle.make} ${pendingVehicle.model}` : 'Battery'} · {Math.round(sliderValue)}%
               </Text>
             </TouchableOpacity>
           ) : (
             <View style={styles.savedRow}>
-              <Feather name="check-circle" size={13} color="#22c55e" />
+              <MaterialCommunityIcons name="check-circle" size={13} color="#22c55e" />
               <Text style={styles.savedText}>{vehicle?.make} {vehicle?.model} · {batteryPct}% saved</Text>
             </View>
           )}
         </View>
       ) : (
         <View style={styles.noVehicleBox}>
-          <Feather name="battery" size={40} color="#4b4f6a" style={{ marginBottom: 12 }} />
+          <MaterialCommunityIcons name="battery" size={40} color="#4b4f6a" style={{ marginBottom: 12 }} />
           <Text style={styles.noVehicleText}>Select your EV to enable range tracking and smart route analysis.</Text>
         </View>
       )}
 
       {/* ── Search ── */}
       <View style={styles.searchBox}>
-        <Feather name="search" size={14} color="#8b8fa8" />
+        <MaterialCommunityIcons name="magnify" size={14} color="#8b8fa8" />
         <TextInput
           style={styles.searchInput}
           placeholder="Search make or model…"
@@ -287,7 +287,7 @@ export function VehicleScreen() {
         />
         {searchText.length > 0 && (
           <TouchableOpacity onPress={() => setSearchText('')}>
-            <Feather name="x" size={14} color="#8b8fa8" />
+            <MaterialCommunityIcons name="close" size={14} color="#8b8fa8" />
           </TouchableOpacity>
         )}
       </View>
@@ -299,7 +299,7 @@ export function VehicleScreen() {
             <Text style={styles.groupMake}>{group.make}</Text>
             <View style={styles.groupRight}>
               <Text style={styles.groupCount}>{group.vehicles.length} model{group.vehicles.length !== 1 ? 's' : ''}</Text>
-              <Feather name={collapsed[group.make] ? 'chevron-down' : 'chevron-up'} size={15} color="#4b4f6a" />
+              <MaterialCommunityIcons name={collapsed[group.make] ? 'chevron-down' : 'chevron-up'} size={15} color="#4b4f6a" />
             </View>
           </TouchableOpacity>
 
@@ -327,8 +327,8 @@ export function VehicleScreen() {
                     ))}
                   </View>
                 </View>
-                {isActive  && <Feather name="check-circle" size={18} color="#22c55e" />}
-                {isPending && <Feather name="circle" size={18} color="#3b82f6" />}
+                {isActive  && <MaterialCommunityIcons name="check-circle" size={18} color="#22c55e" />}
+                {isPending && <MaterialCommunityIcons name="circle-outline" size={18} color="#3b82f6" />}
               </TouchableOpacity>
             );
           })}

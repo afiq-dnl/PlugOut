@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SmartRouteAnalysis } from '../../../core/services/smartRouteService';
 import { formatDuration, formatDistance } from '../../../core/utils';
 
@@ -22,10 +22,10 @@ export function SmartRouteCard({ analysis, loading, destination, onAccept, onDis
 
       {/* Destination row */}
       <View style={styles.destRow}>
-        <Feather name="map-pin" size={15} color="#3b82f6" />
+        <MaterialCommunityIcons name="map-marker" size={15} color="#3b82f6" />
         <Text style={styles.destLabel} numberOfLines={1}>{destination}</Text>
         <TouchableOpacity onPress={onDismiss} style={styles.closeBtn}>
-          <Feather name="x" size={13} color="#8b8fa8" />
+          <MaterialCommunityIcons name="close" size={13} color="#8b8fa8" />
         </TouchableOpacity>
       </View>
 
@@ -61,7 +61,7 @@ export function SmartRouteCard({ analysis, loading, destination, onAccept, onDis
           {/* Analysis message */}
           <View style={[styles.analysisBox, { borderColor: STATUS_COLOR[analysis.status] + '44', backgroundColor: STATUS_COLOR[analysis.status] + '10' }]}>
             <View style={styles.analysisTitleRow}>
-              <Feather name={STATUS_ICON[analysis.status] as any} size={14} color={STATUS_COLOR[analysis.status]} />
+              <MaterialCommunityIcons name={STATUS_ICON[analysis.status] as any} size={14} color={STATUS_COLOR[analysis.status]} />
               <Text style={[styles.analysisTitle, { color: STATUS_COLOR[analysis.status] }]}>
                 {analysis.message.replace(/^[^\w\s]+\s*/, '')}
               </Text>
@@ -73,7 +73,7 @@ export function SmartRouteCard({ analysis, loading, destination, onAccept, onDis
           {analysis.suggestion && (
             <View style={styles.stopCard}>
               <View style={styles.stopHeader}>
-                <Feather name="zap" size={11} color="#3b82f6" />
+                <MaterialCommunityIcons name="lightning-bolt" size={11} color="#3b82f6" />
                 <Text style={styles.stopBadge}>RECOMMENDED STOP</Text>
               </View>
               <Text style={styles.stopName} numberOfLines={1}>{analysis.suggestion.charger.name}</Text>
@@ -100,19 +100,19 @@ export function SmartRouteCard({ analysis, loading, destination, onAccept, onDis
             {analysis.suggestion ? (
               <>
                 <TouchableOpacity style={styles.btnPrimary} onPress={() => onAccept(true)}>
-                  <Feather name="zap" size={15} color="#fff" />
+                  <MaterialCommunityIcons name="lightning-bolt" size={15} color="#fff" />
                   <Text style={styles.btnPrimaryText}>Route with Charging Stop</Text>
                 </TouchableOpacity>
                 {analysis.status !== 'critical' && (
                   <TouchableOpacity style={styles.btnSecondary} onPress={() => onAccept(false)}>
-                    <Feather name="navigation" size={14} color="#8b8fa8" />
+                    <MaterialCommunityIcons name="navigation-variant" size={14} color="#8b8fa8" />
                     <Text style={styles.btnSecondaryText}>Go Direct (risky)</Text>
                   </TouchableOpacity>
                 )}
               </>
             ) : (
               <TouchableOpacity style={styles.btnPrimary} onPress={() => onAccept(false)}>
-                <Feather name="navigation" size={15} color="#fff" />
+                <MaterialCommunityIcons name="navigation-variant" size={15} color="#fff" />
                 <Text style={styles.btnPrimaryText}>Start Navigation</Text>
               </TouchableOpacity>
             )}

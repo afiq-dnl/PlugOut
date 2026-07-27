@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Animated, Platform } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Coordinates } from '../../../core/types';
 import { RouteStep } from '../../../core/services/routeService';
 import { useStore } from '../../../core/store';
@@ -27,8 +27,8 @@ function fmtETA(minutes: number): string {
 
 // ── Maneuver icon mapping ─────────────────────────────────────────────────────
 function maneuverIcon(type: string, modifier?: string): string {
-  if (type === 'arrive')  return 'map-pin';
-  if (type === 'depart')  return 'navigation';
+  if (type === 'arrive')  return 'map-marker';
+  if (type === 'depart')  return 'navigation-variant';
 
   if (type === 'roundabout' || type === 'rotary') return 'refresh-cw';
   if (type === 'exit roundabout' || type === 'exit rotary') return 'corner-up-right';
@@ -79,7 +79,7 @@ function LaneIndicators({ lanes }: { lanes: RouteStep['lanes'] }) {
                     : 'arrow-up';
         return (
           <View key={i} style={[lane.cell, l.valid && lane.cellValid]}>
-            <Feather name={icon as any} size={12} color={l.valid ? '#fff' : '#3a3d52'} />
+            <MaterialCommunityIcons name={icon as any} size={12} color={l.valid ? '#fff' : '#3a3d52'} />
           </View>
         );
       })}
@@ -210,7 +210,7 @@ export function NavigationHUD({
 
         {/* Maneuver icon */}
         <View style={[styles.arrowBox, { backgroundColor: iconBg }]}>
-          <Feather name={iconName as any} size={24} color={iconColor} />
+          <MaterialCommunityIcons name={iconName as any} size={24} color={iconColor} />
           {curStep?.maneuverType === 'roundabout' && curStep.exitNumber != null && (
             <View style={styles.exitBadge}>
               <Text style={styles.exitBadgeText}>{curStep.exitNumber}</Text>
@@ -238,7 +238,7 @@ export function NavigationHUD({
 
         {/* Stop button */}
         <TouchableOpacity style={styles.stopBtn} onPress={onStop}>
-          <Feather name="x" size={14} color="#ef4444" />
+          <MaterialCommunityIcons name="close" size={14} color="#ef4444" />
           <Text style={styles.stopBtnText}>Stop</Text>
         </TouchableOpacity>
       </Animated.View>
@@ -263,7 +263,7 @@ export function NavigationHUD({
           <>
             <View style={styles.bottomDivider} />
             <View style={styles.bottomStat}>
-              <Feather name="zap" size={16} color="#3b82f6" />
+              <MaterialCommunityIcons name="lightning-bolt" size={16} color="#3b82f6" />
               <Text style={styles.bottomLabel} numberOfLines={1}>{chargingStopName}</Text>
             </View>
           </>

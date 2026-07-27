@@ -3,7 +3,7 @@ import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
   KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { signIn, signUp, requestPasswordReset, resendConfirmationEmail, EMAIL_CONFIRMATION_REQUIRED } from '../../core/services/authService';
 import { useStore } from '../../core/store';
 import { ConnectorType, EVVehicle } from '../../core/types';
@@ -22,7 +22,7 @@ type VPickerStep = 'brand' | 'model' | 'details';
 function Field({
   icon, placeholder, value, onChange, keyboardType, autoCapitalize, autoFocus,
 }: {
-  icon: React.ComponentProps<typeof Feather>['name'];
+  icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
   placeholder: string;
   value: string;
   onChange: (v: string) => void;
@@ -34,7 +34,7 @@ function Field({
   const a = React.useMemo(() => makeStyles(C), [C]);
   return (
     <View style={a.inputWrap}>
-      <Feather name={icon} size={16} color={C.textMuted} style={{ marginRight: 10 }} />
+      <MaterialCommunityIcons name={icon} size={16} color={C.textMuted} style={{ marginRight: 10 }} />
       <TextInput
         style={a.input}
         placeholder={placeholder}
@@ -197,7 +197,7 @@ export function AuthScreen() {
       <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <View style={a.logoWrap}>
-            <View style={a.logoIcon}><Feather name="zap" size={32} color={C.green} /></View>
+            <View style={a.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.green} /></View>
             <Text style={a.logoTitle}>Your EV</Text>
             <Text style={a.logoSub}>Pick your vehicle for accurate range & route planning</Text>
           </View>
@@ -207,7 +207,7 @@ export function AuthScreen() {
             <View style={a.step2Header}>
               {vPickerStep !== 'brand' && (
                 <TouchableOpacity onPress={() => setVPickerStep(vPickerStep === 'model' ? 'brand' : 'model')} style={a.backBtn}>
-                  <Feather name="arrow-left" size={16} color={C.textMuted} />
+                  <MaterialCommunityIcons name="arrow-left" size={16} color={C.textMuted} />
                 </TouchableOpacity>
               )}
               <Text style={a.cardTitle}>{step2Title}</Text>
@@ -235,7 +235,7 @@ export function AuthScreen() {
                   <Text style={a.modelName}>{mdl.model}</Text>
                   <Text style={a.modelMeta}>{mdl.batteryKwh} kWh · {mdl.rangeKm} km · {mdl.maxChargeKw} kW</Text>
                 </View>
-                <Feather name="chevron-right" size={16} color={C.textMuted} />
+                <MaterialCommunityIcons name="chevron-right" size={16} color={C.textMuted} />
               </TouchableOpacity>
             ))}
 
@@ -271,7 +271,7 @@ export function AuthScreen() {
                 ))}
               </View>
               <TouchableOpacity style={a.submitBtn} onPress={handleVehicleSubmit} activeOpacity={0.85}>
-                <Feather name="check-circle" size={16} color="#fff" />
+                <MaterialCommunityIcons name="check-circle" size={16} color="#fff" />
                 <Text style={a.submitBtnText}>Save & Continue</Text>
               </TouchableOpacity>
             </>)}
@@ -292,14 +292,14 @@ export function AuthScreen() {
       <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <View style={a.logoWrap}>
-            <View style={a.logoIcon}><Feather name="zap" size={32} color={C.green} /></View>
+            <View style={a.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.green} /></View>
             <Text style={a.logoTitle}>EV Navigator</Text>
             <Text style={a.logoSub}>Malaysia's EV companion</Text>
           </View>
 
           <View style={a.card}>
             <View style={a.successIcon}>
-              <Feather name="mail" size={28} color={C.green} />
+              <MaterialCommunityIcons name="email" size={28} color={C.green} />
             </View>
             <Text style={a.cardTitle}>Confirm your email</Text>
             <Text style={a.cardSub}>
@@ -310,7 +310,7 @@ export function AuthScreen() {
 
             {resentOk ? (
               <View style={a.infoBox}>
-                <Feather name="check-circle" size={13} color={C.green} />
+                <MaterialCommunityIcons name="check-circle" size={13} color={C.green} />
                 <Text style={a.infoText}>Confirmation email resent!</Text>
               </View>
             ) : (
@@ -323,7 +323,7 @@ export function AuthScreen() {
                 {resending
                   ? <ActivityIndicator color={C.green} size="small" />
                   : <>
-                      <Feather name="refresh-cw" size={14} color={C.green} />
+                      <MaterialCommunityIcons name="refresh" size={14} color={C.green} />
                       <Text style={a.secondaryBtnTxt}>Resend confirmation email</Text>
                     </>
                 }
@@ -349,7 +349,7 @@ export function AuthScreen() {
       <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <View style={a.logoWrap}>
-            <View style={a.logoIcon}><Feather name="zap" size={32} color={C.green} /></View>
+            <View style={a.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.green} /></View>
             <Text style={a.logoTitle}>EV Navigator</Text>
             <Text style={a.logoSub}>Malaysia's EV companion</Text>
           </View>
@@ -358,7 +358,7 @@ export function AuthScreen() {
             {resetSent ? (
               <>
                 <View style={a.successIcon}>
-                  <Feather name="mail" size={28} color={C.green} />
+                  <MaterialCommunityIcons name="email" size={28} color={C.green} />
                 </View>
                 <Text style={a.cardTitle}>Check your email</Text>
                 <Text style={a.cardSub}>
@@ -369,7 +369,7 @@ export function AuthScreen() {
                   onPress={() => { setMode('login'); setResetSent(false); setError(''); }}
                   activeOpacity={0.85}
                 >
-                  <Feather name="arrow-left" size={16} color="#fff" />
+                  <MaterialCommunityIcons name="arrow-left" size={16} color="#fff" />
                   <Text style={a.submitBtnText}>Back to Sign In</Text>
                 </TouchableOpacity>
               </>
@@ -390,7 +390,7 @@ export function AuthScreen() {
 
                 {error ? (
                   <View style={a.errorBox}>
-                    <Feather name="alert-circle" size={13} color={C.red} />
+                    <MaterialCommunityIcons name="alert-circle" size={13} color={C.red} />
                     <Text style={a.errorText}>{error}</Text>
                   </View>
                 ) : null}
@@ -404,7 +404,7 @@ export function AuthScreen() {
                   {loading
                     ? <ActivityIndicator color="#fff" size="small" />
                     : <>
-                        <Feather name="send" size={16} color="#fff" />
+                        <MaterialCommunityIcons name="send" size={16} color="#fff" />
                         <Text style={a.submitBtnText}>Send Reset Link</Text>
                       </>
                   }
@@ -429,7 +429,7 @@ export function AuthScreen() {
 
         <View style={a.logoWrap}>
           <View style={a.logoIcon}>
-            <Feather name="zap" size={32} color={C.green} />
+            <MaterialCommunityIcons name="lightning-bolt" size={32} color={C.green} />
           </View>
           <Text style={a.logoTitle}>EV Navigator</Text>
           <Text style={a.logoSub}>Malaysia's EV companion</Text>
@@ -468,7 +468,7 @@ export function AuthScreen() {
 
           {/* Password row — manual to handle show/hide */}
           <View style={a.inputWrap}>
-            <Feather name="lock" size={16} color={C.textMuted} style={{ marginRight: 10 }} />
+            <MaterialCommunityIcons name="lock" size={16} color={C.textMuted} style={{ marginRight: 10 }} />
             <TextInput
               style={[a.input, { flex: 1 }]}
               placeholder="Password"
@@ -481,7 +481,7 @@ export function AuthScreen() {
               onSubmitEditing={handleSubmit}
             />
             <TouchableOpacity onPress={() => setShowPass(v => !v)} style={{ padding: 4 }}>
-              <Feather name={showPass ? 'eye-off' : 'eye'} size={16} color={C.textMuted} />
+              <MaterialCommunityIcons name={showPass ? 'eye-off' : 'eye'} size={16} color={C.textMuted} />
             </TouchableOpacity>
           </View>
 
@@ -496,7 +496,7 @@ export function AuthScreen() {
 
           {error ? (
             <View style={a.errorBox}>
-              <Feather name="alert-circle" size={13} color={C.red} />
+              <MaterialCommunityIcons name="alert-circle" size={13} color={C.red} />
               <Text style={a.errorText}>{error}</Text>
             </View>
           ) : null}
@@ -510,7 +510,7 @@ export function AuthScreen() {
             {loading
               ? <ActivityIndicator color="#fff" size="small" />
               : <>
-                  <Feather name={mode === 'login' ? 'log-in' : 'user-plus'} size={16} color="#fff" />
+                  <MaterialCommunityIcons name={mode === 'login' ? 'log-in' : 'user-plus'} size={16} color="#fff" />
                   <Text style={a.submitBtnText}>{mode === 'login' ? 'Sign In' : 'Create Account'}</Text>
                 </>
             }

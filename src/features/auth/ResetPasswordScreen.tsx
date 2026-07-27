@@ -3,7 +3,7 @@ import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
   KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { updatePassword } from '../../core/services/authService';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
 import type { ColorSet } from '../../theme/themes';
@@ -44,7 +44,7 @@ export function ResetPasswordScreen({ onDone }: Props) {
       <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
 
         <View style={s.logoWrap}>
-          <View style={s.logoIcon}><Feather name="zap" size={32} color={C.green} /></View>
+          <View style={s.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.green} /></View>
           <Text style={s.logoTitle}>EV Navigator</Text>
           <Text style={s.logoSub}>Malaysia's EV companion</Text>
         </View>
@@ -53,12 +53,12 @@ export function ResetPasswordScreen({ onDone }: Props) {
           {done ? (
             <>
               <View style={s.successIcon}>
-                <Feather name="check-circle" size={28} color={C.green} />
+                <MaterialCommunityIcons name="check-circle" size={28} color={C.green} />
               </View>
               <Text style={s.cardTitle}>Password updated</Text>
               <Text style={s.cardSub}>Your password has been changed. You can now sign in with your new password.</Text>
               <TouchableOpacity style={s.submitBtn} onPress={onDone} activeOpacity={0.85}>
-                <Feather name="log-in" size={16} color="#fff" />
+                <MaterialCommunityIcons name="login" size={16} color="#fff" />
                 <Text style={s.submitBtnText}>Sign In</Text>
               </TouchableOpacity>
             </>
@@ -68,7 +68,7 @@ export function ResetPasswordScreen({ onDone }: Props) {
               <Text style={s.cardSub}>Choose a new password for your account.</Text>
 
               <View style={s.inputWrap}>
-                <Feather name="lock" size={16} color={C.textMuted} style={{ marginRight: 10 }} />
+                <MaterialCommunityIcons name="lock" size={16} color={C.textMuted} style={{ marginRight: 10 }} />
                 <TextInput
                   style={[s.input, { flex: 1 }]}
                   placeholder="New password"
@@ -80,12 +80,12 @@ export function ResetPasswordScreen({ onDone }: Props) {
                   autoFocus
                 />
                 <TouchableOpacity onPress={() => setShowPass(v => !v)} style={{ padding: 4 }}>
-                  <Feather name={showPass ? 'eye-off' : 'eye'} size={16} color={C.textMuted} />
+                  <MaterialCommunityIcons name={showPass ? 'eye-off' : 'eye'} size={16} color={C.textMuted} />
                 </TouchableOpacity>
               </View>
 
               <View style={s.inputWrap}>
-                <Feather name="lock" size={16} color={C.textMuted} style={{ marginRight: 10 }} />
+                <MaterialCommunityIcons name="lock" size={16} color={C.textMuted} style={{ marginRight: 10 }} />
                 <TextInput
                   style={[s.input, { flex: 1 }]}
                   placeholder="Confirm new password"
@@ -101,7 +101,7 @@ export function ResetPasswordScreen({ onDone }: Props) {
 
               {error ? (
                 <View style={s.errorBox}>
-                  <Feather name="alert-circle" size={13} color={C.red} />
+                  <MaterialCommunityIcons name="alert-circle" size={13} color={C.red} />
                   <Text style={s.errorText}>{error}</Text>
                 </View>
               ) : null}
@@ -115,7 +115,7 @@ export function ResetPasswordScreen({ onDone }: Props) {
                 {loading
                   ? <ActivityIndicator color="#fff" size="small" />
                   : <>
-                      <Feather name="check" size={16} color="#fff" />
+                      <MaterialCommunityIcons name="check" size={16} color="#fff" />
                       <Text style={s.submitBtnText}>Update Password</Text>
                     </>
                 }

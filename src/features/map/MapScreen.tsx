@@ -4,7 +4,7 @@ import {
   TextInput, ActivityIndicator, Animated, Keyboard,
 } from 'react-native';
 import MapView, { Circle, Marker, Polyline, PROVIDER_DEFAULT } from 'react-native-maps';
-import { Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useStore } from '../../core/store';
 import { useLocation } from '../../core/hooks/useLocation';
 import { useNearbyChargers } from '../../core/hooks/useNearbyChargers';
@@ -24,10 +24,10 @@ import { analyzeRoute, SmartRouteAnalysis } from '../../core/services/smartRoute
 type FilterType = 'all' | 'dc' | 'ac' | 'available' | 'mine';
 const FILTERS: { key: FilterType; icon: string; label: string }[] = [
   { key: 'all',       icon: 'layers',           label: 'All' },
-  { key: 'dc',        icon: 'zap',              label: 'DC Fast' },
+  { key: 'dc',        icon: 'lightning-bolt',   label: 'DC Fast' },
   { key: 'ac',        icon: 'battery-charging', label: 'AC' },
   { key: 'available', icon: 'check-circle',     label: 'Available' },
-  { key: 'mine',      icon: 'user',             label: 'My Car' },
+  { key: 'mine',      icon: 'account',          label: 'My Car' },
 ];
 
 export function MapScreen() {
@@ -374,7 +374,7 @@ export function MapScreen() {
         <View style={styles.topBar}>
           <View style={styles.searchWrapper}>
             <View style={styles.searchContainer}>
-              <Feather name="search" size={15} color="#8b8fa8" style={{ marginRight: 8 }} />
+              <MaterialCommunityIcons name="magnify" size={15} color="#8b8fa8" style={{ marginRight: 8 }} />
               <TextInput
                 style={styles.searchInput}
                 placeholder="Where do you want to go?"
@@ -386,14 +386,14 @@ export function MapScreen() {
               {searchLoading && <ActivityIndicator size="small" color="#3b82f6" style={{ marginRight: 8 }} />}
               {searchText.length > 0 && !searchLoading && (
                 <TouchableOpacity onPress={handleDismissRouteCard} style={{ padding: 4 }}>
-                  <Feather name="x" size={14} color="#8b8fa8" />
+                  <MaterialCommunityIcons name="close" size={14} color="#8b8fa8" />
                 </TouchableOpacity>
               )}
             </View>
             {/* Status row: charger count + available/busy split */}
             {filteredChargers.length > 0 && !showRouteCard && (
               <View style={styles.statusRow}>
-                <Feather name="zap" size={10} color="#22c55e" />
+                <MaterialCommunityIcons name="lightning-bolt" size={10} color="#22c55e" />
                 <Text style={styles.statusCount}>
                   {filteredChargers.length} nearby
                 </Text>
@@ -416,7 +416,7 @@ export function MapScreen() {
                     style={[styles.dropdownItem, i < searchResults.length - 1 && styles.dropdownDivider]}
                     onPress={() => handleSelectPlace(r)}
                   >
-                    <Feather name="map-pin" size={14} color="#3b82f6" />
+                    <MaterialCommunityIcons name="map-marker" size={14} color="#3b82f6" />
                     <Text style={styles.dropdownText} numberOfLines={2}>{r.label}</Text>
                   </TouchableOpacity>
                 ))}
@@ -427,12 +427,12 @@ export function MapScreen() {
           {/* Vehicle pill: name + battery */}
           {vehicle ? (
             <View style={styles.vehiclePill}>
-              <Feather name="battery-charging" size={12} color="#3b82f6" />
+              <MaterialCommunityIcons name="battery-charging" size={12} color="#3b82f6" />
               <Text style={styles.vehiclePillText} numberOfLines={1}>{batteryPct}%</Text>
             </View>
           ) : (
             <View style={styles.vehiclePillEmpty}>
-              <Feather name="user" size={14} color="#4b4f6a" />
+              <MaterialCommunityIcons name="account" size={14} color="#4b4f6a" />
             </View>
           )}
         </View>
@@ -452,7 +452,7 @@ export function MapScreen() {
               style={[styles.filterBtn, activeFilter === f.key && styles.filterBtnActive]}
               onPress={() => setActiveFilter(f.key)}
             >
-              <Feather
+              <MaterialCommunityIcons
                 name={f.icon as any}
                 size={13}
                 color={activeFilter === f.key ? '#fff' : '#8b8fa8'}
@@ -487,7 +487,7 @@ export function MapScreen() {
       {!isNavigating && (
         <View style={styles.fabGroup}>
           <TouchableOpacity style={styles.fabSecondary} onPress={refresh}>
-            <Feather name="refresh-cw" size={16} color="#8b8fa8" />
+            <MaterialCommunityIcons name="refresh" size={16} color="#8b8fa8" />
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.fabPrimary}
@@ -496,7 +496,7 @@ export function MapScreen() {
               mapRef.current?.animateToRegion({ ...loc, latitudeDelta: 0.05, longitudeDelta: 0.05 }, 400);
             }}
           >
-            <Feather name="navigation" size={22} color="#fff" />
+            <MaterialCommunityIcons name="navigation-variant" size={22} color="#fff" />
           </TouchableOpacity>
         </View>
       )}
@@ -504,7 +504,7 @@ export function MapScreen() {
       {/* ── No vehicle banner ── */}
       {!isNavigating && !vehicle && !showRouteCard && !selectedCharger && (
         <View style={styles.noVehicleBanner}>
-          <Feather name="alert-circle" size={14} color="#fbbf24" />
+          <MaterialCommunityIcons name="alert-circle" size={14} color="#fbbf24" />
           <Text style={styles.noVehicleText}>Add your vehicle for battery analysis</Text>
         </View>
       )}

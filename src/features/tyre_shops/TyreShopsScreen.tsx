@@ -5,7 +5,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import MapView, { Marker, PROVIDER_DEFAULT } from 'react-native-maps';
-import { Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNearbyTyreShops, TyreShopFilter } from '../../core/hooks/useNearbyTyreShops';
 import { useStore } from '../../core/store';
 import { TyreShop } from '../../core/types';
@@ -72,7 +72,7 @@ const tag = StyleSheet.create({
 function EvBadge() {
   return (
     <View style={badge.wrap}>
-      <Feather name="zap" size={9} color="#f97316" />
+      <MaterialCommunityIcons name="lightning-bolt" size={9} color="#f97316" />
       <Text style={badge.text}>EV Specialist</Text>
     </View>
   );
@@ -101,7 +101,7 @@ function ShopCard({ shop, onSelect, selected, onDirections }: {
       {/* Header row */}
       <View style={sc.headerRow}>
         <View style={[sc.iconWrap, shop.isEvSpecialist && sc.iconWrapEv]}>
-          <Feather name="tool" size={16} color={shop.isEvSpecialist ? '#f97316' : '#8b8fa8'} />
+          <MaterialCommunityIcons name="tools" size={16} color={shop.isEvSpecialist ? '#f97316' : '#8b8fa8'} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={sc.name} numberOfLines={1}>{shop.name}</Text>
@@ -136,7 +136,7 @@ function ShopCard({ shop, onSelect, selected, onDirections }: {
             onPress={() => callShop(shop.phone!)}
             activeOpacity={0.8}
           >
-            <Feather name="phone" size={13} color="#22c55e" />
+            <MaterialCommunityIcons name="phone" size={13} color="#22c55e" />
             <Text style={[sc.ctaBtnText, { color: '#22c55e' }]}>Call Now</Text>
           </TouchableOpacity>
         )}
@@ -146,7 +146,7 @@ function ShopCard({ shop, onSelect, selected, onDirections }: {
             onPress={() => whatsappQuote(shop.phone!, shop.name)}
             activeOpacity={0.8}
           >
-            <Feather name="message-circle" size={13} color="#25D366" />
+            <MaterialCommunityIcons name="forum" size={13} color="#25D366" />
             <Text style={[sc.ctaBtnText, { color: '#25D366' }]}>Request Quote</Text>
           </TouchableOpacity>
         )}
@@ -155,7 +155,7 @@ function ShopCard({ shop, onSelect, selected, onDirections }: {
           onPress={onDirections}
           activeOpacity={0.8}
         >
-          <Feather name="navigation" size={13} color="#3b82f6" />
+          <MaterialCommunityIcons name="navigation-variant" size={13} color="#3b82f6" />
           <Text style={[sc.ctaBtnText, { color: '#3b82f6' }]}>Directions</Text>
         </TouchableOpacity>
         {!hasPhone && (
@@ -203,7 +203,7 @@ function TyreMarker({ shop, selected, onPress }: { shop: TyreShop; selected: boo
           shop.isEvSpecialist && marker.pinEv,
           selected && marker.pinSelected,
         ]}>
-          <Feather name="tool" size={12} color={selected ? '#fff' : shop.isEvSpecialist ? '#f97316' : '#8b8fa8'} />
+          <MaterialCommunityIcons name="tools" size={12} color={selected ? '#fff' : shop.isEvSpecialist ? '#f97316' : '#8b8fa8'} />
         </View>
         <View style={[marker.tail, { borderTopColor: selected ? '#f97316' : shop.isEvSpecialist ? '#f9731660' : '#1e2235' }]} />
       </TouchableOpacity>
@@ -300,7 +300,7 @@ export function TyreShopsScreen({ onNavigateToMap }: TyreShopsScreenProps) {
 
         {/* Map expand toggle */}
         <TouchableOpacity style={s.expandBtn} onPress={toggleMap}>
-          <Feather name={mapExpanded ? 'chevron-up' : 'chevron-down'} size={14} color="#8b8fa8" />
+          <MaterialCommunityIcons name={mapExpanded ? 'chevron-up' : 'chevron-down'} size={14} color="#8b8fa8" />
           <Text style={s.expandBtnText}>{mapExpanded ? 'Collapse map' : 'Expand map'}</Text>
         </TouchableOpacity>
 
@@ -330,7 +330,7 @@ export function TyreShopsScreen({ onNavigateToMap }: TyreShopsScreenProps) {
 
       {/* ── Why EV tyres matter banner ────────────────────────────────────── */}
       <View style={s.infoBanner}>
-        <Feather name="alert-circle" size={13} color="#f97316" />
+        <MaterialCommunityIcons name="alert-circle" size={13} color="#f97316" />
         <Text style={s.infoBannerText}>
           EVs are up to 30% heavier due to battery packs and apply instant torque — standard tyres wear up to 20% faster. EV-rated tyres are load-reinforced and low-rolling-resistance optimised.
         </Text>
@@ -353,7 +353,7 @@ export function TyreShopsScreen({ onNavigateToMap }: TyreShopsScreenProps) {
 
         {error && (
           <View style={s.errorWrap}>
-            <Feather name="wifi-off" size={28} color="#ef4444" />
+            <MaterialCommunityIcons name="wifi-off" size={28} color="#ef4444" />
             <Text style={s.errorText}>{error}</Text>
             <TouchableOpacity style={s.retryBtn} onPress={refresh}>
               <Text style={s.retryBtnText}>Retry</Text>
@@ -363,7 +363,7 @@ export function TyreShopsScreen({ onNavigateToMap }: TyreShopsScreenProps) {
 
         {!loading && !error && shops.length === 0 && (
           <View style={s.emptyWrap}>
-            <Feather name="tool" size={36} color="#1e2235" />
+            <MaterialCommunityIcons name="tools" size={36} color="#1e2235" />
             <Text style={s.emptyTitle}>
               {filter === 'ev_specialist' && evCount === 0
                 ? 'No EV specialists tagged nearby'

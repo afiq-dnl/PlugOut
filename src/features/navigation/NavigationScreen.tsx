@@ -4,7 +4,7 @@ import {
   ActivityIndicator, ScrollView, Keyboard, Platform, Linking, Alert,
 } from 'react-native';
 import Mapbox, { Camera } from '@rnmapbox/maps';
-import { Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../../core/store';
 import { searchPlaces, GeoResult } from '../../core/services/geocodingService';
@@ -40,18 +40,18 @@ function fmtManeuverDist(km: number): string {
   return `${km.toFixed(1)} km`;
 }
 
-type FeatherName = React.ComponentProps<typeof Feather>['name'];
+type MCIName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
-function getManeuverIcon(step: RouteStep): FeatherName {
+function getManeuverIcon(step: RouteStep): MCIName {
   const t = step.maneuverType;
   const m = step.maneuverModifier ?? '';
-  if (t === 'arrive')                          return 'map-pin';
-  if (t === 'roundabout' || t === 'rotary')    return 'refresh-cw';
-  if (m === 'uturn' || t === 'uturn')          return 'rotate-ccw';
-  if (m === 'sharp left')                      return 'corner-down-left';
-  if (m === 'sharp right')                     return 'corner-down-right';
-  if (m === 'left' || m === 'slight left')     return 'corner-up-left';
-  if (m === 'right' || m === 'slight right')   return 'corner-up-right';
+  if (t === 'arrive')                          return 'map-marker';
+  if (t === 'roundabout' || t === 'rotary')    return 'refresh';
+  if (m === 'uturn' || t === 'uturn')          return 'rotate-left';
+  if (m === 'sharp left')                      return 'arrow-bottom-left';
+  if (m === 'sharp right')                     return 'arrow-bottom-right';
+  if (m === 'left' || m === 'slight left')     return 'arrow-top-left';
+  if (m === 'right' || m === 'slight right')   return 'arrow-top-right';
   return 'arrow-up';
 }
 
@@ -326,7 +326,7 @@ export function NavigationScreen() {
             onSelected={() => setDestination({ label: c.name, coordinates: c.coordinates })}
           >
             <View style={[s.chargerMarker, { backgroundColor: STATUS_COLORS[c.status] }]}>
-              <Feather name="zap" size={10} color="#fff" />
+              <MaterialCommunityIcons name="lightning-bolt" size={10} color="#fff" />
             </View>
           </Mapbox.PointAnnotation>
         ))}
@@ -351,7 +351,7 @@ export function NavigationScreen() {
             ]}
           >
             <View style={s.stopMarker}>
-              <Feather name="zap" size={12} color="#fff" />
+              <MaterialCommunityIcons name="lightning-bolt" size={12} color="#fff" />
             </View>
           </Mapbox.PointAnnotation>
         )}
@@ -393,7 +393,7 @@ export function NavigationScreen() {
           <SafeAreaView style={s.maneuverBanner} edges={['top']}>
             <View style={s.maneuverInner}>
               <View style={s.maneuverIconWrap}>
-                <Feather name={getManeuverIcon(step)} size={34} color="#fff" />
+                <MaterialCommunityIcons name={getManeuverIcon(step)} size={34} color="#fff" />
               </View>
               <View style={s.maneuverInfo}>
                 <Text style={s.maneuverDist}>{fmtManeuverDist(dist)}</Text>
@@ -402,7 +402,7 @@ export function NavigationScreen() {
               {routeSteps[currentStepIdx + 1] && (
                 <View style={s.maneuverNext}>
                   <Text style={s.maneuverNextLabel}>Then</Text>
-                  <Feather name={getManeuverIcon(routeSteps[currentStepIdx + 1])} size={16} color="#8b8fa8" />
+                  <MaterialCommunityIcons name={getManeuverIcon(routeSteps[currentStepIdx + 1])} size={16} color="#8b8fa8" />
                 </View>
               )}
             </View>
@@ -417,7 +417,7 @@ export function NavigationScreen() {
             <View style={s.dot} />
             <Text style={s.originText} numberOfLines={1}>{customOrigin?.label ?? 'My Location'}</Text>
             <TouchableOpacity style={s.swapBtn} onPress={handleSwap} disabled={!destination}>
-              <Feather name="refresh-cw" size={14} color={destination ? C.green : C.textSub} />
+              <MaterialCommunityIcons name="refresh" size={14} color={destination ? C.green : C.textSub} />
             </TouchableOpacity>
           </View>
           <View style={s.inputDivider} />
@@ -433,7 +433,7 @@ export function NavigationScreen() {
             {destLoading && <ActivityIndicator size="small" color={C.green} />}
             {destText.length > 0 && !destLoading && (
               <TouchableOpacity onPress={() => { setDestText(''); setDestination(null); setCustomOrigin(null); setDestResults([]); }}>
-                <Feather name="x" size={14} color={C.textMuted} />
+                <MaterialCommunityIcons name="close" size={14} color={C.textMuted} />
               </TouchableOpacity>
             )}
           </View>
@@ -447,7 +447,7 @@ export function NavigationScreen() {
                 style={[s.dropItem, i < destResults.length - 1 && s.dropDivider]}
                 onPress={() => handleSelect(r)}
               >
-                <Feather name="map-pin" size={13} color={C.green} />
+                <MaterialCommunityIcons name="map-marker" size={13} color={C.green} />
                 <Text style={s.dropText} numberOfLines={1}>{r.label}</Text>
               </TouchableOpacity>
             ))}

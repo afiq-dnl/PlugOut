@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import * as Linking from 'expo-linking';
-import { Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { HomeScreen } from '../features/home/HomeScreen';
 import { NavigationScreen } from '../features/navigation/NavigationScreen';
 import { ServiceScreen } from '../features/service/ServiceScreen';
@@ -20,12 +20,12 @@ import type { ColorSet } from '../theme/themes';
 
 export type AppTab = 'Home' | 'Navigation' | 'Service' | 'Community' | 'Profile';
 
-const TABS: { key: AppTab; icon: React.ComponentProps<typeof Feather>['name']; label: string }[] = [
-  { key: 'Home',       icon: 'home',          label: 'Home'       },
-  { key: 'Navigation', icon: 'navigation',    label: 'Navigate'   },
-  { key: 'Service',    icon: 'tool',          label: 'Service'    },
-  { key: 'Community',  icon: 'users',         label: 'Community'  },
-  { key: 'Profile',    icon: 'user',          label: 'Profile'    },
+const TABS: { key: AppTab; icon: React.ComponentProps<typeof MaterialCommunityIcons>['name']; label: string }[] = [
+  { key: 'Home',       icon: 'home',               label: 'Home'       },
+  { key: 'Navigation', icon: 'navigation-variant', label: 'Navigate'   },
+  { key: 'Service',    icon: 'tools',              label: 'Service'    },
+  { key: 'Community',  icon: 'account-group',      label: 'Community'  },
+  { key: 'Profile',    icon: 'account',            label: 'Profile'    },
 ];
 
 export function AppNavigator() {
@@ -92,7 +92,7 @@ export function AppNavigator() {
     return (
       <View style={s.splash}>
         <View style={s.splashIcon}>
-          <Feather name="zap" size={36} color={C.green} />
+          <MaterialCommunityIcons name="lightning-bolt" size={36} color={C.green} />
         </View>
         <Text style={s.splashTitle}>EV Navigator</Text>
         <ActivityIndicator color={C.green} style={{ marginTop: 32 }} />
@@ -131,7 +131,7 @@ export function AppNavigator() {
               activeOpacity={0.7}
             >
               <View style={[s.tabIconWrap, active && s.tabIconWrapActive]}>
-                <Feather
+                <MaterialCommunityIcons
                   name={tab.icon}
                   size={20}
                   color={active ? C.green : C.textMuted}

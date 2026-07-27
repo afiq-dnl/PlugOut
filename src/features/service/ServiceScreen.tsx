@@ -3,7 +3,7 @@ import {
   View, Text, StyleSheet, TouchableOpacity,
   ScrollView, Modal, Image, Linking, Pressable, Alert,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../../core/store';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
@@ -81,7 +81,7 @@ function CarHeroImage({ make, model }: { make: string; model: string }) {
 // ─── Shared modal primitives ───────────────────────────────────────────────────
 
 function ModalRow({ icon, color, title, sub, action, actionLabel }: {
-  icon: React.ComponentProps<typeof Feather>['name'];
+  icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
   color: string; title: string; sub?: string;
   action?: () => void; actionLabel?: string;
 }) {
@@ -90,7 +90,7 @@ function ModalRow({ icon, color, title, sub, action, actionLabel }: {
   return (
     <View style={m.row}>
       <View style={[m.rowIcon, { backgroundColor: color + '22' }]}>
-        <Feather name={icon} size={18} color={color} />
+        <MaterialCommunityIcons name={icon} size={18} color={color} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={m.rowTitle}>{title}</Text>
@@ -199,7 +199,7 @@ function TyreContent({ vehicleMake }: { vehicleMake?: string }) {
   return (
     <>
       <View style={m.badge}>
-        <Feather name="info" size={12} color={C.green} />
+        <MaterialCommunityIcons name="information" size={12} color={C.green} />
         <Text style={m.badgeTxt}>EV tyres carry extra load — check pressure weekly</Text>
       </View>
 
@@ -235,7 +235,7 @@ function RoadTaxContent() {
   return (
     <>
       <View style={m.badge}>
-        <Feather name="tag" size={12} color={C.green} />
+        <MaterialCommunityIcons name="tag" size={12} color={C.green} />
         <Text style={m.badgeTxt}>EV road tax exemption currently applies — verify latest at JPJ</Text>
       </View>
 
@@ -264,7 +264,7 @@ function InsuranceContent() {
   return (
     <>
       <View style={m.badge}>
-        <Feather name="shield" size={12} color={C.green} />
+        <MaterialCommunityIcons name="shield" size={12} color={C.green} />
         <Text style={m.badgeTxt}>EV plans cover battery, charging & road assist</Text>
       </View>
 
@@ -315,7 +315,7 @@ function ServiceBottomSheet({
                 activeOpacity={0.7}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                <Feather name="x" size={16} color={C.textSub} />
+                <MaterialCommunityIcons name="close" size={16} color={C.textSub} />
               </TouchableOpacity>
             </View>
           )}
@@ -410,7 +410,7 @@ export function ServiceScreen({ onNavigateToProfile }: Props) {
           </View>
         ) : (
           <View style={s.noVehicleCard}>
-            <Feather name="alert-circle" size={28} color={C.yellow} />
+            <MaterialCommunityIcons name="alert-circle" size={28} color={C.yellow} />
             <Text style={s.noVehicleTxt}>No vehicle registered. Add one in your Profile.</Text>
           </View>
         )}
@@ -440,7 +440,7 @@ export function ServiceScreen({ onNavigateToProfile }: Props) {
                 activeOpacity={0.7}
               >
                 <View style={[s.tileIcon, { backgroundColor: t.color + '22' }]}>
-                  <Feather name={t.icon} size={22} color={t.color} />
+                  <MaterialCommunityIcons name={t.icon} size={22} color={t.color} />
                 </View>
                 <Text style={s.tileLabel}>{t.label}</Text>
                 <Text style={s.tileSub}>{t.sub}</Text>
@@ -452,7 +452,7 @@ export function ServiceScreen({ onNavigateToProfile }: Props) {
         {/* Next service reminder */}
         {vehicle?.nextServiceKm && (
           <View style={s.reminderCard}>
-            <Feather name="calendar" size={18} color={C.yellow} />
+            <MaterialCommunityIcons name="calendar" size={18} color={C.yellow} />
             <View style={{ flex: 1 }}>
               <Text style={s.reminderTitle}>Next Service Due</Text>
               <Text style={s.reminderSub}>At {vehicle.nextServiceKm.toLocaleString()} km</Text>

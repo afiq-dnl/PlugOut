@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useStore } from '../../core/store';
 
 // ─── Constants with sources ───────────────────────────────────────────────────
@@ -68,7 +68,7 @@ function StatCard({ icon, label, value, unit, formula, color = '#3b82f6' }: {
   return (
     <View style={card.wrap}>
       <View style={[card.iconWrap, { backgroundColor: color + '22' }]}>
-        <Feather name={icon as any} size={16} color={color} />
+        <MaterialCommunityIcons name={icon as any} size={16} color={color} />
       </View>
       <Text style={card.label}>{label}</Text>
       <View style={card.valueRow}>
@@ -92,7 +92,7 @@ const card = StyleSheet.create({
 function SectionHeader({ icon, title }: { icon: string; title: string }) {
   return (
     <View style={s.sectionHeader}>
-      <Feather name={icon as any} size={13} color="#3b82f6" />
+      <MaterialCommunityIcons name={icon as any} size={13} color="#3b82f6" />
       <Text style={s.sectionTitle}>{title}</Text>
     </View>
   );
@@ -111,7 +111,7 @@ function FormulaBox({ lines }: { lines: string[] }) {
 function EstimateTag({ text }: { text: string }) {
   return (
     <View style={s.estTag}>
-      <Feather name="info" size={9} color="#f59e0b" />
+      <MaterialCommunityIcons name="information" size={9} color="#f59e0b" />
       <Text style={s.estTagText}>{text}</Text>
     </View>
   );
@@ -120,7 +120,7 @@ function EstimateTag({ text }: { text: string }) {
 function EmptyCard({ icon, title, hint }: { icon: string; title: string; hint: string }) {
   return (
     <View style={s.emptyCard}>
-      <Feather name={icon as any} size={22} color="#252840" />
+      <MaterialCommunityIcons name={icon as any} size={22} color="#252840" />
       <Text style={s.emptyCardTitle}>{title}</Text>
       <Text style={s.emptyCardHint}>{hint}</Text>
     </View>
@@ -244,7 +244,7 @@ export function AnalyticsScreen() {
     return (
       <View style={s.emptyFull}>
         <View style={s.emptyIconWrap}>
-          <Feather name="activity" size={38} color="#1e2235" />
+          <MaterialCommunityIcons name="chart-line" size={38} color="#1e2235" />
         </View>
         <Text style={s.emptyFullTitle}>No analytics yet</Text>
         <Text style={s.emptyFullText}>
@@ -300,7 +300,7 @@ export function AnalyticsScreen() {
           </View>
         ) : (
           <View style={s.noVehicleHint}>
-            <Feather name="alert-circle" size={13} color="#f59e0b" />
+            <MaterialCommunityIcons name="alert-circle" size={13} color="#f59e0b" />
             <Text style={s.noVehicleHintText}>Select your vehicle to unlock driver scores</Text>
           </View>
         )}
@@ -401,11 +401,11 @@ export function AnalyticsScreen() {
 
         <View style={s.tipsWrap}>
           <View style={s.tipRow}>
-            <Feather name="trending-down" size={12} color="#22c55e" />
+            <MaterialCommunityIcons name="trending-down" size={12} color="#22c55e" />
             <Text style={s.tipText}>Ease off throttle early before stops to maximise regen capture</Text>
           </View>
           <View style={s.tipRow}>
-            <Feather name="alert-circle" size={12} color="#f59e0b" />
+            <MaterialCommunityIcons name="alert-circle" size={12} color="#f59e0b" />
             <Text style={s.tipText}>Hard braking bypasses regen and uses friction brakes instead</Text>
           </View>
         </View>
@@ -429,7 +429,7 @@ export function AnalyticsScreen() {
               </View>
               {stats.savingsPct != null && (
                 <View style={[s.savingsBadge, { backgroundColor: stats.savings >= 0 ? '#22c55e22' : '#ef444422' }]}>
-                  <Feather name={stats.savings >= 0 ? 'trending-up' : 'trending-down'} size={16} color={stats.savings >= 0 ? '#22c55e' : '#ef4444'} />
+                  <MaterialCommunityIcons name={stats.savings >= 0 ? 'trending-up' : 'trending-down'} size={16} color={stats.savings >= 0 ? '#22c55e' : '#ef4444'} />
                   <Text style={[s.savingsBadgeText, { color: stats.savings >= 0 ? '#22c55e' : '#ef4444' }]}>
                     {stats.savingsPct}% cheaper
                   </Text>

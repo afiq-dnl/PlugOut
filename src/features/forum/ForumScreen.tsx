@@ -5,7 +5,7 @@ import {
   ActivityIndicator, Alert, Dimensions, Image, Keyboard,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useStore } from '../../core/store';
 import { ForumThread, ForumReply, ForumCategory } from '../../core/types';
 import {
@@ -51,7 +51,7 @@ function CategoryBadge({ category }: { category: ForumCategory }) {
   const meta = CATEGORIES.find((c) => c.key === category)!;
   return (
     <View style={[atom.badge, { backgroundColor: meta.color + '20', borderColor: meta.color + '40' }]}>
-      <Feather name={meta.icon as any} size={9} color={meta.color} />
+      <MaterialCommunityIcons name={meta.icon as any} size={9} color={meta.color} />
       <Text style={[atom.badgeText, { color: meta.color }]}>{meta.label}</Text>
     </View>
   );
@@ -68,7 +68,7 @@ function ReputationTag({ label }: { label: string }) {
 function UpvoteButton({ count, voted, onPress, small }: { count: number; voted: boolean; onPress: () => void; small?: boolean }) {
   return (
     <TouchableOpacity style={[atom.upvote, voted && atom.upvoteVoted, small && atom.upvoteSmall]} onPress={onPress} activeOpacity={0.75}>
-      <Feather name="arrow-up" size={small ? 12 : 14} color={voted ? '#3b82f6' : '#4b4f6a'} />
+      <MaterialCommunityIcons name="arrow-up" size={small ? 12 : 14} color={voted ? '#3b82f6' : '#4b4f6a'} />
       <Text style={[atom.upvoteCount, voted && atom.upvoteCountVoted, small && atom.upvoteCountSmall]}>{count}</Text>
     </TouchableOpacity>
   );
@@ -101,7 +101,7 @@ function ThreadCard({ thread, userId, onPress, onUpvote }: {
     <TouchableOpacity style={tc.card} onPress={onPress} activeOpacity={0.85}>
       {thread.isPinned && (
         <View style={tc.pinRow}>
-          <Feather name="bookmark" size={10} color="#f59e0b" />
+          <MaterialCommunityIcons name="bookmark" size={10} color="#f59e0b" />
           <Text style={tc.pinText}>Pinned</Text>
         </View>
       )}
@@ -109,7 +109,7 @@ function ThreadCard({ thread, userId, onPress, onUpvote }: {
         <CategoryBadge category={thread.category} />
         {thread.chargerName && (
           <View style={tc.chargerBadge}>
-            <Feather name="zap" size={9} color="#22c55e" />
+            <MaterialCommunityIcons name="lightning-bolt" size={9} color="#22c55e" />
             <Text style={tc.chargerText} numberOfLines={1}>{thread.chargerName}</Text>
           </View>
         )}
@@ -132,7 +132,7 @@ function ThreadCard({ thread, userId, onPress, onUpvote }: {
         </View>
         <View style={tc.statsRow}>
           <View style={tc.stat}>
-            <Feather name="message-square" size={11} color="#4b4f6a" />
+            <MaterialCommunityIcons name="message" size={11} color="#4b4f6a" />
             <Text style={tc.statText}>{thread.replyCount}</Text>
           </View>
           <Text style={tc.time}>{timeAgo(thread.createdAt)}</Text>
@@ -177,7 +177,7 @@ function ReplyCard({ reply, userId, onUpvote, onVerify }: {
     <View style={rc.card}>
       {reply.isStatusReport && statusMeta && (
         <View style={[rc.statusBanner, { backgroundColor: statusMeta.color + '18', borderColor: statusMeta.color + '40' }]}>
-          <Feather name={statusMeta.icon as any} size={13} color={statusMeta.color} />
+          <MaterialCommunityIcons name={statusMeta.icon as any} size={13} color={statusMeta.color} />
           <Text style={[rc.statusLabel, { color: statusMeta.color }]}>{statusMeta.label}</Text>
           <Text style={rc.verifyCount}>· {reply.verifiedBy.length} confirmed</Text>
           {!verified && (
@@ -187,7 +187,7 @@ function ReplyCard({ reply, userId, onUpvote, onVerify }: {
           )}
           {verified && (
             <View style={rc.verifiedCheck}>
-              <Feather name="check" size={10} color="#22c55e" />
+              <MaterialCommunityIcons name="check" size={10} color="#22c55e" />
               <Text style={rc.verifiedCheckText}>You confirmed</Text>
             </View>
           )}
@@ -352,9 +352,9 @@ function ComposeScreen({ onClose, onSubmit }: {
                 onPress={() => setDropOpen((v) => !v)}
                 activeOpacity={0.8}
               >
-                <Feather name={activeCat.icon as any} size={13} color={activeCat.color} />
+                <MaterialCommunityIcons name={activeCat.icon as any} size={13} color={activeCat.color} />
                 <Text style={[cs.catSelectorText, { color: activeCat.color }]}>{activeCat.label}</Text>
-                <Feather name={dropOpen ? 'chevron-up' : 'chevron-down'} size={13} color={activeCat.color} style={{ marginLeft: 'auto' }} />
+                <MaterialCommunityIcons name={dropOpen ? 'chevron-up' : 'chevron-down'} size={13} color={activeCat.color} style={{ marginLeft: 'auto' }} />
               </TouchableOpacity>
 
               {/* Dropdown list */}
@@ -368,10 +368,10 @@ function ComposeScreen({ onClose, onSubmit }: {
                       activeOpacity={0.75}
                     >
                       <View style={[cs.dropIcon, { backgroundColor: c.color + '20' }]}>
-                        <Feather name={c.icon as any} size={13} color={c.color} />
+                        <MaterialCommunityIcons name={c.icon as any} size={13} color={c.color} />
                       </View>
                       <Text style={[cs.dropItemText, category === c.key && { color: c.color }]}>{c.label}</Text>
-                      {category === c.key && <Feather name="check" size={13} color={c.color} style={{ marginLeft: 'auto' }} />}
+                      {category === c.key && <MaterialCommunityIcons name="check" size={13} color={c.color} style={{ marginLeft: 'auto' }} />}
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -414,7 +414,7 @@ function ComposeScreen({ onClose, onSubmit }: {
                         <Image source={{ uri: item.uri }} style={cs.thumb} resizeMode="cover" />
                       ) : (
                         <View style={[cs.thumb, cs.videoThumb]}>
-                          <Feather name="play-circle" size={30} color="#fff" />
+                          <MaterialCommunityIcons name="play-circle" size={30} color="#fff" />
                         </View>
                       )}
                       {item.type === 'video' && (
@@ -423,7 +423,7 @@ function ComposeScreen({ onClose, onSubmit }: {
                         </View>
                       )}
                       <TouchableOpacity style={cs.thumbRemove} onPress={() => removeMedia(item.uri)}>
-                        <Feather name="x" size={10} color="#fff" />
+                        <MaterialCommunityIcons name="close" size={10} color="#fff" />
                       </TouchableOpacity>
                     </View>
                   ))}
@@ -436,10 +436,10 @@ function ComposeScreen({ onClose, onSubmit }: {
         {/* Bottom toolbar */}
         <View style={cs.toolbar}>
           <TouchableOpacity style={cs.toolbarBtn} onPress={pickImages} disabled={mediaCount >= 4} activeOpacity={0.75}>
-            <Feather name="image" size={20} color={mediaCount >= 4 ? '#252840' : '#4b4f6a'} />
+            <MaterialCommunityIcons name="image" size={20} color={mediaCount >= 4 ? '#252840' : '#4b4f6a'} />
           </TouchableOpacity>
           <TouchableOpacity style={cs.toolbarBtn} onPress={pickVideo} disabled={mediaCount >= 4} activeOpacity={0.75}>
-            <Feather name="video" size={20} color={mediaCount >= 4 ? '#252840' : '#4b4f6a'} />
+            <MaterialCommunityIcons name="video" size={20} color={mediaCount >= 4 ? '#252840' : '#4b4f6a'} />
           </TouchableOpacity>
           <View style={cs.toolbarDivider} />
           <Text style={cs.charCount}>{content.length > 0 ? `${content.length}/2000` : ''}</Text>
@@ -515,7 +515,7 @@ function ReplyComposer({ onSubmit, hasCharger }: { onSubmit: (text: string, isSt
               style={[comp.statusToggle, isStatus && comp.statusToggleOn]}
               onPress={() => setIsStatus((v) => !v)}
             >
-              <Feather name="zap" size={11} color={isStatus ? '#f59e0b' : '#4b4f6a'} />
+              <MaterialCommunityIcons name="lightning-bolt" size={11} color={isStatus ? '#f59e0b' : '#4b4f6a'} />
               <Text style={[comp.statusToggleText, isStatus && comp.statusToggleTextOn]}>
                 Status report
               </Text>
@@ -559,7 +559,7 @@ function ReplyComposer({ onSubmit, hasCharger }: { onSubmit: (text: string, isSt
             }}
             activeOpacity={0.8}
           >
-            <Feather name="send" size={16} color="#fff" />
+            <MaterialCommunityIcons name="send" size={16} color="#fff" />
           </TouchableOpacity>
         </View>
       </View>
@@ -649,7 +649,7 @@ function ThreadDetailView({ threadId, userId, authorName, reputationTags, vehicl
       {/* Header — outside KAV so it stays fixed */}
       <View style={dv.header}>
         <TouchableOpacity style={dv.backBtn} onPress={onBack}>
-          <Feather name="arrow-left" size={18} color="#e8eaf0" />
+          <MaterialCommunityIcons name="arrow-left" size={18} color="#e8eaf0" />
         </TouchableOpacity>
         <Text style={dv.headerTitle} numberOfLines={1}>{thread?.title ?? ''}</Text>
         {thread && (
@@ -671,7 +671,7 @@ function ThreadDetailView({ threadId, userId, authorName, reputationTags, vehicl
                   <CategoryBadge category={thread.category} />
                   {thread.chargerName && (
                     <View style={[tc.chargerBadge, { maxWidth: 200 }]}>
-                      <Feather name="zap" size={9} color="#22c55e" />
+                      <MaterialCommunityIcons name="lightning-bolt" size={9} color="#22c55e" />
                       <Text style={tc.chargerText}>{thread.chargerName}</Text>
                     </View>
                   )}
@@ -697,7 +697,7 @@ function ThreadDetailView({ threadId, userId, authorName, reputationTags, vehicl
               {/* Charger status summary (local_updates threads) */}
               {thread.category === 'local_updates' && replies.some((r) => r.isStatusReport) && (
                 <View style={dv.statusSummary}>
-                  <Feather name="zap" size={12} color="#3b82f6" />
+                  <MaterialCommunityIcons name="lightning-bolt" size={12} color="#3b82f6" />
                   <Text style={dv.statusSummaryText}>
                     {replies.filter((r) => r.isStatusReport).length} community status report{replies.filter((r) => r.isStatusReport).length !== 1 ? 's' : ''} below
                   </Text>
@@ -710,7 +710,7 @@ function ThreadDetailView({ threadId, userId, authorName, reputationTags, vehicl
               </View>
               {replies.length === 0 && (
                 <View style={dv.noReplies}>
-                  <Feather name="message-circle" size={28} color="#1e2235" />
+                  <MaterialCommunityIcons name="forum" size={28} color="#1e2235" />
                   <Text style={dv.noRepliesText}>No replies yet — be the first</Text>
                 </View>
               )}
@@ -818,7 +818,7 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
                 onPress={() => setActiveCategory(c.key as any)}
                 activeOpacity={0.8}
               >
-                <Feather name={c.icon as any} size={11} color={active ? c.color : '#4b4f6a'} />
+                <MaterialCommunityIcons name={c.icon as any} size={11} color={active ? c.color : '#4b4f6a'} />
                 <Text style={[lv.chipText, active && { color: c.color }]}>{c.label}</Text>
               </TouchableOpacity>
             );
@@ -836,11 +836,11 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
         >
           {/* Community stats bar */}
           <View style={lv.statsBar}>
-            <View style={lv.stat}><Feather name="users" size={12} color="#3b82f6" /><Text style={lv.statText}>{threads.length} threads</Text></View>
+            <View style={lv.stat}><MaterialCommunityIcons name="account-group" size={12} color="#3b82f6" /><Text style={lv.statText}>{threads.length} threads</Text></View>
             <View style={lv.statDivider} />
-            <View style={lv.stat}><Feather name="zap" size={12} color="#22c55e" /><Text style={lv.statText}>Malaysian EV Community</Text></View>
+            <View style={lv.stat}><MaterialCommunityIcons name="lightning-bolt" size={12} color="#22c55e" /><Text style={lv.statText}>Malaysian EV Community</Text></View>
             <View style={lv.statDivider} />
-            <View style={lv.stat}><Feather name="shield" size={12} color="#a78bfa" /><Text style={lv.statText}>Crowd-verified</Text></View>
+            <View style={lv.stat}><MaterialCommunityIcons name="shield" size={12} color="#a78bfa" /><Text style={lv.statText}>Crowd-verified</Text></View>
           </View>
 
           {/* Pinned */}
@@ -861,7 +861,7 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
 
           {threads.length === 0 && (
             <View style={lv.empty}>
-              <Feather name="message-circle" size={36} color="#1e2235" />
+              <MaterialCommunityIcons name="forum" size={36} color="#1e2235" />
               <Text style={lv.emptyTitle}>No threads yet</Text>
               <Text style={lv.emptyHint}>Be the first to post in this category</Text>
             </View>
@@ -876,7 +876,7 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
         onPress={openCompose}
         activeOpacity={0.85}
       >
-        <Feather name="edit-2" size={22} color="#fff" />
+        <MaterialCommunityIcons name="pencil" size={22} color="#fff" />
       </TouchableOpacity>
 
       {/* Full-screen compose — slides up from bottom */}

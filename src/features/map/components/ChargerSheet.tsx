@@ -3,7 +3,7 @@ import {
   View, Text, StyleSheet, ScrollView,
   TouchableOpacity, Linking, PanResponder, Animated,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { EVCharger } from '../../../core/types';
 import { StatusBadge } from '../../../core/components/ui/StatusBadge';
 import { CONNECTOR_LABELS, STATUS_COLORS } from '../../../core/constants';
@@ -79,7 +79,7 @@ export function ChargerSheet({ charger, onClose, onNavigate }: Props) {
           ) : null}
         </View>
         <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
-          <Feather name="x" size={13} color="#8b8fa8" />
+          <MaterialCommunityIcons name="close" size={13} color="#8b8fa8" />
         </TouchableOpacity>
       </View>
 
@@ -91,14 +91,14 @@ export function ChargerSheet({ charger, onClose, onNavigate }: Props) {
 
       {charger.pricing && (
         <View style={styles.pricingRow}>
-          <Feather name="tag" size={13} color="#22c55e" />
+          <MaterialCommunityIcons name="tag" size={13} color="#22c55e" />
           <Text style={styles.pricingText}>{charger.pricing}</Text>
         </View>
       )}
 
       {!charger.pricing && (
         <View style={styles.pricingRow}>
-          <Feather name="tag" size={13} color="#4b4f6a" />
+          <MaterialCommunityIcons name="tag" size={13} color="#4b4f6a" />
           <Text style={styles.pricingUnknown}>Pricing not available</Text>
         </View>
       )}
@@ -125,7 +125,7 @@ export function ChargerSheet({ charger, onClose, onNavigate }: Props) {
       {/* Actions */}
       <View style={styles.actions}>
         <TouchableOpacity style={styles.btnPrimary} onPress={() => onNavigate(charger)}>
-          <Feather name="navigation" size={15} color="#fff" />
+          <MaterialCommunityIcons name="navigation-variant" size={15} color="#fff" />
           <Text style={styles.btnPrimaryText}>Navigate Here</Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -136,7 +136,7 @@ export function ChargerSheet({ charger, onClose, onNavigate }: Props) {
             )
           }
         >
-          <Feather name="map-pin" size={14} color="#8b8fa8" />
+          <MaterialCommunityIcons name="map-marker" size={14} color="#8b8fa8" />
           <Text style={styles.btnSecondaryText}>Open in Maps</Text>
         </TouchableOpacity>
       </View>

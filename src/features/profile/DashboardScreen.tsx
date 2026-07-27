@@ -4,7 +4,7 @@ import {
   TouchableOpacity, Alert, Modal, TextInput,
   KeyboardAvoidingView, Platform, ActivityIndicator, Switch,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../../core/store';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
@@ -106,12 +106,12 @@ function VehicleModal({ visible, onClose }: VehicleModalProps) {
         <View style={m.header}>
           {canGoBack ? (
             <TouchableOpacity onPress={handleBack} style={m.backBtn}>
-              <Feather name="arrow-left" size={18} color={C.text} />
+              <MaterialCommunityIcons name="arrow-left" size={18} color={C.text} />
             </TouchableOpacity>
           ) : <View style={m.backBtn} />}
           <Text style={m.title}>{title}</Text>
           <TouchableOpacity onPress={handleClose} style={m.closeBtn}>
-            <Feather name="x" size={18} color={C.text} />
+            <MaterialCommunityIcons name="close" size={18} color={C.text} />
           </TouchableOpacity>
         </View>
 
@@ -140,10 +140,10 @@ function VehicleModal({ visible, onClose }: VehicleModalProps) {
                   <Text style={m.modelMeta}>{mdl.year} · {mdl.batteryKwh} kWh · {mdl.rangeKm} km range</Text>
                 </View>
                 <View style={m.modelBadge}>
-                  <Feather name="zap" size={11} color={C.green} />
+                  <MaterialCommunityIcons name="lightning-bolt" size={11} color={C.green} />
                   <Text style={m.modelBadgeTxt}>{mdl.maxChargeKw} kW</Text>
                 </View>
-                <Feather name="chevron-right" size={16} color={C.textMuted} style={{ marginLeft: 8 }} />
+                <MaterialCommunityIcons name="chevron-right" size={16} color={C.textMuted} style={{ marginLeft: 8 }} />
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -202,7 +202,7 @@ function VehicleModal({ visible, onClose }: VehicleModalProps) {
               <TouchableOpacity style={m.saveBtn} onPress={handleSave} disabled={saving} activeOpacity={0.85}>
                 {saving
                   ? <ActivityIndicator color="#fff" size="small" />
-                  : <><Feather name="check-circle" size={16} color="#fff" /><Text style={m.saveBtnTxt}>Save Vehicle</Text></>}
+                  : <><MaterialCommunityIcons name="check-circle" size={16} color="#fff" /><Text style={m.saveBtnTxt}>Save Vehicle</Text></>}
               </TouchableOpacity>
             </ScrollView>
           </KeyboardAvoidingView>
@@ -217,7 +217,7 @@ function VehicleModal({ visible, onClose }: VehicleModalProps) {
 function ModalField({
   icon, placeholder, value, onChange, keyboardType,
 }: {
-  icon: React.ComponentProps<typeof Feather>['name'];
+  icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
   placeholder: string; value: string;
   onChange: (v: string) => void;
   keyboardType?: 'default' | 'number-pad';
@@ -226,7 +226,7 @@ function ModalField({
   const m = React.useMemo(() => makeModalStyles(C), [C]);
   return (
     <View style={m.inputWrap}>
-      <Feather name={icon} size={15} color={C.textMuted} style={{ marginRight: 9 }} />
+      <MaterialCommunityIcons name={icon} size={15} color={C.textMuted} style={{ marginRight: 9 }} />
       <TextInput
         style={m.input} placeholder={placeholder} placeholderTextColor={C.textMuted}
         value={value} onChangeText={onChange}
@@ -334,7 +334,7 @@ export function DashboardScreen() {
             <Text style={s.profileJoined}>Member since {joinedDate}</Text>
           </View>
           <TouchableOpacity style={s.signOutBtn} onPress={handleSignOut}>
-            <Feather name="log-out" size={15} color={C.red} />
+            <MaterialCommunityIcons name="logout" size={15} color={C.red} />
           </TouchableOpacity>
         </View>
 
@@ -342,7 +342,7 @@ export function DashboardScreen() {
         {vehicle ? (
           <View style={s.vehicleCard}>
             <View style={s.vehicleIconBox}>
-              <Feather name="battery-charging" size={18} color={C.green} />
+              <MaterialCommunityIcons name="battery-charging" size={18} color={C.green} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={s.vehicleLabel}>{vehicle.make} {vehicle.model}</Text>
@@ -352,14 +352,14 @@ export function DashboardScreen() {
               <View style={[s.batteryFill, { width: `${batteryPct}%` as any, backgroundColor: batteryPct > 20 ? C.green : C.red }]} />
             </View>
             <TouchableOpacity style={s.editVehicleBtn} onPress={() => setVehicleModalVisible(true)}>
-              <Feather name="edit-2" size={14} color={C.textMuted} />
+              <MaterialCommunityIcons name="pencil" size={14} color={C.textMuted} />
             </TouchableOpacity>
           </View>
         ) : (
           <TouchableOpacity style={s.noVehicleCard} onPress={() => setVehicleModalVisible(true)} activeOpacity={0.75}>
-            <Feather name="plus-circle" size={18} color={C.green} />
+            <MaterialCommunityIcons name="plus-circle" size={18} color={C.green} />
             <Text style={s.noVehicleText}>Add your vehicle</Text>
-            <Feather name="chevron-right" size={16} color={C.textMuted} style={{ marginLeft: 'auto' }} />
+            <MaterialCommunityIcons name="chevron-right" size={16} color={C.textMuted} style={{ marginLeft: 'auto' }} />
           </TouchableOpacity>
         )}
 
@@ -368,7 +368,7 @@ export function DashboardScreen() {
         <View style={s.settingsCard}>
           <View style={s.settingsRow}>
             <View style={s.settingsRowLeft}>
-              <Feather name="moon" size={16} color={C.textSub} />
+              <MaterialCommunityIcons name="moon-waning-crescent" size={16} color={C.textSub} />
               <Text style={s.settingsLabel}>Dark Mode</Text>
             </View>
             <Switch
@@ -393,7 +393,7 @@ export function DashboardScreen() {
             <View key={stat.unit} style={[s.statCard, { borderColor: stat.color + '30', backgroundColor: stat.color + '0a' }]}>
               {stat.label
                 ? <Text style={[s.statIconLabel, { color: stat.color }]}>{stat.label}</Text>
-                : <Feather name={stat.icon as any} size={16} color={stat.color} style={{ marginBottom: 8 }} />}
+                : <MaterialCommunityIcons name={stat.icon as any} size={16} color={stat.color} style={{ marginBottom: 8 }} />}
               <Text style={s.statValue}>{stat.val}</Text>
               <Text style={s.statUnit}>{stat.unit}</Text>
             </View>
@@ -404,7 +404,7 @@ export function DashboardScreen() {
         <Text style={s.sectionTitle}>Charging History</Text>
         {sessions.length === 0 ? (
           <View style={s.emptyBox}>
-            <Feather name="zap-off" size={32} color={C.textMuted} style={{ marginBottom: 12 }} />
+            <MaterialCommunityIcons name="lightning-bolt-off" size={32} color={C.textMuted} style={{ marginBottom: 12 }} />
             <Text style={s.emptyText}>No sessions yet</Text>
             <Text style={s.emptySub}>Navigate to a charger and check in to log sessions here.</Text>
           </View>
@@ -412,7 +412,7 @@ export function DashboardScreen() {
           sessions.map(sess => (
             <View key={sess.id} style={s.sessionCard}>
               <View style={s.sessionLeft}>
-                <View style={s.sessionIcon}><Feather name="zap" size={14} color={C.green} /></View>
+                <View style={s.sessionIcon}><MaterialCommunityIcons name="lightning-bolt" size={14} color={C.green} /></View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.sessionName} numberOfLines={1}>{sess.chargerName}</Text>
                   <Text style={s.sessionDetail}>

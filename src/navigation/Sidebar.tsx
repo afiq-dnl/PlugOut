@@ -3,7 +3,7 @@ import {
   View, Text, StyleSheet, TouchableOpacity,
   Animated, Dimensions, TouchableWithoutFeedback,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useStore } from '../core/store';
 import { SCREEN_REGISTRY, Screen } from './screens';
 import { CONFIG } from '../core/config';
@@ -88,14 +88,14 @@ export function Sidebar({ visible, activeScreen, onNavigate, onClose }: Props) {
             </Text>
           </View>
           <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
-            <Feather name="x" size={16} color="#4b4f6a" />
+            <MaterialCommunityIcons name="close" size={16} color="#4b4f6a" />
           </TouchableOpacity>
         </View>
 
         {/* Vehicle badge */}
         {vehicle && (
           <View style={styles.vehicleBadge}>
-            <Feather name="battery-charging" size={12} color="#3b82f6" />
+            <MaterialCommunityIcons name="battery-charging" size={12} color="#3b82f6" />
             <Text style={styles.vehicleName} numberOfLines={1}>
               {vehicle.make} {vehicle.model}
             </Text>
@@ -123,7 +123,7 @@ export function Sidebar({ visible, activeScreen, onNavigate, onClose }: Props) {
                 activeOpacity={0.7}
               >
                 <View style={[styles.navIconWrap, isActive && styles.navIconWrapActive]}>
-                  <Feather
+                  <MaterialCommunityIcons
                     name={item.icon as any}
                     size={18}
                     color={isActive ? '#fff' : '#8b8fa8'}
@@ -151,7 +151,7 @@ export function Sidebar({ visible, activeScreen, onNavigate, onClose }: Props) {
           onPress={() => { onClose(); useStore.getState().signOut(); }}
           activeOpacity={0.7}
         >
-          <Feather name="log-out" size={16} color="#ef4444" />
+          <MaterialCommunityIcons name="logout" size={16} color="#ef4444" />
           <Text style={styles.signOutText}>Sign Out</Text>
         </TouchableOpacity>
 

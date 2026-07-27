@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { Marker } from 'react-native-maps';
-import { Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { EVCharger } from '../../../core/types';
 
 interface Props {
@@ -37,7 +37,7 @@ export function ChargerMarker({ charger, onPress, selected = false }: Props) {
       <TouchableOpacity onPress={() => onPress(charger)} activeOpacity={0.8}>
         <View style={styles.wrapper}>
           <View style={[styles.pin, { backgroundColor: c.bg, borderColor: c.border }, selected && styles.pinSelected]}>
-            <Feather name="zap" size={selected ? 14 : 12} color={c.icon} />
+            <MaterialCommunityIcons name="lightning-bolt" size={selected ? 14 : 12} color={c.icon} />
           </View>
           <View style={[styles.tail, { borderTopColor: c.border }]} />
         </View>

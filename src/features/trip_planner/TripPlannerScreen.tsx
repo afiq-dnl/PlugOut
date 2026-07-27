@@ -3,7 +3,7 @@ import {
   View, Text, StyleSheet, ScrollView,
   TouchableOpacity, ActivityIndicator, TextInput, Keyboard,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useStore } from '../../core/store';
 import { searchPlaces, GeoResult } from '../../core/services/geocodingService';
 import { DEFAULT_REGION } from '../../core/constants';
@@ -138,7 +138,7 @@ export function TripPlannerScreen() {
       {/* ══ SECTION 1: COST CALCULATOR ══ */}
       <View style={styles.sectionHeader}>
         <View style={styles.sectionIconBox}>
-          <Feather name="dollar-sign" size={15} color="#3b82f6" />
+          <MaterialCommunityIcons name="currency-myr" size={15} color="#3b82f6" />
         </View>
         <Text style={styles.sectionTitle}>Charging Cost Calculator</Text>
       </View>
@@ -146,19 +146,19 @@ export function TripPlannerScreen() {
       {/* Vehicle info */}
       {vehicle ? (
         <View style={styles.vehicleRow}>
-          <Feather name="battery-charging" size={14} color="#3b82f6" />
+          <MaterialCommunityIcons name="battery-charging" size={14} color="#3b82f6" />
           <Text style={styles.vehicleText}>{vehicle.make} {vehicle.model} · {batteryPct}% battery</Text>
         </View>
       ) : (
         <View style={styles.warnRow}>
-          <Feather name="alert-circle" size={14} color="#f59e0b" />
+          <MaterialCommunityIcons name="alert-circle" size={14} color="#f59e0b" />
           <Text style={styles.warnText}>Select your vehicle in the Vehicle tab for accurate results</Text>
         </View>
       )}
 
       {/* Destination search */}
       <View style={styles.searchBox}>
-        <Feather name="map-pin" size={14} color="#8b8fa8" />
+        <MaterialCommunityIcons name="map-marker" size={14} color="#8b8fa8" />
         <TextInput
           style={styles.searchInput}
           placeholder="Where are you going?"
@@ -169,7 +169,7 @@ export function TripPlannerScreen() {
         {destLoading && <ActivityIndicator size="small" color="#3b82f6" />}
         {destText.length > 0 && !destLoading && (
           <TouchableOpacity onPress={() => { setDestText(''); setDestination(null); setDestResults([]); }}>
-            <Feather name="x" size={14} color="#8b8fa8" />
+            <MaterialCommunityIcons name="close" size={14} color="#8b8fa8" />
           </TouchableOpacity>
         )}
       </View>
@@ -182,7 +182,7 @@ export function TripPlannerScreen() {
               style={[styles.dropdownItem, i < destResults.length - 1 && styles.dropdownDivider]}
               onPress={() => handleSelectDest(r)}
             >
-              <Feather name="map-pin" size={13} color="#3b82f6" />
+              <MaterialCommunityIcons name="map-marker" size={13} color="#3b82f6" />
               <Text style={styles.dropdownText} numberOfLines={1}>{r.label}</Text>
             </TouchableOpacity>
           ))}
@@ -197,14 +197,14 @@ export function TripPlannerScreen() {
             style={[styles.toggleBtn, chargeType === 'dc' && styles.toggleBtnActive]}
             onPress={() => setChargeType('dc')}
           >
-            <Feather name="zap" size={12} color={chargeType === 'dc' ? '#fff' : '#8b8fa8'} />
+            <MaterialCommunityIcons name="lightning-bolt" size={12} color={chargeType === 'dc' ? '#fff' : '#8b8fa8'} />
             <Text style={[styles.toggleBtnText, chargeType === 'dc' && styles.toggleBtnTextActive]}>DC Fast</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.toggleBtn, chargeType === 'ac' && styles.toggleBtnActive]}
             onPress={() => setChargeType('ac')}
           >
-            <Feather name="battery-charging" size={12} color={chargeType === 'ac' ? '#fff' : '#8b8fa8'} />
+            <MaterialCommunityIcons name="battery-charging" size={12} color={chargeType === 'ac' ? '#fff' : '#8b8fa8'} />
             <Text style={[styles.toggleBtnText, chargeType === 'ac' && styles.toggleBtnTextActive]}>AC</Text>
           </TouchableOpacity>
         </View>
@@ -253,7 +253,7 @@ export function TripPlannerScreen() {
           })}
 
           <View style={styles.petrolNote}>
-            <Feather name="info" size={12} color="#4b4f6a" />
+            <MaterialCommunityIcons name="information" size={12} color="#4b4f6a" />
             <Text style={styles.petrolNoteText}>
               Petrol estimate: {AVG_PETROL_L_PER_100KM}L/100km at RON95 RM{PETROL_PRICE_PER_L.toFixed(2)}/L · Network rates are estimates — verify in each network's app
             </Text>
@@ -263,7 +263,7 @@ export function TripPlannerScreen() {
 
       {!destination && (
         <View style={styles.emptyHint}>
-          <Feather name="search" size={28} color="#1e2235" style={{ marginBottom: 10 }} />
+          <MaterialCommunityIcons name="magnify" size={28} color="#1e2235" style={{ marginBottom: 10 }} />
           <Text style={styles.emptyHintText}>Enter a destination to see cost comparison</Text>
         </View>
       )}
@@ -273,7 +273,7 @@ export function TripPlannerScreen() {
       {/* ══ SECTION 2: WHILE YOU CHARGE ══ */}
       <View style={styles.sectionHeader}>
         <View style={styles.sectionIconBox}>
-          <Feather name="coffee" size={15} color="#3b82f6" />
+          <MaterialCommunityIcons name="coffee" size={15} color="#3b82f6" />
         </View>
         <Text style={styles.sectionTitle}>While You Charge</Text>
       </View>
@@ -287,7 +287,7 @@ export function TripPlannerScreen() {
             style={[styles.chargerChip, selCharger?.name === loc.name && styles.chargerChipActive]}
             onPress={() => handleSelectChargerLocation(loc)}
           >
-            <Feather name="zap" size={11} color={selCharger?.name === loc.name ? '#fff' : '#8b8fa8'} />
+            <MaterialCommunityIcons name="lightning-bolt" size={11} color={selCharger?.name === loc.name ? '#fff' : '#8b8fa8'} />
             <Text style={[styles.chargerChipText, selCharger?.name === loc.name && styles.chargerChipTextActive]}>
               {loc.name}
             </Text>
@@ -309,7 +309,7 @@ export function TripPlannerScreen() {
           {amenities.map((poi) => (
             <View key={poi.id} style={styles.poiRow}>
               <View style={styles.poiIcon}>
-                <Feather name={(AMENITY_ICONS[poi.type] ?? 'map-pin') as any} size={14} color="#3b82f6" />
+                <MaterialCommunityIcons name={(AMENITY_ICONS[poi.type] ?? 'map-pin') as any} size={14} color="#3b82f6" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.poiName}>{poi.name}</Text>
@@ -322,14 +322,14 @@ export function TripPlannerScreen() {
 
       {!amenLoading && amenError && (
         <View style={styles.emptyHint}>
-          <Feather name="map-pin" size={28} color="#1e2235" style={{ marginBottom: 10 }} />
+          <MaterialCommunityIcons name="map-marker" size={28} color="#1e2235" style={{ marginBottom: 10 }} />
           <Text style={styles.emptyHintText}>No amenities found nearby</Text>
         </View>
       )}
 
       {!selCharger && !amenLoading && (
         <View style={styles.emptyHint}>
-          <Feather name="zap" size={28} color="#1e2235" style={{ marginBottom: 10 }} />
+          <MaterialCommunityIcons name="lightning-bolt" size={28} color="#1e2235" style={{ marginBottom: 10 }} />
           <Text style={styles.emptyHintText}>Select a charging location above</Text>
         </View>
       )}

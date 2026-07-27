@@ -4,7 +4,7 @@ import {
   ScrollView, Modal, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator,
   Image, Alert,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useStore } from '../../core/store';
@@ -53,11 +53,11 @@ function ThreadCard({ t }: { t: ForumThread }) {
       <Text style={tc.preview} numberOfLines={2}>{t.content}</Text>
       <View style={tc.footer}>
         <View style={tc.stat}>
-          <Feather name="arrow-up" size={12} color={C.green} />
+          <MaterialCommunityIcons name="arrow-up" size={12} color={C.green} />
           <Text style={tc.statTxt}>{t.upvotes}</Text>
         </View>
         <View style={tc.stat}>
-          <Feather name="message-circle" size={12} color={C.textMuted} />
+          <MaterialCommunityIcons name="forum" size={12} color={C.textMuted} />
           <Text style={tc.statTxt}>{t.replyCount}</Text>
         </View>
       </View>
@@ -85,11 +85,11 @@ function makeThreadStyles(C: ColorSet) {
 
 // ─── EmptyState ───────────────────────────────────────────────────────────────
 
-function EmptyState({ icon, msg }: { icon: 'message-circle'; msg: string }) {
+function EmptyState({ icon, msg }: { icon: 'forum'; msg: string }) {
   const C = useThemeColors();
   return (
     <View style={{ alignItems: 'center', paddingVertical: 48, gap: 12 }}>
-      <Feather name={icon} size={36} color={C.textMuted} />
+      <MaterialCommunityIcons name={icon} size={36} color={C.textMuted} />
       <Text style={{ fontSize: 14, color: C.textMuted }}>{msg}</Text>
     </View>
   );
@@ -258,13 +258,13 @@ export function CommunityScreen() {
                       ? <Image source={{ uri: item.uri }} style={cm.thumbImg} />
                       : (
                         <View style={[cm.thumbImg, cm.videoThumb]}>
-                          <Feather name="play-circle" size={24} color="#fff" />
+                          <MaterialCommunityIcons name="play-circle" size={24} color="#fff" />
                           <Text style={cm.vidTag}>VID</Text>
                         </View>
                       )
                     }
                     <TouchableOpacity style={cm.removeBtn} onPress={() => setMedia(prev => prev.filter((_, idx) => idx !== i))}>
-                      <Feather name="x" size={10} color="#fff" />
+                      <MaterialCommunityIcons name="close" size={10} color="#fff" />
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -274,10 +274,10 @@ export function CommunityScreen() {
             {/* Media toolbar */}
             <View style={cm.toolbar}>
               <TouchableOpacity style={cm.toolBtn} onPress={pickImages} disabled={media.length >= 4}>
-                <Feather name="image" size={20} color={media.length >= 4 ? C.textMuted : C.green} />
+                <MaterialCommunityIcons name="image" size={20} color={media.length >= 4 ? C.textMuted : C.green} />
               </TouchableOpacity>
               <TouchableOpacity style={cm.toolBtn} onPress={pickVideo} disabled={media.length >= 4}>
-                <Feather name="video" size={20} color={media.length >= 4 ? C.textMuted : C.green} />
+                <MaterialCommunityIcons name="video" size={20} color={media.length >= 4 ? C.textMuted : C.green} />
               </TouchableOpacity>
             </View>
 
@@ -314,7 +314,7 @@ export function CommunityScreen() {
 
         {loadError && threads.length === 0 && (
           <View style={s.offlineBox}>
-            <Feather name={isConnected === false ? 'wifi-off' : 'alert-circle'} size={14} color={C.yellow} />
+            <MaterialCommunityIcons name={isConnected === false ? 'wifi-off' : 'alert-circle'} size={14} color={C.yellow} />
             <Text style={s.offlineTxt}>
               {isConnected === false
                 ? 'No internet connection — discussions unavailable offline.'
@@ -373,7 +373,7 @@ export function CommunityScreen() {
         onPress={() => setComposeOpen(true)}
         activeOpacity={0.85}
       >
-        <Feather name="plus" size={28} color="#fff" />
+        <MaterialCommunityIcons name="plus" size={28} color="#fff" />
       </TouchableOpacity>
     </SafeAreaView>
   );
