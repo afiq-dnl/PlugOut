@@ -461,7 +461,7 @@ export function AuthScreen() {
           </View>
 
           {mode === 'signup' && (
-            <Field icon="user" placeholder="Full name" value={name} onChange={setName} autoCapitalize="words" />
+            <Field icon="account" placeholder="Full name" value={name} onChange={setName} autoCapitalize="words" />
           )}
 
           <Field icon="mail" placeholder="Email address" value={email} onChange={setEmail} keyboardType="email-address" autoCapitalize="none" autoFocus />
@@ -510,7 +510,7 @@ export function AuthScreen() {
             {loading
               ? <ActivityIndicator color="#fff" size="small" />
               : <>
-                  <MaterialCommunityIcons name={mode === 'login' ? 'log-in' : 'user-plus'} size={16} color="#fff" />
+                  <MaterialCommunityIcons name={mode === 'login' ? 'login' : 'account-plus'} size={16} color="#fff" />
                   <Text style={a.submitBtnText}>{mode === 'login' ? 'Sign In' : 'Create Account'}</Text>
                 </>
             }

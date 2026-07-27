@@ -59,9 +59,7 @@
       }
     },
     "owner": "afiqdnls-organization",
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
+    "runtimeVersion": "1.0.0",
     "updates": {
       "url": "https://u.expo.dev/834f32bf-19a4-4814-bd1f-7590693c87f1"
     }
