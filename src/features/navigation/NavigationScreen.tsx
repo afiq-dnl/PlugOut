@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../../core/store';
 import { searchPlaces, GeoResult } from '../../core/services/geocodingService';
 import { analyzeRoute, SmartRouteAnalysis } from '../../core/services/smartRouteService';
-import { getRoute } from '../../core/services/routeService';
+import { getRoute, RouteStep } from '../../core/services/routeService';
 import { Coordinates } from '../../core/types';
 import { DEFAULT_REGION, STATUS_COLORS } from '../../core/constants';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
@@ -39,6 +39,27 @@ function fmtMin(min: number): string {
   const m = min % 60;
   if (h === 0) return `${m}m`;
   return `${h}h ${m}m`;
+}
+
+function fmtManeuverDist(km: number): string {
+  if (km < 0.03) return 'Now';
+  if (km < 1)    return `${Math.round(km * 1000)} m`;
+  return `${km.toFixed(1)} km`;
+}
+
+type FeatherName = React.ComponentProps<typeof Feather>['name'];
+
+function getManeuverIcon(step: RouteStep): FeatherName {
+  const t = step.maneuverType;
+  const m = step.maneuverModifier ?? '';
+  if (t === 'arrive')                          return 'map-pin';
+  if (t === 'roundabout' || t === 'rotary')    return 'refresh-cw';
+  if (m === 'uturn' || t === 'uturn')          return 'rotate-ccw';
+  if (m === 'sharp left')                      return 'corner-down-left';
+  if (m === 'sharp right')                     return 'corner-down-right';
+  if (m === 'left' || m === 'slight left')     return 'corner-up-left';
+  if (m === 'right' || m === 'slight right')   return 'corner-up-right';
+  return 'arrow-up';
 }
 
 // bi StyleSheet has no C references — stays module-level
@@ -89,6 +110,9 @@ export function NavigationScreen() {
   const [isNavigating,        setIsNavigating]        = useState(false);
   const [chargeStopIncluded,  setChargeStopIncluded]  = useState(false);
   const [stopRouteLoading,    setStopRouteLoading]    = useState(false);
+  const [routeSteps,          setRouteSteps]          = useState<RouteStep[]>([]);
+  const [currentStepIdx,      setCurrentStepIdx]      = useState(0);
+  const [routeAvgSpeedKmh,    setRouteAvgSpeedKmh]    = useState(50);
 
   const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -102,6 +126,8 @@ export function NavigationScreen() {
     setLoading(true);
     setAnalysis(null);
     setRouteLine([]);
+    setRouteSteps([]);
+    setCurrentStepIdx(0);
     setChargeStopIncluded(false);
 
     const routePromise = getRoute(origin, destination.coordinates).catch(() => null);
@@ -112,6 +138,9 @@ export function NavigationScreen() {
     Promise.all([analysisPromise, routePromise]).then(([a, route]) => {
       setAnalysis(a);
       if (route?.geometry) setRouteLine(route.geometry);
+      if (route?.steps)    setRouteSteps(route.steps);
+      if (route && route.distanceKm > 0 && route.durationMin > 0)
+        setRouteAvgSpeedKmh(route.distanceKm / route.durationMin * 60);
       const pts: Coordinates[] = [origin, destination.coordinates];
       if (a?.suggestion) pts.push(a.suggestion.charger.coordinates);
       const lngs = pts.map(p => p.longitude);
@@ -195,7 +224,7 @@ export function NavigationScreen() {
   }, [userLocation, destination]);
 
   const etaMin = distToDestKm !== null
-    ? Math.max(1, Math.round(distToDestKm / 60 * 60))
+    ? Math.max(1, Math.round(distToDestKm / routeAvgSpeedKmh * 60))
     : (analysis?.durationMin ?? null);
 
   // Auto-arrive when within 50 m
@@ -207,8 +236,18 @@ export function NavigationScreen() {
     }
   }, [distToDestKm, isNavigating]);
 
+  // Advance turn-by-turn step when within 30 m of the maneuver point
+  useEffect(() => {
+    if (!isNavigating || !userLocation || routeSteps.length === 0) return;
+    const step = routeSteps[currentStepIdx];
+    if (!step || currentStepIdx >= routeSteps.length - 1) return;
+    const dist = haversineKm(userLocation, step.maneuverLocation);
+    if (dist < 0.03) setCurrentStepIdx(i => Math.min(i + 1, routeSteps.length - 1));
+  }, [userLocation, isNavigating]);
+
   function handleStartNavigation() {
     if (!destination) return;
+    setCurrentStepIdx(0);
     setIsNavigating(true);
     Keyboard.dismiss();
   }
@@ -233,6 +272,9 @@ export function NavigationScreen() {
       const waypoints = next ? [analysis.suggestion.charger.coordinates] : [];
       const route = await getRoute(origin, destination.coordinates, waypoints);
       if (route?.geometry) setRouteLine(route.geometry);
+      if (route?.steps)    setRouteSteps(route.steps);
+      if (route && route.distanceKm > 0 && route.durationMin > 0)
+        setRouteAvgSpeedKmh(route.distanceKm / route.durationMin * 60);
     } catch {
       setChargeStopIncluded(!next); // revert on error
     } finally {
@@ -348,6 +390,32 @@ export function NavigationScreen() {
           </Mapbox.ShapeSource>
         )}
       </Mapbox.MapView>
+
+      {/* Maneuver banner — shown only while navigating */}
+      {isNavigating && routeSteps.length > 0 && userLocation && (() => {
+        const step = routeSteps[currentStepIdx];
+        if (!step) return null;
+        const dist = haversineKm(userLocation, step.maneuverLocation);
+        return (
+          <SafeAreaView style={s.maneuverBanner} edges={['top']}>
+            <View style={s.maneuverInner}>
+              <View style={s.maneuverIconWrap}>
+                <Feather name={getManeuverIcon(step)} size={34} color="#fff" />
+              </View>
+              <View style={s.maneuverInfo}>
+                <Text style={s.maneuverDist}>{fmtManeuverDist(dist)}</Text>
+                <Text style={s.maneuverStreet} numberOfLines={2}>{step.instruction}</Text>
+              </View>
+              {routeSteps[currentStepIdx + 1] && (
+                <View style={s.maneuverNext}>
+                  <Text style={s.maneuverNextLabel}>Then</Text>
+                  <Feather name={getManeuverIcon(routeSteps[currentStepIdx + 1])} size={16} color="#8b8fa8" />
+                </View>
+              )}
+            </View>
+          </SafeAreaView>
+        );
+      })()}
 
       {/* Top panel — hidden while navigating */}
       <SafeAreaView style={[s.topPanel, isNavigating && { display: 'none' }]} edges={['top']}>
@@ -626,6 +694,15 @@ function makeStyles(C: ColorSet) {
 
     startBtn:    { backgroundColor: C.green, borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
     startBtnTxt: { fontSize: 16, fontWeight: '800', color: '#fff' },
+
+    maneuverBanner: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 20, backgroundColor: 'rgba(15,17,30,0.95)' },
+    maneuverInner:  { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 14 },
+    maneuverIconWrap: { width: 56, height: 56, borderRadius: 14, backgroundColor: '#3D9FFF', alignItems: 'center', justifyContent: 'center' },
+    maneuverInfo:   { flex: 1 },
+    maneuverDist:   { fontSize: 22, fontWeight: '800', color: '#fff', lineHeight: 26 },
+    maneuverStreet: { fontSize: 14, color: '#c8cad8', marginTop: 2 },
+    maneuverNext:   { alignItems: 'center', gap: 2 },
+    maneuverNextLabel: { fontSize: 10, color: '#4b4f6a', fontWeight: '600' },
 
     navHUD:     { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: 1, borderColor: C.border, padding: 16 },
     navStats:   { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
