@@ -4,7 +4,7 @@ import {
   TextInput, KeyboardAvoidingView, Platform, Animated,
   ActivityIndicator, Alert, Dimensions, Image, Keyboard,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useStore } from '../../core/store';
 import { ForumThread, ForumReply, ForumCategory } from '../../core/types';
@@ -230,9 +230,11 @@ const rc = StyleSheet.create({
 
 // ─── Full-screen compose (New Thread) ────────────────────────────────────────
 
+type MediaItem = { uri: string; type: 'image' | 'video' };
+
 function ComposeScreen({ onClose, onSubmit }: {
   onClose: () => void;
-  onSubmit: (title: string, content: string, category: ForumCategory, images: string[]) => Promise<void>;
+  onSubmit: (title: string, content: string, category: ForumCategory, media: MediaItem[]) => Promise<void>;
 }) {
   const profile = useStore((s) => s.profile);
   const [title,       setTitle]       = useState('');
@@ -240,46 +242,73 @@ function ComposeScreen({ onClose, onSubmit }: {
   const [category,    setCategory]    = useState<ForumCategory>('general');
   const [posting,     setPosting]     = useState(false);
   const [dropOpen,    setDropOpen]    = useState(false);
-  const [images,      setImages]      = useState<string[]>([]);
+  const [media,       setMedia]       = useState<MediaItem[]>([]);
   const contentRef = useRef<TextInput>(null);
 
   const categories  = CATEGORIES.filter((c) => c.key !== 'all') as { key: ForumCategory; label: string; icon: string; color: string }[];
   const activeCat   = categories.find((c) => c.key === category)!;
   const canPost     = title.trim().length > 0 && content.trim().length > 0;
+  const mediaCount  = media.length;
 
   async function handlePost() {
     if (!canPost || posting) return;
     setPosting(true);
-    await onSubmit(title.trim(), content.trim(), category, images);
+    await onSubmit(title.trim(), content.trim(), category, media);
     setPosting(false);
   }
 
-  async function pickImage() {
+  async function requestPerm() {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const IP = require('expo-image-picker');
+    const perm = await IP.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('Permission required', 'Please allow photo/video access in Settings.');
+      return false;
+    }
+    return true;
+  }
+
+  async function pickImages() {
     try {
       // eslint-disable-next-line @typescript-eslint/no-var-requires
-      const ImagePicker = require('expo-image-picker');
-      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) {
-        Alert.alert('Permission required', 'Please allow photo access to attach images.');
-        return;
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      const IP = require('expo-image-picker');
+      if (!await requestPerm()) return;
+      const result = await IP.launchImageLibraryAsync({
+        mediaTypes: IP.MediaTypeOptions.Images,
         allowsMultipleSelection: true,
         quality: 0.8,
-        selectionLimit: 4,
+        selectionLimit: 4 - mediaCount,
       });
       if (!result.canceled) {
-        const uris = result.assets.map((a: { uri: string }) => a.uri);
-        setImages((prev) => [...prev, ...uris].slice(0, 4));
+        const items: MediaItem[] = result.assets.map((a: any) => ({ uri: a.uri, type: 'image' as const }));
+        setMedia((prev) => [...prev, ...items].slice(0, 4));
       }
     } catch {
-      Alert.alert('Not available', 'Image picker requires a development build. It will work after you run an EAS build.');
+      Alert.alert('Not available', 'Requires a development build (EAS).');
     }
   }
 
-  function removeImage(uri: string) {
-    setImages((prev) => prev.filter((u) => u !== uri));
+  async function pickVideo() {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const IP = require('expo-image-picker');
+      if (!await requestPerm()) return;
+      const result = await IP.launchImageLibraryAsync({
+        mediaTypes: IP.MediaTypeOptions.Videos,
+        allowsMultipleSelection: false,
+        videoMaxDuration: 60,
+      });
+      if (!result.canceled) {
+        const item: MediaItem = { uri: result.assets[0].uri, type: 'video' };
+        setMedia((prev) => [...prev, item].slice(0, 4));
+      }
+    } catch {
+      Alert.alert('Not available', 'Requires a development build (EAS).');
+    }
+  }
+
+  function removeMedia(uri: string) {
+    setMedia((prev) => prev.filter((m) => m.uri !== uri));
   }
 
   return (
@@ -376,13 +405,24 @@ function ComposeScreen({ onClose, onSubmit }: {
                 textAlignVertical="top"
               />
 
-              {/* Image thumbnails */}
-              {images.length > 0 && (
+              {/* Media thumbnails */}
+              {media.length > 0 && (
                 <View style={cs.imageRow}>
-                  {images.map((uri) => (
-                    <View key={uri} style={cs.thumbWrap}>
-                      <Image source={{ uri }} style={cs.thumb} resizeMode="cover" />
-                      <TouchableOpacity style={cs.thumbRemove} onPress={() => removeImage(uri)}>
+                  {media.map((item) => (
+                    <View key={item.uri} style={cs.thumbWrap}>
+                      {item.type === 'image' ? (
+                        <Image source={{ uri: item.uri }} style={cs.thumb} resizeMode="cover" />
+                      ) : (
+                        <View style={[cs.thumb, cs.videoThumb]}>
+                          <Feather name="play-circle" size={30} color="#fff" />
+                        </View>
+                      )}
+                      {item.type === 'video' && (
+                        <View style={cs.videoTag}>
+                          <Text style={cs.videoTagText}>VID</Text>
+                        </View>
+                      )}
+                      <TouchableOpacity style={cs.thumbRemove} onPress={() => removeMedia(item.uri)}>
                         <Feather name="x" size={10} color="#fff" />
                       </TouchableOpacity>
                     </View>
@@ -395,13 +435,20 @@ function ComposeScreen({ onClose, onSubmit }: {
 
         {/* Bottom toolbar */}
         <View style={cs.toolbar}>
-          <TouchableOpacity style={cs.toolbarBtn} onPress={pickImage} disabled={images.length >= 4} activeOpacity={0.75}>
-            <Feather name="image" size={20} color={images.length >= 4 ? '#252840' : '#4b4f6a'} />
+          <TouchableOpacity style={cs.toolbarBtn} onPress={pickImages} disabled={mediaCount >= 4} activeOpacity={0.75}>
+            <Feather name="image" size={20} color={mediaCount >= 4 ? '#252840' : '#4b4f6a'} />
+          </TouchableOpacity>
+          <TouchableOpacity style={cs.toolbarBtn} onPress={pickVideo} disabled={mediaCount >= 4} activeOpacity={0.75}>
+            <Feather name="video" size={20} color={mediaCount >= 4 ? '#252840' : '#4b4f6a'} />
           </TouchableOpacity>
           <View style={cs.toolbarDivider} />
           <Text style={cs.charCount}>{content.length > 0 ? `${content.length}/2000` : ''}</Text>
-          {images.length > 0 && (
-            <Text style={cs.imageCount}>{images.length}/4 photo{images.length > 1 ? 's' : ''}</Text>
+          {mediaCount > 0 && (
+            <Text style={cs.imageCount}>
+              {media.filter(m => m.type === 'image').length > 0 && `${media.filter(m => m.type === 'image').length} photo${media.filter(m => m.type === 'image').length > 1 ? 's' : ''}`}
+              {media.filter(m => m.type === 'image').length > 0 && media.filter(m => m.type === 'video').length > 0 && '  '}
+              {media.filter(m => m.type === 'video').length > 0 && `${media.filter(m => m.type === 'video').length} video`}
+            </Text>
           )}
         </View>
       </KeyboardAvoidingView>
@@ -436,10 +483,13 @@ const cs = StyleSheet.create({
   divider:          { height: 1, backgroundColor: '#1e2235' },
   contentInput:     { fontSize: 15, color: '#c8cad8', lineHeight: 23, minHeight: 140 },
 
-  // Images
+  // Media
   imageRow:         { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   thumbWrap:        { width: 80, height: 80, borderRadius: 10, backgroundColor: '#1a1d2e', borderWidth: 1, borderColor: '#1e2235', overflow: 'hidden' },
   thumb:            { width: '100%', height: '100%' },
+  videoThumb:       { backgroundColor: '#0d1520', alignItems: 'center', justifyContent: 'center' },
+  videoTag:         { position: 'absolute', bottom: 4, left: 4, backgroundColor: '#000000bb', borderRadius: 4, paddingHorizontal: 4, paddingVertical: 1 },
+  videoTagText:     { fontSize: 8, color: '#fff', fontWeight: '800', letterSpacing: 0.5 },
   thumbRemove:      { position: 'absolute', top: 4, right: 4, width: 18, height: 18, borderRadius: 9, backgroundColor: '#000000cc', alignItems: 'center', justifyContent: 'center' },
 
   // Bottom toolbar
@@ -712,6 +762,7 @@ const dv = StyleSheet.create({
 function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelectThread }: {
   userId: string; authorName: string; reputationTags: string[]; vehicleTag?: string; onSelectThread: (id: string) => void;
 }) {
+  const insets = useSafeAreaInsets();
   const [threads,        setThreads]        = useState<ForumThread[]>([]);
   const [activeCategory, setActiveCategory] = useState<ForumCategory | 'all'>('all');
   const [loading,        setLoading]        = useState(true);
@@ -744,7 +795,7 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
     if (updated) setThreads((prev) => prev.map((t) => t.id === threadId ? updated : t));
   }
 
-  async function handleNewThread(title: string, content: string, category: ForumCategory, images: string[]) {
+  async function handleNewThread(title: string, content: string, category: ForumCategory, _media: MediaItem[]) {
     await createThread({ title, content, category, authorId: userId, authorName, reputationTags, vehicleTag });
     closeCompose();
     await load();
@@ -815,14 +866,17 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
               <Text style={lv.emptyHint}>Be the first to post in this category</Text>
             </View>
           )}
-          <View style={{ height: 90 }} />
+          <View style={{ height: 100 }} />
         </ScrollView>
       )}
 
-      {/* FAB */}
-      <TouchableOpacity style={lv.fab} onPress={openCompose} activeOpacity={0.85}>
-        <Feather name="edit-2" size={18} color="#fff" />
-        <Text style={lv.fabText}>New Thread</Text>
+      {/* FAB — round icon button above tab bar, like Threads / X */}
+      <TouchableOpacity
+        style={[lv.fab, { bottom: 16 + insets.bottom }]}
+        onPress={openCompose}
+        activeOpacity={0.85}
+      >
+        <Feather name="edit-2" size={22} color="#fff" />
       </TouchableOpacity>
 
       {/* Full-screen compose — slides up from bottom */}
@@ -849,8 +903,7 @@ const lv = StyleSheet.create({
   empty:       { alignItems: 'center', paddingVertical: 60, gap: 10 },
   emptyTitle:  { fontSize: 15, fontWeight: '700', color: '#3a3d52' },
   emptyHint:   { fontSize: 12, color: '#252840', textAlign: 'center' },
-  fab:         { position: 'absolute', bottom: 20, right: 16, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#3b82f6', borderRadius: 16, paddingHorizontal: 18, paddingVertical: 12, shadowColor: '#3b82f6', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.4, shadowRadius: 8, elevation: 8 },
-  fabText:     { fontSize: 14, fontWeight: '700', color: '#fff' },
+  fab:         { position: 'absolute', bottom: 16, right: 20, width: 58, height: 58, borderRadius: 29, backgroundColor: '#3b82f6', alignItems: 'center', justifyContent: 'center', shadowColor: '#3b82f6', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.5, shadowRadius: 12, elevation: 10 },
 });
 
 // ─── Root screen (manages list ↔ thread navigation) ───────────────────────────
