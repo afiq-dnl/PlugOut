@@ -6,8 +6,8 @@ import { logger } from '../logger';
 
 export async function saveVehicle(userId: string, vehicle: EVVehicle): Promise<void> {
   const { error } = await supabase.from('vehicles').upsert({
-    id:                       vehicle.id,
-    user_id:                  userId,
+    user_id:                  userId,           // primary key — one row per user
+    vehicle_id:               vehicle.id,       // catalogue model identifier
     make:                     vehicle.make,
     model:                    vehicle.model,
     year:                     vehicle.year,
@@ -20,6 +20,7 @@ export async function saveVehicle(userId: string, vehicle: EVVehicle): Promise<v
     last_charged_at:          vehicle.lastChargedAt ?? null,
     last_serviced_at:         vehicle.lastServicedAt ?? null,
     next_service_km:          vehicle.nextServiceKm ?? null,
+    updated_at:               new Date().toISOString(),
   });
   if (error) { logger.error('saveVehicle', error); throw error; }
 }
@@ -29,14 +30,12 @@ export async function fetchVehicle(userId: string): Promise<EVVehicle | null> {
     .from('vehicles')
     .select('*')
     .eq('user_id', userId)
-    .order('created_at', { ascending: false })
-    .limit(1)
     .single();
 
   if (error || !data) return null;
 
   return {
-    id:                     data.id,
+    id:                     data.vehicle_id,    // catalogue model identifier
     make:                   data.make,
     model:                  data.model,
     year:                   data.year,
