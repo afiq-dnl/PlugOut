@@ -16,7 +16,7 @@
     "production": {
       "autoIncrement": true,
       "channel": "production",
-      "config": ".eas/build/ios-production.yml"
+      "config": "ios-production.yml"
     }
   },
   "submit": {
