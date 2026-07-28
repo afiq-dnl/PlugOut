@@ -16,7 +16,10 @@
     "production": {
       "autoIncrement": true,
       "channel": "production",
-      "config": "ios-production.yml"
+      "config": "ios-production.yml",
+      "env": {
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+      }
     }
   },
   "submit": {
