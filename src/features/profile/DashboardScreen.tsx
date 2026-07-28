@@ -201,8 +201,8 @@ function VehicleModal({ visible, onClose }: VehicleModalProps) {
 
               <TouchableOpacity style={m.saveBtn} onPress={handleSave} disabled={saving} activeOpacity={0.85}>
                 {saving
-                  ? <ActivityIndicator color="#fff" size="small" />
-                  : <><MaterialCommunityIcons name="check-circle" size={16} color="#fff" /><Text style={m.saveBtnTxt}>Save Vehicle</Text></>}
+                  ? <ActivityIndicator color={C.onAccent} size="small" />
+                  : <><MaterialCommunityIcons name="check-circle" size={16} color={C.onAccent} /><Text style={m.saveBtnTxt}>Save Vehicle</Text></>}
               </TouchableOpacity>
             </ScrollView>
           </KeyboardAvoidingView>
@@ -281,9 +281,9 @@ function makeModalStyles(C: ColorSet) {
     chip:       { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
     chipActive: { backgroundColor: C.green, borderColor: C.green },
     chipTxt:    { fontSize: 13, fontWeight: '600', color: C.textSub },
-    chipTxtActive: { color: '#fff' },
+    chipTxtActive: { color: C.onAccent },
     saveBtn:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.green, borderRadius: 12, height: 50, marginTop: 8 },
-    saveBtnTxt: { fontSize: 15, fontWeight: '700', color: '#fff' },
+    saveBtnTxt: { fontSize: 15, fontWeight: '700', color: C.onAccent },
   });
 }
 
@@ -443,7 +443,7 @@ function makeDashStyles(C: ColorSet) {
 
     profileCard:   { backgroundColor: C.card, borderRadius: 16, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 12, borderWidth: 1, borderColor: C.border },
     avatar:        { width: 52, height: 52, borderRadius: 26, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' },
-    avatarText:    { fontSize: 18, fontWeight: '800', color: '#fff' },
+    avatarText:    { fontSize: 18, fontWeight: '800', color: C.onAccent },
     profileName:   { fontSize: 16, fontWeight: '700', color: C.text, marginBottom: 2 },
     profileEmail:  { fontSize: 12, color: C.textMuted, marginBottom: 2 },
     profileJoined: { fontSize: 11, color: C.textMuted },

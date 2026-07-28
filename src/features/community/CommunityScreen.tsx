@@ -373,7 +373,7 @@ export function CommunityScreen() {
         onPress={() => setComposeOpen(true)}
         activeOpacity={0.85}
       >
-        <MaterialCommunityIcons name="plus" size={28} color="#fff" />
+        <MaterialCommunityIcons name="plus" size={28} color={C.onAccent} />
       </TouchableOpacity>
     </SafeAreaView>
   );
@@ -391,7 +391,7 @@ function makeScreenStyles(C: ColorSet) {
     tab:          { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
     tabActive:    { backgroundColor: C.green, borderColor: C.green },
     tabTxt:       { fontSize: 13, fontWeight: '600', color: C.textSub },
-    tabTxtActive: { color: '#fff' },
+    tabTxtActive: { color: C.onAccent },
 
     scroll:  { flex: 1 },
     content: { padding: 16, paddingTop: 12 },
@@ -449,6 +449,6 @@ function makeComposeStyles(C: ColorSet) {
     catChip:    { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
     catChipActive:{ backgroundColor: C.green, borderColor: C.green },
     catTxt:     { fontSize: 13, fontWeight: '600', color: C.textSub },
-    catTxtActive: { color: '#fff' },
+    catTxtActive: { color: C.onAccent },
   });
 }

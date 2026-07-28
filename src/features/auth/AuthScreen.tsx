@@ -271,7 +271,7 @@ export function AuthScreen() {
                 ))}
               </View>
               <TouchableOpacity style={a.submitBtn} onPress={handleVehicleSubmit} activeOpacity={0.85}>
-                <MaterialCommunityIcons name="check-circle" size={16} color="#fff" />
+                <MaterialCommunityIcons name="check-circle" size={16} color={C.onAccent} />
                 <Text style={a.submitBtnText}>Save & Continue</Text>
               </TouchableOpacity>
             </>)}
@@ -369,7 +369,7 @@ export function AuthScreen() {
                   onPress={() => { setMode('login'); setResetSent(false); setError(''); }}
                   activeOpacity={0.85}
                 >
-                  <MaterialCommunityIcons name="arrow-left" size={16} color="#fff" />
+                  <MaterialCommunityIcons name="arrow-left" size={16} color={C.onAccent} />
                   <Text style={a.submitBtnText}>Back to Sign In</Text>
                 </TouchableOpacity>
               </>
@@ -402,9 +402,9 @@ export function AuthScreen() {
                   disabled={loading}
                 >
                   {loading
-                    ? <ActivityIndicator color="#fff" size="small" />
+                    ? <ActivityIndicator color={C.onAccent} size="small" />
                     : <>
-                        <MaterialCommunityIcons name="send" size={16} color="#fff" />
+                        <MaterialCommunityIcons name="send" size={16} color={C.onAccent} />
                         <Text style={a.submitBtnText}>Send Reset Link</Text>
                       </>
                   }
@@ -508,9 +508,9 @@ export function AuthScreen() {
             disabled={loading}
           >
             {loading
-              ? <ActivityIndicator color="#fff" size="small" />
+              ? <ActivityIndicator color={C.onAccent} size="small" />
               : <>
-                  <MaterialCommunityIcons name={mode === 'login' ? 'login' : 'account-plus'} size={16} color="#fff" />
+                  <MaterialCommunityIcons name={mode === 'login' ? 'login' : 'account-plus'} size={16} color={C.onAccent} />
                   <Text style={a.submitBtnText}>{mode === 'login' ? 'Sign In' : 'Create Account'}</Text>
                 </>
             }
@@ -541,7 +541,7 @@ function makeStyles(C: ColorSet) {
     modeBtn:          { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 10 },
     modeBtnActive:    { backgroundColor: C.green },
     modeBtnText:      { fontSize: 14, fontWeight: '600', color: C.textMuted },
-    modeBtnTextActive:{ color: '#fff' },
+    modeBtnTextActive:{ color: C.onAccent },
 
     inputWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, paddingHorizontal: 12, height: 48 },
     input:     { flex: 1, fontSize: 14, color: C.text },
@@ -551,7 +551,7 @@ function makeStyles(C: ColorSet) {
 
     submitBtn:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.green, borderRadius: 12, height: 50, marginTop: 4 },
     submitBtnDisabled: { opacity: 0.6 },
-    submitBtnText:     { fontSize: 15, fontWeight: '700', color: '#fff' },
+    submitBtnText:     { fontSize: 15, fontWeight: '700', color: C.onAccent },
 
     footer: { fontSize: 11, color: C.textMuted, textAlign: 'center' },
 
@@ -573,7 +573,7 @@ function makeStyles(C: ColorSet) {
     chip:      { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
     chipActive:{ backgroundColor: C.green, borderColor: C.green },
     chipTxt:   { fontSize: 13, fontWeight: '600', color: C.textSub },
-    chipTxtActive: { color: '#fff' },
+    chipTxtActive: { color: C.onAccent },
     skipTxt:   { textAlign: 'center', fontSize: 13, color: C.textMuted, paddingTop: 4 },
 
     // Step 2 — picker header

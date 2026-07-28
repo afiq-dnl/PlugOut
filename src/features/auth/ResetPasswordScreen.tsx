@@ -58,7 +58,7 @@ export function ResetPasswordScreen({ onDone }: Props) {
               <Text style={s.cardTitle}>Password updated</Text>
               <Text style={s.cardSub}>Your password has been changed. You can now sign in with your new password.</Text>
               <TouchableOpacity style={s.submitBtn} onPress={onDone} activeOpacity={0.85}>
-                <MaterialCommunityIcons name="login" size={16} color="#fff" />
+                <MaterialCommunityIcons name="login" size={16} color={C.onAccent} />
                 <Text style={s.submitBtnText}>Sign In</Text>
               </TouchableOpacity>
             </>
@@ -113,9 +113,9 @@ export function ResetPasswordScreen({ onDone }: Props) {
                 disabled={loading}
               >
                 {loading
-                  ? <ActivityIndicator color="#fff" size="small" />
+                  ? <ActivityIndicator color={C.onAccent} size="small" />
                   : <>
-                      <MaterialCommunityIcons name="check" size={16} color="#fff" />
+                      <MaterialCommunityIcons name="check" size={16} color={C.onAccent} />
                       <Text style={s.submitBtnText}>Update Password</Text>
                     </>
                 }
@@ -151,7 +151,7 @@ function makeStyles(C: ColorSet) {
 
     submitBtn:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.green, borderRadius: 12, height: 50, marginTop: 4 },
     submitBtnDisabled: { opacity: 0.6 },
-    submitBtnText:     { fontSize: 15, fontWeight: '700', color: '#fff' },
+    submitBtnText:     { fontSize: 15, fontWeight: '700', color: C.onAccent },
 
     successIcon: { width: 56, height: 56, borderRadius: 16, backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 4 },
   });

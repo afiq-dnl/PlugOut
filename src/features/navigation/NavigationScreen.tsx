@@ -666,7 +666,7 @@ function makeStyles(C: ColorSet) {
 chip:         { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
     chipActive:   { backgroundColor: C.green, borderColor: C.green },
     chipTxt:      { fontSize: 13, fontWeight: '600', color: C.textSub },
-    chipTxtActive:{ color: '#fff' },
+    chipTxtActive:{ color: C.onAccent },
 
     chargerMarker: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.6)' },
     destMarker:    { width: 16, height: 16, borderRadius: 8, backgroundColor: C.red, borderWidth: 2.5, borderColor: '#fff' },
@@ -701,7 +701,7 @@ chip:         { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, bac
     addStopTxtActive: { color: '#000' },
 
     startBtn:    { backgroundColor: C.green, borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
-    startBtnTxt: { fontSize: 16, fontWeight: '800', color: '#fff' },
+    startBtnTxt: { fontSize: 16, fontWeight: '800', color: C.onAccent },
 
     maneuverBanner: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 20, backgroundColor: 'rgba(15,17,30,0.95)' },
     maneuverInner:  { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 14 },

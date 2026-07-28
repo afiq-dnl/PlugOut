@@ -354,7 +354,7 @@ function makeStyles(C: ColorSet) {
     nameRow:      { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 4 },
     vehicleName:  { fontSize: 15, fontWeight: '800', color: C.text, lineHeight: 21, flex: 1 },
     vehicleYear:  { fontSize: 13, color: C.textSub, marginTop: 2 },
-    accentLine:   { width: 36, height: 2.5, backgroundColor: C.red, borderRadius: 2, marginVertical: 10 },
+    accentLine:   { width: 36, height: 2.5, backgroundColor: C.green, borderRadius: 2, marginVertical: 10 },
     metricsRow:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
     batteryBig:   { fontSize: 38, fontWeight: '800', color: C.text, lineHeight: 42 },
     rangeKm:      { fontSize: 26, fontWeight: '800', color: C.text },
@@ -397,7 +397,7 @@ function makeStyles(C: ColorSet) {
 
     feedCard:      { backgroundColor: C.card, borderRadius: 14, padding: 12, flexDirection: 'row', gap: 10, borderWidth: 1, borderColor: C.border },
     feedAvatar:    { width: 38, height: 38, borderRadius: 19, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' },
-    feedAvatarTxt: { fontSize: 15, fontWeight: '800', color: '#fff' },
+    feedAvatarTxt: { fontSize: 15, fontWeight: '800', color: C.onAccent },
     feedTop:       { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
     feedAuthor:    { fontSize: 13, fontWeight: '700', color: C.text },
     feedTime:      { fontSize: 11, color: C.textMuted },

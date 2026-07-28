@@ -13,23 +13,25 @@ export type ColorSet = {
   red:        string;
   yellow:     string;
   blue:       string;
+  onAccent:   string;
 };
 
 export const LIGHT: ColorSet = {
-  bg:         '#EDF8F2',
-  surface:    '#E0F3EA',
+  bg:         '#F5F5F5',
+  surface:    '#EBEBEB',
   card:       '#FFFFFF',
-  card2:      '#F5FBFB',
-  border:     '#C4E6D4',
-  green:      '#27C27A',
-  greenDim:   '#27C27A18',
-  greenMuted: '#27C27A35',
+  card2:      '#F8F8F8',
+  border:     '#E5E5E5',
+  green:      '#FFD600',
+  greenDim:   '#FFD60015',
+  greenMuted: '#FFD60035',
   text:       '#111827',
-  textSub:    '#4B5563',
+  textSub:    '#374151',
   textMuted:  '#9CA3AF',
   red:        '#EF4444',
   yellow:     '#F59E0B',
   blue:       '#3B82F6',
+  onAccent:   '#1A1A1A',
 };
 
 export const DARK: ColorSet = {
@@ -47,4 +49,5 @@ export const DARK: ColorSet = {
   red:        '#EF4444',
   yellow:     '#F59E0B',
   blue:       '#3B82F6',
+  onAccent:   '#FFFFFF',
 };
