@@ -3,17 +3,20 @@ build:
   steps:
     - eas/checkout
     - eas/use_npm_token
-    - eas/resolve_apple_team_id_from_credentials
-    - eas/prepare_credentials
     - eas/install_node_modules
-    - eas/run_expo_doctor
-    - eas/prebuild
-    - name: Install CocoaPods with Bundler
-      working_directory: ios
-      run: |
-        export PATH="/Users/expo/.gems/arm64/bin:/opt/homebrew/bin:$PATH"
-        bundle install
-        bundle exec pod install
+    - eas/resolve_apple_team_id_from_credentials:
+        id: resolve_apple_team_id_from_credentials
+    - eas/prebuild:
+        inputs:
+          apple_team_id: ${ steps.resolve_apple_team_id_from_credentials.apple_team_id }
+    - run:
+        name: Install CocoaPods
+        working_directory: ./ios
+        command: export PATH="/Users/expo/.gems/arm64/bin:/opt/homebrew/bin:$PATH" && pod install
+    - eas/configure_ios_credentials
     - eas/configure_eas_update
+    - eas/generate_gymfile_from_template:
+        inputs:
+          credentials: ${ eas.job.secrets.buildCredentials }
     - eas/run_fastlane
-    - eas/upload_build_artifacts
+    - eas/find_and_upload_build_artifacts
