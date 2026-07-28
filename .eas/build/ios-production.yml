@@ -1,0 +1,19 @@
+build:
+  name: iOS Production Build
+  steps:
+    - eas/checkout
+    - eas/use_npm_token
+    - eas/resolve_apple_team_id_from_credentials
+    - eas/prepare_credentials
+    - eas/install_node_modules
+    - eas/run_expo_doctor
+    - eas/prebuild
+    - name: Install CocoaPods with Bundler
+      working_directory: ios
+      run: |
+        export PATH="/Users/expo/.gems/arm64/bin:/opt/homebrew/bin:$PATH"
+        bundle install
+        bundle exec pod install
+    - eas/configure_eas_update
+    - eas/run_fastlane
+    - eas/upload_build_artifacts
