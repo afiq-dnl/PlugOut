@@ -98,7 +98,7 @@ export async function saveVehicles(userId: string, vehicles: VehicleInput[]): Pr
     connector_types:          v.connectorTypes,
     efficiency_kwh_per_100km: v.efficiencyKwhPer100km,
   }));
-  const { error } = await supabase.from('vehicles').insert(rows);
+  const { error } = await supabase.from('ev_fleet').insert(rows);
   if (error) throw error;
 }
 
