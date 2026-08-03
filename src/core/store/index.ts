@@ -12,7 +12,13 @@ import { logger } from '../logger';
 // Prevents the auth state change listener from auto-logging in while the
 // sign-up onboarding questionnaire is still in progress.
 let _onboardingActive = false;
-export function setOnboardingActive(v: boolean) { _onboardingActive = v; }
+export function setOnboardingActive(v: boolean) {
+  _onboardingActive = v;
+  // Also update Zustand state so AppNavigator can guard against race-condition
+  // navigation even if the auth listener's _onboardingActive check is bypassed
+  // (e.g. due to a stale closure from Metro hot-reload).
+  useStore.setState({ onboardingActive: v });
+}
 
 // Stored so we can unsubscribe the old listener before registering a new one
 // on hot-reload — prevents stale handlers from firing alongside fixed ones.
@@ -32,6 +38,7 @@ interface EVNavigatorState {
   // Auth / profile
   profile: UserProfile | null;
   profileLoaded: boolean;
+  onboardingActive: boolean;
   setProfile: (p: UserProfile | null) => void;
   loadProfile: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -95,6 +102,7 @@ export const useStore = create<EVNavigatorState>((set, get) => ({
   // ── Auth ────────────────────────────────────────────────────────────────────
   profile: null,
   profileLoaded: false,
+  onboardingActive: false,
 
   setProfile: (profile) => {
     set({ profile });
@@ -115,19 +123,21 @@ export const useStore = create<EVNavigatorState>((set, get) => ({
     // fire with old (unfixed) closure code even after the module is updated.
     if (_authUnsub) { _authUnsub(); _authUnsub = null; }
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      console.log('[AUTH]', event, 'onboarding=', _onboardingActive, 'user=', session?.user?.id?.slice(0, 8));
       // Don't auto-login while the sign-up questionnaire is in progress —
       // the screen will call setProfile explicitly once onboarding finishes.
       if (_onboardingActive) { set({ profileLoaded: true }); return; }
       try {
         if (session?.user) {
           const user = session.user;
-          const { data: profileRow } = await supabase
+          const { data: profileRow, error: profileErr } = await supabase
             .from('profiles')
             .select('name')
             .eq('id', user.id)
             .single();
 
           const name = profileRow?.name ?? user.user_metadata?.name ?? '';
+          console.log('[AUTH] profileRow=', JSON.stringify(profileRow), 'meta.name=', user.user_metadata?.name, 'resolved=', JSON.stringify(name), 'err=', profileErr?.message);
           // Incomplete sign-up: email verified but name/password not yet set
           if (!name) { set({ profileLoaded: true }); return; }
 
@@ -137,6 +147,7 @@ export const useStore = create<EVNavigatorState>((set, get) => ({
             email:     user.email!,
             createdAt: new Date().toISOString(),
           };
+          console.log('[AUTH] ⚠️  SETTING PROFILE → main app', name);
           set({ profile, profileLoaded: true });
 
           const [vehicle, sessions] = await Promise.all([

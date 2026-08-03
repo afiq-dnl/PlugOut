@@ -254,14 +254,19 @@ export function AuthScreen() {
     if (!name.trim())        { setError('Please enter your name'); return; }
     if (password.length < 6) { setError('Password must be at least 6 characters'); return; }
     setLoading(true);
+    console.log('[PROFILE] handleCompleteProfile start, setting onboardingActive=true');
     // Guard BEFORE updateUser so the auth listener can't auto-login mid-onboarding
     setOnboardingActive(true);
     try {
+      console.log('[PROFILE] calling completeSignUp...');
       const user = await completeSignUp(password, name.trim());
+      console.log('[PROFILE] completeSignUp done, calling setStep(2)');
       setPendingProfile({ id: user.id, name: user.name, email: user.email });
       setEvStep('count'); setEvCount(1); setEvCurrentIdx(0); setEvSelections([]); setEvActiveBrand(null);
       setStep(2);
+      console.log('[PROFILE] setStep(2) called ✓');
     } catch (e: any) {
+      console.log('[PROFILE] completeSignUp error:', e?.message);
       setOnboardingActive(false);
       setError(e?.message ?? 'Something went wrong. Please try again.');
     } finally { setLoading(false); }

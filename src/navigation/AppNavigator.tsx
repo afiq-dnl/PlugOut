@@ -38,6 +38,7 @@ export function AppNavigator() {
 
   const profile         = useStore(s => s.profile);
   const profileLoaded   = useStore(s => s.profileLoaded);
+  const onboardingActive = useStore(s => s.onboardingActive);
   const loadProfile              = useStore(s => s.loadProfile);
   const loadBatteryPct           = useStore(s => s.loadBatteryPct);
   const loadThemePref            = useStore(s => s.loadThemePref);
@@ -104,7 +105,9 @@ export function AppNavigator() {
 
   if (showReset) return <ResetPasswordScreen onDone={() => setShowReset(false)} />;
 
-  if (!profile) return <AuthScreen />;
+  // Keep AuthScreen visible if profile was set by a race-condition auth event
+  // while the sign-up questionnaire (step 2) is still in progress.
+  if (!profile || onboardingActive) return <AuthScreen />;
 
   function renderTab() {
     switch (activeTab) {
