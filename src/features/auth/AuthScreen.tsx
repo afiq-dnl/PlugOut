@@ -8,7 +8,7 @@ import {
   signIn, requestPasswordReset,
   sendEmailOtp, verifyEmailOtp, completeSignUp, saveVehicles,
 } from '../../core/services/authService';
-import { useStore } from '../../core/store';
+import { useStore, setOnboardingActive } from '../../core/store';
 import { uuidv4 } from '../../core/utils';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
 import { MALAYSIAN_EVS, EVBrand, EVModelSpec } from '../../core/data/malaysianEVs';
@@ -254,12 +254,15 @@ export function AuthScreen() {
     if (!name.trim())        { setError('Please enter your name'); return; }
     if (password.length < 6) { setError('Password must be at least 6 characters'); return; }
     setLoading(true);
+    // Guard BEFORE updateUser so the auth listener can't auto-login mid-onboarding
+    setOnboardingActive(true);
     try {
       const user = await completeSignUp(password, name.trim());
       setPendingProfile({ id: user.id, name: user.name, email: user.email });
       setEvStep('count'); setEvCount(1); setEvCurrentIdx(0); setEvSelections([]); setEvActiveBrand(null);
       setStep(2);
     } catch (e: any) {
+      setOnboardingActive(false);
       setError(e?.message ?? 'Something went wrong. Please try again.');
     } finally { setLoading(false); }
   }
@@ -285,6 +288,7 @@ export function AuthScreen() {
         });
         setBatteryPct(80);
       }
+      setOnboardingActive(false);
       setProfile({ id: pendingProfile.id, name: pendingProfile.name, email: pendingProfile.email, createdAt: new Date().toISOString() });
     } catch (e: any) {
       setError(e?.message ?? 'Could not save vehicles. Please try again.');
@@ -293,6 +297,7 @@ export function AuthScreen() {
 
   function handleSkipVehicles() {
     if (!pendingProfile) return;
+    setOnboardingActive(false);
     setProfile({ id: pendingProfile.id, name: pendingProfile.name, email: pendingProfile.email, createdAt: new Date().toISOString() });
   }
 

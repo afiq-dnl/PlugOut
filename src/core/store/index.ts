@@ -9,6 +9,11 @@ import { fetchVehicle, saveVehicle, saveChargingSession, fetchChargingSessions }
 import { loadDriverProfile, DriverProfile, DEFAULT_PROFILE } from '../services/drivingTelemetry';
 import { logger } from '../logger';
 
+// Prevents the auth state change listener from auto-logging in while the
+// sign-up onboarding questionnaire is still in progress.
+let _onboardingActive = false;
+export function setOnboardingActive(v: boolean) { _onboardingActive = v; }
+
 const BATTERY_PCT_KEY = '@ev_navigator/battery_pct';
 const THEME_PREF_KEY  = '@ev_navigator/theme_pref';
 
@@ -102,6 +107,9 @@ export const useStore = create<EVNavigatorState>((set, get) => ({
 
   loadProfile: async () => {
     supabase.auth.onAuthStateChange(async (event, session) => {
+      // Don't auto-login while the sign-up questionnaire is in progress —
+      // the screen will call setProfile explicitly once onboarding finishes.
+      if (_onboardingActive) { set({ profileLoaded: true }); return; }
       try {
         if (session?.user) {
           const user = session.user;
