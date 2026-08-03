@@ -163,4 +163,57 @@ export const MALAYSIAN_EVS: EVBrand[] = [
       { model: 'Omoda E5', year: 2024, batteryKwh: 61, rangeKm: 430, maxChargeKw: 80, connectors: ['CCS'] },
     ],
   },
+  {
+    make: 'Proton', color: '#003DA6',
+    models: [
+      { model: 'eMas 7',       year: 2024, batteryKwh: 66.8, rangeKm: 480, maxChargeKw: 150, connectors: ['CCS'] },
+      { model: 'eMas 5',       year: 2025, batteryKwh: 49,   rangeKm: 360, maxChargeKw: 80,  connectors: ['CCS'] },
+    ],
+  },
+  {
+    make: 'Volkswagen', color: '#151F6D',
+    models: [
+      { model: 'ID.4 Pro',     year: 2022, batteryKwh: 82,   rangeKm: 491, maxChargeKw: 135, connectors: ['CCS'] },
+      { model: 'ID.3 Pro',     year: 2023, batteryKwh: 77,   rangeKm: 422, maxChargeKw: 135, connectors: ['CCS'] },
+    ],
+  },
+  {
+    make: 'Honda', color: '#CC0000',
+    models: [
+      { model: 'e:Ny1',        year: 2024, batteryKwh: 68.8, rangeKm: 412, maxChargeKw: 100, connectors: ['CCS'] },
+    ],
+  },
+  {
+    make: 'Toyota', color: '#EB0A1E',
+    models: [
+      { model: 'bZ4X',         year: 2023, batteryKwh: 71.4, rangeKm: 460, maxChargeKw: 150, connectors: ['CCS'] },
+    ],
+  },
+  {
+    make: 'Lexus', color: '#1A1A1A',
+    models: [
+      { model: 'RZ 450e',      year: 2023, batteryKwh: 71.4, rangeKm: 440, maxChargeKw: 150, connectors: ['CCS'] },
+      { model: 'UX 300e',      year: 2021, batteryKwh: 72.8, rangeKm: 450, maxChargeKw: 50,  connectors: ['CCS'] },
+    ],
+  },
+  {
+    make: 'Polestar', color: '#0A0A0A',
+    models: [
+      { model: 'Polestar 2',   year: 2021, batteryKwh: 82,   rangeKm: 474, maxChargeKw: 205, connectors: ['CCS'] },
+      { model: 'Polestar 3',   year: 2024, batteryKwh: 111,  rangeKm: 610, maxChargeKw: 250, connectors: ['CCS'] },
+    ],
+  },
+  {
+    make: 'Nissan', color: '#C3002F',
+    models: [
+      { model: 'Leaf e+',      year: 2019, batteryKwh: 62,   rangeKm: 385, maxChargeKw: 100, connectors: ['CHAdeMO'] },
+      { model: 'Ariya',        year: 2023, batteryKwh: 91,   rangeKm: 517, maxChargeKw: 130, connectors: ['CCS'] },
+    ],
+  },
+  {
+    make: 'Jaguar', color: '#006B54',
+    models: [
+      { model: 'I-PACE',       year: 2021, batteryKwh: 90,   rangeKm: 446, maxChargeKw: 100, connectors: ['CCS'] },
+    ],
+  },
 ];

@@ -73,6 +73,35 @@ export async function signOut(): Promise<void> {
   if (error) logger.error('signOut error', error);
 }
 
+// ── Vehicles ──────────────────────────────────────────────────────────────────
+
+export interface VehicleInput {
+  make: string;
+  model: string;
+  year: number;
+  batteryCapacityKwh: number;
+  rangeKm: number;
+  maxChargeRateKw: number;
+  connectorTypes: string[];
+  efficiencyKwhPer100km?: number;
+}
+
+export async function saveVehicles(userId: string, vehicles: VehicleInput[]): Promise<void> {
+  const rows = vehicles.map(v => ({
+    user_id:                  userId,
+    make:                     v.make,
+    model:                    v.model,
+    year:                     v.year,
+    battery_capacity_kwh:     v.batteryCapacityKwh,
+    range_km:                 v.rangeKm,
+    max_charge_rate_kw:       v.maxChargeRateKw,
+    connector_types:          v.connectorTypes,
+    efficiency_kwh_per_100km: v.efficiencyKwhPer100km,
+  }));
+  const { error } = await supabase.from('vehicles').insert(rows);
+  if (error) throw error;
+}
+
 export async function getSession(): Promise<AuthUser | null> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.user) return null;

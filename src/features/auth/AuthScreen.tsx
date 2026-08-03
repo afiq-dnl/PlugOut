@@ -6,19 +6,21 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   signIn, requestPasswordReset,
-  sendEmailOtp, verifyEmailOtp, completeSignUp,
+  sendEmailOtp, verifyEmailOtp, completeSignUp, saveVehicles,
 } from '../../core/services/authService';
 import { useStore } from '../../core/store';
-import { ConnectorType, EVVehicle } from '../../core/types';
 import { uuidv4 } from '../../core/utils';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
 import { MALAYSIAN_EVS, EVBrand, EVModelSpec } from '../../core/data/malaysianEVs';
 import type { ColorSet } from '../../theme/themes';
 
-const CONNECTOR_OPTIONS: ConnectorType[] = ['CCS', 'Type2', 'CHAdeMO'];
-type VPickerStep = 'brand' | 'model' | 'details';
-type SignupStep  = 'email' | 'otp' | 'profile';
-type Mode        = 'choice' | 'login' | 'signup' | 'forgot';
+type EvStep    = 'count' | 'pick_brand' | 'pick_model' | 'summary';
+type SignupStep = 'email' | 'otp' | 'profile';
+type Mode      = 'choice' | 'login' | 'signup' | 'forgot';
+
+interface EvSelection {
+  make: string; model: string; brandColor: string; spec: EVModelSpec;
+}
 
 // ─── Shared field ─────────────────────────────────────────────────────────────
 
@@ -136,14 +138,12 @@ export function AuthScreen() {
   const [error,     setError]     = useState('');
   const [resetSent, setResetSent] = useState(false);
 
-  // Step 2 — vehicle picker
-  const [vPickerStep, setVPickerStep] = useState<VPickerStep>('brand');
-  const [vBrand,      setVBrand]      = useState<EVBrand | null>(null);
-  const [vSpec,       setVSpec]       = useState<EVModelSpec | null>(null);
-  const [vYear,       setVYear]       = useState('');
-  const [vColor,      setVColor]      = useState('');
-  const [vBatteryPct, setVBatteryPct] = useState('80');
-  const [vConnectors, setVConnectors] = useState<ConnectorType[]>(['CCS']);
+  // Step 2 — EV fleet questionnaire
+  const [evStep,        setEvStep]        = useState<EvStep>('count');
+  const [evCount,       setEvCount]       = useState(1);
+  const [evCurrentIdx,  setEvCurrentIdx]  = useState(0);
+  const [evSelections,  setEvSelections]  = useState<EvSelection[]>([]);
+  const [evActiveBrand, setEvActiveBrand] = useState<EVBrand | null>(null);
 
   const [pendingProfile, setPendingProfile] = useState<{
     id: string; name: string; email: string;
@@ -163,14 +163,33 @@ export function AuthScreen() {
 
   function goToChoice() { setMode('choice'); setError(''); }
 
-  function toggleConnector(c: ConnectorType) {
-    setVConnectors(prev => prev.includes(c) ? prev.filter(x => x !== c) : [...prev, c]);
+  function pickEvBrand(b: EVBrand) { setEvActiveBrand(b); setEvStep('pick_model'); }
+
+  function pickEvModel(m: EVModelSpec) {
+    if (!evActiveBrand) return;
+    const sel: EvSelection = { make: evActiveBrand.make, model: m.model, brandColor: evActiveBrand.color, spec: m };
+    const updated = [...evSelections, sel];
+    setEvSelections(updated);
+    setEvActiveBrand(null);
+    if (evCurrentIdx + 1 < evCount) {
+      setEvCurrentIdx(i => i + 1);
+      setEvStep('pick_brand');
+    } else {
+      setEvStep('summary');
+    }
   }
 
-  function pickVBrand(b: EVBrand) { setVBrand(b); setVPickerStep('model'); }
-  function pickVModel(m: EVModelSpec) {
-    setVSpec(m); setVYear(String(m.year)); setVConnectors([...m.connectors]);
-    setVPickerStep('details');
+  function goBackInEv() {
+    if (evStep === 'pick_model') {
+      setEvActiveBrand(null); setEvStep('pick_brand');
+    } else if (evStep === 'pick_brand') {
+      if (evCurrentIdx === 0) { setEvStep('count'); }
+      else { setEvSelections(p => p.slice(0, -1)); setEvCurrentIdx(i => i - 1); }
+    } else if (evStep === 'summary') {
+      setEvSelections(p => p.slice(0, -1));
+      setEvCurrentIdx(evCount - 1);
+      setEvStep('pick_brand');
+    }
   }
 
   // ── Login ─────────────────────────────────────────────────────────────────
@@ -238,125 +257,182 @@ export function AuthScreen() {
     try {
       const user = await completeSignUp(password, name.trim());
       setPendingProfile({ id: user.id, name: user.name, email: user.email });
+      setEvStep('count'); setEvCount(1); setEvCurrentIdx(0); setEvSelections([]); setEvActiveBrand(null);
       setStep(2);
     } catch (e: any) {
       setError(e?.message ?? 'Something went wrong. Please try again.');
     } finally { setLoading(false); }
   }
 
-  function finishOnboarding(withVehicle?: { vehicle: EVVehicle; pct: number }) {
+  async function handleSaveVehicles() {
     if (!pendingProfile) return;
-    if (withVehicle) { setVehicle(withVehicle.vehicle); setBatteryPct(withVehicle.pct); }
+    setLoading(true); setError('');
+    try {
+      if (evSelections.length > 0) {
+        await saveVehicles(pendingProfile.id, evSelections.map(ev => ({
+          make: ev.make, model: ev.model, year: ev.spec.year,
+          batteryCapacityKwh: ev.spec.batteryKwh, rangeKm: ev.spec.rangeKm,
+          maxChargeRateKw: ev.spec.maxChargeKw, connectorTypes: ev.spec.connectors,
+          efficiencyKwhPer100km: Math.round((ev.spec.batteryKwh / ev.spec.rangeKm) * 100 * 10) / 10,
+        })));
+        const first = evSelections[0];
+        setVehicle({
+          id: uuidv4(), make: first.make, model: first.model, year: first.spec.year,
+          batteryCapacityKwh: first.spec.batteryKwh, rangeKm: first.spec.rangeKm,
+          connectorTypes: first.spec.connectors,
+          efficiencyKwhPer100km: Math.round((first.spec.batteryKwh / first.spec.rangeKm) * 100 * 10) / 10,
+          maxChargeRateKw: first.spec.maxChargeKw, lastChargedAt: new Date().toISOString(),
+        });
+        setBatteryPct(80);
+      }
+      setProfile({ id: pendingProfile.id, name: pendingProfile.name, email: pendingProfile.email, createdAt: new Date().toISOString() });
+    } catch (e: any) {
+      setError(e?.message ?? 'Could not save vehicles. Please try again.');
+    } finally { setLoading(false); }
+  }
+
+  function handleSkipVehicles() {
+    if (!pendingProfile) return;
     setProfile({ id: pendingProfile.id, name: pendingProfile.name, email: pendingProfile.email, createdAt: new Date().toISOString() });
   }
 
-  function handleVehicleSubmit() {
-    if (!pendingProfile || !vBrand || !vSpec) return;
-    const pct = Math.min(100, Math.max(0, parseFloat(vBatteryPct) || 80));
-    const vehicle: EVVehicle = {
-      id:                    uuidv4(),
-      make:                  vBrand.make,
-      model:                 vSpec.model,
-      year:                  parseInt(vYear, 10) || vSpec.year,
-      color:                 vColor.trim() || undefined,
-      batteryCapacityKwh:    vSpec.batteryKwh,
-      rangeKm:               vSpec.rangeKm,
-      efficiencyKwhPer100km: Math.round((vSpec.batteryKwh / vSpec.rangeKm) * 100 * 10) / 10,
-      maxChargeRateKw:       vSpec.maxChargeKw,
-      connectorTypes:        vConnectors.length ? vConnectors : vSpec.connectors,
-      lastChargedAt:         new Date().toISOString(),
-    };
-    finishOnboarding({ vehicle, pct });
-  }
-
-  function handleSkipVehicle() { finishOnboarding(); }
-
-  // ── Step 2: Vehicle picker ────────────────────────────────────────────────
+  // ── Step 2: EV fleet questionnaire ──────────────────────────────────────────
 
   if (step === 2) {
-    const title = vPickerStep === 'brand' ? 'Select your EV brand'
-      : vPickerStep === 'model' ? `${vBrand?.make} models`
-      : 'Confirm your vehicle';
 
-    return (
+    // ── Count screen ────────────────────────────────────────────────────────
+    if (evStep === 'count') return (
       <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <View style={a.logoWrap}>
-            <View style={a.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.green} /></View>
-            <Text style={a.logoTitle}>Your EV</Text>
-            <Text style={a.logoSub}>Pick your vehicle for accurate range & route planning</Text>
+            <View style={a.logoIcon}><MaterialCommunityIcons name="car-electric" size={32} color={C.green} /></View>
+            <Text style={a.logoTitle}>Your EV Fleet</Text>
+            <Text style={a.logoSub}>Let's set up your electric vehicle profile</Text>
           </View>
           <View style={a.card}>
-            <View style={a.step2Header}>
-              {vPickerStep !== 'brand' && (
-                <TouchableOpacity onPress={() => setVPickerStep(vPickerStep === 'model' ? 'brand' : 'model')} style={a.iconBtn}>
-                  <MaterialCommunityIcons name="arrow-left" size={16} color={C.textMuted} />
-                </TouchableOpacity>
-              )}
-              <Text style={a.cardTitle}>{title}</Text>
+            <Text style={a.cardTitle}>How many EVs do you own?</Text>
+            <Text style={a.cardSub}>We'll add a profile for each one</Text>
+            <View style={a.stepper}>
+              <TouchableOpacity
+                style={[a.stepperBtn, evCount <= 1 && a.stepperBtnDisabled]}
+                onPress={() => setEvCount(c => Math.max(1, c - 1))}
+                disabled={evCount <= 1} activeOpacity={0.75}
+              >
+                <MaterialCommunityIcons name="minus" size={22} color={evCount <= 1 ? C.textMuted : C.text} />
+              </TouchableOpacity>
+              <Text style={a.stepperVal}>{evCount}</Text>
+              <TouchableOpacity
+                style={[a.stepperBtn, evCount >= 10 && a.stepperBtnDisabled]}
+                onPress={() => setEvCount(c => Math.min(10, c + 1))}
+                disabled={evCount >= 10} activeOpacity={0.75}
+              >
+                <MaterialCommunityIcons name="plus" size={22} color={evCount >= 10 ? C.textMuted : C.text} />
+              </TouchableOpacity>
             </View>
-            <Text style={a.cardSub}>Step 4 of 4 — you can update this later in Profile</Text>
+            <TouchableOpacity
+              style={a.primaryBtn}
+              onPress={() => { setEvCurrentIdx(0); setEvStep('pick_brand'); }}
+              activeOpacity={0.85}
+            >
+              <MaterialCommunityIcons name="arrow-right" size={16} color={C.onAccent} />
+              <Text style={a.primaryBtnTxt}>Next</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={handleSkipVehicles} style={{ marginTop: 4 }}>
+              <Text style={a.linkTxt}>Skip for now</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    );
 
-            {vPickerStep === 'brand' && (
-              <View style={a.brandGrid}>
-                {MALAYSIAN_EVS.map(b => (
-                  <TouchableOpacity key={b.make} style={a.brandCard} onPress={() => pickVBrand(b)} activeOpacity={0.75}>
-                    <View style={[a.brandDot, { backgroundColor: b.color + '33', borderColor: b.color + '55' }]}>
-                      <Text style={[a.brandInitial, { color: b.color }]}>{b.make.slice(0, 3).toUpperCase()}</Text>
-                    </View>
-                    <Text style={a.brandName}>{b.make}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
+    // ── Brand picker ─────────────────────────────────────────────────────────
+    if (evStep === 'pick_brand') return (
+      <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
+          <BackRow onPress={goBackInEv} label={evCurrentIdx === 0 ? 'Back' : `Vehicle ${evCurrentIdx} of ${evCount}`} />
+          <View style={a.logoWrap}>
+            <View style={a.logoIcon}><MaterialCommunityIcons name="car-electric" size={32} color={C.green} /></View>
+            <Text style={a.logoTitle}>Select EV Brand</Text>
+            <Text style={a.logoSub}>Vehicle {evCurrentIdx + 1} of {evCount}</Text>
+          </View>
+          <View style={a.card}>
+            <View style={a.brandGrid}>
+              {MALAYSIAN_EVS.map(b => (
+                <TouchableOpacity key={b.make} style={a.brandCard} onPress={() => pickEvBrand(b)} activeOpacity={0.75}>
+                  <View style={[a.brandDot, { backgroundColor: b.color + '33', borderColor: b.color + '55' }]}>
+                    <Text style={[a.brandInitial, { color: b.color }]}>{b.make.slice(0, 3).toUpperCase()}</Text>
+                  </View>
+                  <Text style={a.brandName}>{b.make}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    );
 
-            {vPickerStep === 'model' && vBrand && vBrand.models.map(mdl => (
-              <TouchableOpacity key={mdl.model} style={a.modelRow} onPress={() => pickVModel(mdl)} activeOpacity={0.75}>
+    // ── Model picker ─────────────────────────────────────────────────────────
+    if (evStep === 'pick_model' && evActiveBrand) return (
+      <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
+          <BackRow onPress={goBackInEv} label={evActiveBrand.make} />
+          <View style={a.logoWrap}>
+            <View style={[a.logoIcon, { backgroundColor: evActiveBrand.color + '22', borderColor: evActiveBrand.color + '44' }]}>
+              <Text style={{ fontSize: 18, fontWeight: '900', color: evActiveBrand.color }}>
+                {evActiveBrand.make.slice(0, 3).toUpperCase()}
+              </Text>
+            </View>
+            <Text style={a.logoTitle}>{evActiveBrand.make}</Text>
+            <Text style={a.logoSub}>Vehicle {evCurrentIdx + 1} of {evCount} · Select a model</Text>
+          </View>
+          <View style={a.card}>
+            {evActiveBrand.models.map(mdl => (
+              <TouchableOpacity key={mdl.model} style={a.modelRow} onPress={() => pickEvModel(mdl)} activeOpacity={0.75}>
                 <View style={{ flex: 1 }}>
                   <Text style={a.modelName}>{mdl.model}</Text>
-                  <Text style={a.modelMeta}>{mdl.batteryKwh} kWh · {mdl.rangeKm} km · {mdl.maxChargeKw} kW</Text>
+                  <Text style={a.modelMeta}>{mdl.batteryKwh} kWh · {mdl.rangeKm} km range · {mdl.maxChargeKw} kW max</Text>
                 </View>
                 <MaterialCommunityIcons name="chevron-right" size={16} color={C.textMuted} />
               </TouchableOpacity>
             ))}
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    );
 
-            {vPickerStep === 'details' && vBrand && vSpec && (<>
-              <View style={[a.summaryChip, { borderColor: vBrand.color + '55', backgroundColor: vBrand.color + '18' }]}>
-                <View style={[a.summaryDot, { backgroundColor: vBrand.color }]} />
-                <Text style={[a.summaryTxt, { color: vBrand.color }]}>{vBrand.make} {vSpec.model}</Text>
-                <TouchableOpacity onPress={() => setVPickerStep('brand')}>
-                  <Text style={a.changeTxt}>Change</Text>
-                </TouchableOpacity>
-              </View>
-              <View style={a.specsRow}>
-                <View style={a.specBox}><Text style={a.specVal}>{vSpec.batteryKwh}</Text><Text style={a.specLbl}>kWh</Text></View>
-                <View style={a.specBox}><Text style={a.specVal}>{vSpec.rangeKm}</Text><Text style={a.specLbl}>km range</Text></View>
-                <View style={a.specBox}><Text style={a.specVal}>{vSpec.maxChargeKw}</Text><Text style={a.specLbl}>kW max</Text></View>
-              </View>
-              <View style={a.row}>
-                <View style={{ flex: 1 }}>
-                  <Field icon="calendar" placeholder="Year" value={vYear} onChange={setVYear} keyboardType="number-pad" />
+    // ── Summary ──────────────────────────────────────────────────────────────
+    return (
+      <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
+          <BackRow onPress={goBackInEv} />
+          <View style={a.logoWrap}>
+            <View style={a.logoIcon}><MaterialCommunityIcons name="car-electric" size={32} color={C.green} /></View>
+            <Text style={a.logoTitle}>Your EV Fleet</Text>
+            <Text style={a.logoSub}>{evSelections.length} vehicle{evSelections.length !== 1 ? 's' : ''} selected</Text>
+          </View>
+          <View style={a.card}>
+            <Text style={a.cardTitle}>Confirm your vehicles</Text>
+            <Text style={a.cardSub}>These will be saved to your profile</Text>
+            {evSelections.map((ev, i) => (
+              <View key={i} style={a.evCarCard}>
+                <View style={[a.brandDot, { backgroundColor: ev.brandColor + '33', borderColor: ev.brandColor + '55', width: 44, height: 44, borderRadius: 12 }]}>
+                  <Text style={[a.brandInitial, { color: ev.brandColor }]}>{ev.make.slice(0, 3).toUpperCase()}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Field icon="droplet" placeholder="Color (optional)" value={vColor} onChange={setVColor} />
+                  <Text style={a.evCarName}>{ev.make} {ev.model}</Text>
+                  <Text style={a.evCarMeta}>{ev.spec.batteryKwh} kWh · {ev.spec.rangeKm} km range · {ev.spec.maxChargeKw} kW</Text>
                 </View>
+                <MaterialCommunityIcons name="check-circle" size={16} color={C.green} />
               </View>
-              <Field icon="percent" placeholder="Current battery % (e.g. 80)" value={vBatteryPct} onChange={setVBatteryPct} keyboardType="number-pad" />
-              <Text style={a.fieldLabel}>Connector Type(s)</Text>
-              <View style={a.chips}>
-                {CONNECTOR_OPTIONS.map(c => (
-                  <TouchableOpacity key={c} style={[a.chip, vConnectors.includes(c) && a.chipActive]} onPress={() => toggleConnector(c)}>
-                    <Text style={[a.chipTxt, vConnectors.includes(c) && a.chipTxtActive]}>{c}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-              <TouchableOpacity style={a.primaryBtn} onPress={handleVehicleSubmit} activeOpacity={0.85}>
-                <MaterialCommunityIcons name="check-circle" size={16} color={C.onAccent} />
-                <Text style={a.primaryBtnTxt}>Save & Continue</Text>
-              </TouchableOpacity>
-            </>)}
-
-            <TouchableOpacity onPress={handleSkipVehicle} style={{ marginTop: 4 }}>
+            ))}
+            {error ? <ErrorBox message={error} /> : null}
+            <TouchableOpacity style={[a.primaryBtn, loading && a.btnDisabled]} onPress={handleSaveVehicles} activeOpacity={0.85} disabled={loading}>
+              {loading
+                ? <ActivityIndicator color={C.onAccent} size="small" />
+                : <><MaterialCommunityIcons name="check-circle" size={16} color={C.onAccent} /><Text style={a.primaryBtnTxt}>Save & Enter App</Text></>
+              }
+            </TouchableOpacity>
+            <TouchableOpacity onPress={handleSkipVehicles} style={{ marginTop: 4 }}>
               <Text style={a.linkTxt}>Skip for now</Text>
             </TouchableOpacity>
           </View>
@@ -681,31 +757,21 @@ function makeStyles(C: ColorSet) {
     errorBox:  { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.red + '18', borderRadius: 8, padding: 10, borderWidth: 1, borderColor: C.red + '30' },
     errorText: { fontSize: 12, color: C.red, flex: 1 },
 
-    // ── Step 2 vehicle picker ──────────────────────────────────────────────
-    row:        { flexDirection: 'row', gap: 10 },
-    fieldLabel: { fontSize: 12, fontWeight: '600', color: C.textSub, marginBottom: -6 },
-    chips:      { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-    chip:       { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
-    chipActive: { backgroundColor: C.green, borderColor: C.green },
-    chipTxt:    { fontSize: 13, fontWeight: '600', color: C.textSub },
-    chipTxtActive: { color: C.onAccent },
-    step2Header:  { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    iconBtn:      { width: 30, height: 30, borderRadius: 8, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
-    brandGrid:    { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
-    brandCard:    { width: '29%', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 10, alignItems: 'center', gap: 5 },
-    brandDot:     { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-    brandInitial: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
-    brandName:    { fontSize: 10, fontWeight: '700', color: C.text, textAlign: 'center' },
-    modelRow:     { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12 },
-    modelName:    { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 2 },
-    modelMeta:    { fontSize: 11, color: C.textMuted },
-    summaryChip:  { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
-    summaryDot:   { width: 8, height: 8, borderRadius: 4 },
-    summaryTxt:   { flex: 1, fontSize: 13, fontWeight: '700' },
-    changeTxt:    { fontSize: 12, color: C.textMuted, fontWeight: '600' },
-    specsRow:     { flexDirection: 'row', gap: 8 },
-    specBox:      { flex: 1, backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, borderColor: C.border, padding: 10, alignItems: 'center' },
-    specVal:      { fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 2 },
-    specLbl:      { fontSize: 10, color: C.textMuted },
+    // ── Step 2 EV fleet questionnaire ─────────────────────────────────────────
+    stepper:           { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 28, paddingVertical: 12 },
+    stepperBtn:        { width: 48, height: 48, borderRadius: 24, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
+    stepperBtnDisabled:{ opacity: 0.35 },
+    stepperVal:        { fontSize: 44, fontWeight: '900', color: C.text, minWidth: 60, textAlign: 'center' },
+    brandGrid:         { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+    brandCard:         { width: '29%', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 10, alignItems: 'center', gap: 5 },
+    brandDot:          { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+    brandInitial:      { fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
+    brandName:         { fontSize: 10, fontWeight: '700', color: C.text, textAlign: 'center' },
+    modelRow:          { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12 },
+    modelName:         { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 2 },
+    modelMeta:         { fontSize: 11, color: C.textMuted },
+    evCarCard:         { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12 },
+    evCarName:         { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 2 },
+    evCarMeta:         { fontSize: 11, color: C.textMuted },
   });
 }
