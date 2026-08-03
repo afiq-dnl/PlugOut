@@ -65,6 +65,42 @@ export async function updatePassword(newPassword: string): Promise<void> {
   if (error) throw error;
 }
 
+// ── Phone OTP sign-up flow ────────────────────────────────────────────────────
+
+export function normalizePhone(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.startsWith('60')) return `+${digits}`;
+  if (digits.startsWith('0'))  return `+6${digits}`;
+  return `+60${digits}`;
+}
+
+export async function sendPhoneOtp(phone: string): Promise<void> {
+  const { error } = await supabase.auth.signInWithOtp({ phone });
+  if (error) throw error;
+}
+
+export async function verifyPhoneOtp(phone: string, token: string): Promise<{ id: string }> {
+  const { data, error } = await supabase.auth.verifyOtp({ phone, token, type: 'sms' });
+  if (error) throw error;
+  if (!data.user) throw new Error('Verification failed');
+  return { id: data.user.id };
+}
+
+export async function completePhoneSignUp(
+  email: string,
+  password: string,
+  name: string,
+): Promise<AuthUser> {
+  const { data, error } = await supabase.auth.updateUser({
+    email,
+    password,
+    data: { name },
+  });
+  if (error) throw error;
+  if (!data.user) throw new Error('Profile update failed');
+  return { id: data.user.id, email, name };
+}
+
 export async function signOut(): Promise<void> {
   const { error } = await supabase.auth.signOut();
   if (error) logger.error('signOut error', error);
@@ -74,6 +110,9 @@ export async function getSession(): Promise<AuthUser | null> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.user) return null;
 
+  // Phone-only session — user didn't finish profile step, force them to redo sign-up
+  if (!session.user.email) return null;
+
   const { data: profile } = await supabase
     .from('profiles')
     .select('name')
@@ -82,7 +121,7 @@ export async function getSession(): Promise<AuthUser | null> {
 
   return {
     id:    session.user.id,
-    email: session.user.email!,
-    name:  profile?.name ?? '',
+    email: session.user.email,
+    name:  profile?.name ?? session.user.user_metadata?.name ?? '',
   };
 }
