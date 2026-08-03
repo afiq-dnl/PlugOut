@@ -14,6 +14,10 @@ import { logger } from '../logger';
 let _onboardingActive = false;
 export function setOnboardingActive(v: boolean) { _onboardingActive = v; }
 
+// Stored so we can unsubscribe the old listener before registering a new one
+// on hot-reload — prevents stale handlers from firing alongside fixed ones.
+let _authUnsub: (() => void) | null = null;
+
 const BATTERY_PCT_KEY = '@ev_navigator/battery_pct';
 const THEME_PREF_KEY  = '@ev_navigator/theme_pref';
 
@@ -106,7 +110,11 @@ export const useStore = create<EVNavigatorState>((set, get) => ({
   },
 
   loadProfile: async () => {
-    supabase.auth.onAuthStateChange(async (event, session) => {
+    // Tear down any previous subscription before registering a new one.
+    // Without this, Metro hot-reload accumulates stale listeners that still
+    // fire with old (unfixed) closure code even after the module is updated.
+    if (_authUnsub) { _authUnsub(); _authUnsub = null; }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       // Don't auto-login while the sign-up questionnaire is in progress —
       // the screen will call setProfile explicitly once onboarding finishes.
       if (_onboardingActive) { set({ profileLoaded: true }); return; }
@@ -152,6 +160,7 @@ export const useStore = create<EVNavigatorState>((set, get) => ({
         set({ profileLoaded: true });
       }
     });
+    _authUnsub = () => subscription.unsubscribe();
   },
 
   signOut: async () => {
