@@ -111,14 +111,36 @@ export function NavigationScreen() {
   const [routeSteps,          setRouteSteps]          = useState<RouteStep[]>([]);
   const [currentStepIdx,      setCurrentStepIdx]      = useState(0);
   const [routeAvgSpeedKmh,    setRouteAvgSpeedKmh]    = useState(50);
+  const [remainingRoute,      setRemainingRoute]      = useState<Coordinates[]>([]);
+  const [isRerouting,         setIsRerouting]         = useState(false);
 
   const searchTimeout  = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevLocRef     = useRef<{ loc: typeof userLocation; ts: number } | null>(null);
+  const offRouteCountRef  = useRef(0);
+  const lastRerouteRef    = useRef(0);
+  const rerouteRef        = useRef<() => Promise<void>>();
 
   const origin: Coordinates = customOrigin?.coordinates ?? userLocation ?? {
     latitude:  DEFAULT_REGION.latitude,
     longitude: DEFAULT_REGION.longitude,
   };
+
+  // Keep rerouteRef current so the trail-trim effect can call it without stale closures
+  rerouteRef.current = async () => {
+    if (!destination || !userLocation || isRerouting) return;
+    setIsRerouting(true);
+    try {
+      const waypoints = chargeStopIncluded && analysis?.suggestion
+        ? [analysis.suggestion.charger.coordinates]
+        : [];
+      const route = await getRoute(userLocation, destination.coordinates, waypoints);
+      if (route?.geometry) setRouteLine(route.geometry);
+      if (route?.steps) { setRouteSteps(route.steps); setCurrentStepIdx(0); }
+    } catch {} finally { setIsRerouting(false); }
+  };
+
+  // Sync remainingRoute whenever the full route changes
+  useEffect(() => { setRemainingRoute(routeLine); }, [routeLine]);
 
   useEffect(() => {
     if (!destination) return;
@@ -263,10 +285,45 @@ export function NavigationScreen() {
     prevLocRef.current = { loc: userLocation, ts: now };
   }, [userLocation, isNavigating]);
 
+  // Trim passed trail + detect off-route and auto-reroute
+  useEffect(() => {
+    if (!isNavigating || !userLocation || routeLine.length < 2) return;
+
+    // Find closest point on the full route
+    let minDist = Infinity;
+    let minIdx = 0;
+    for (let i = 0; i < routeLine.length; i++) {
+      const d = haversineKm(routeLine[i], userLocation);
+      if (d < minDist) { minDist = d; minIdx = i; }
+    }
+
+    // Trim everything the user has passed
+    const trimmed = routeLine.slice(minIdx);
+    if (trimmed.length >= 2) setRemainingRoute(trimmed);
+
+    // Off-route: > 80 m from nearest route point
+    if (minDist > 0.08) {
+      offRouteCountRef.current += 1;
+    } else {
+      offRouteCountRef.current = 0;
+    }
+
+    // Reroute after 3 consecutive off-route updates, throttled to once per 30 s
+    const now = Date.now();
+    if (offRouteCountRef.current >= 3 && now - lastRerouteRef.current > 30_000) {
+      lastRerouteRef.current = now;
+      offRouteCountRef.current = 0;
+      rerouteRef.current?.();
+    }
+  }, [userLocation, isNavigating]);
+
   function handleStartNavigation() {
     if (!destination) return;
     setCurrentStepIdx(0);
     setIsNavigating(true);
+    setRemainingRoute(routeLine);
+    offRouteCountRef.current = 0;
+    lastRerouteRef.current = 0;
     prevLocRef.current = null;
     const est = analysis ? analysis.durationMin : (etaMin ?? 10);
     const dist = analysis ? analysis.distanceKm : (distToDestKm ?? 1);
@@ -310,18 +367,19 @@ export function NavigationScreen() {
     }
   }
 
-  // GeoJSON LineString for the route polyline
+  // GeoJSON LineString — trimmed ahead-only during navigation
   const routeGeoJSON = React.useMemo(() => {
-    if (routeLine.length < 2) return null;
+    const coords = isNavigating && remainingRoute.length >= 2 ? remainingRoute : routeLine;
+    if (coords.length < 2) return null;
     return {
       type: 'Feature' as const,
       properties: {},
       geometry: {
         type: 'LineString' as const,
-        coordinates: routeLine.map(c => [c.longitude, c.latitude]),
+        coordinates: coords.map(c => [c.longitude, c.latitude]),
       },
     };
-  }, [routeLine]);
+  }, [routeLine, remainingRoute, isNavigating]);
 
   return (
     <View style={s.root}>
@@ -420,30 +478,43 @@ export function NavigationScreen() {
       </Mapbox.MapView>
 
       {/* Maneuver banner — shown only while navigating */}
-      {isNavigating && routeSteps.length > 0 && userLocation && (() => {
-        const step = routeSteps[currentStepIdx];
-        if (!step) return null;
-        const dist = haversineKm(userLocation, step.maneuverLocation);
-        return (
-          <SafeAreaView style={s.maneuverBanner} edges={['top']}>
+      {isNavigating && (
+        <SafeAreaView style={s.maneuverBanner} edges={['top']}>
+          {isRerouting ? (
             <View style={s.maneuverInner}>
-              <View style={s.maneuverIconWrap}>
-                <MaterialCommunityIcons name={getManeuverIcon(step)} size={34} color="#fff" />
+              <View style={[s.maneuverIconWrap, { backgroundColor: '#F59E0B' }]}>
+                <MaterialCommunityIcons name="navigation" size={28} color="#fff" />
               </View>
               <View style={s.maneuverInfo}>
-                <Text style={s.maneuverDist}>{fmtManeuverDist(dist)}</Text>
-                <Text style={s.maneuverStreet} numberOfLines={2}>{step.instruction}</Text>
+                <Text style={s.maneuverDist}>Rerouting…</Text>
+                <Text style={s.maneuverStreet}>Calculating a new route</Text>
               </View>
-              {routeSteps[currentStepIdx + 1] && (
-                <View style={s.maneuverNext}>
-                  <Text style={s.maneuverNextLabel}>Then</Text>
-                  <MaterialCommunityIcons name={getManeuverIcon(routeSteps[currentStepIdx + 1])} size={16} color="#8b8fa8" />
-                </View>
-              )}
+              <ActivityIndicator color="#F59E0B" />
             </View>
-          </SafeAreaView>
-        );
-      })()}
+          ) : routeSteps.length > 0 && userLocation && (() => {
+            const step = routeSteps[currentStepIdx];
+            if (!step) return null;
+            const dist = haversineKm(userLocation, step.maneuverLocation);
+            return (
+              <View style={s.maneuverInner}>
+                <View style={s.maneuverIconWrap}>
+                  <MaterialCommunityIcons name={getManeuverIcon(step)} size={34} color="#fff" />
+                </View>
+                <View style={s.maneuverInfo}>
+                  <Text style={s.maneuverDist}>{fmtManeuverDist(dist)}</Text>
+                  <Text style={s.maneuverStreet} numberOfLines={2}>{step.instruction}</Text>
+                </View>
+                {routeSteps[currentStepIdx + 1] && (
+                  <View style={s.maneuverNext}>
+                    <Text style={s.maneuverNextLabel}>Then</Text>
+                    <MaterialCommunityIcons name={getManeuverIcon(routeSteps[currentStepIdx + 1])} size={16} color="#8b8fa8" />
+                  </View>
+                )}
+              </View>
+            );
+          })()}
+        </SafeAreaView>
+      )}
 
       {/* Top panel — hidden while navigating */}
       <SafeAreaView style={[s.topPanel, isNavigating && { display: 'none' }]} edges={['top']}>
