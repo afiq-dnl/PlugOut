@@ -18,6 +18,7 @@ import type { ColorSet } from '../../theme/themes';
 const CONNECTOR_OPTIONS: ConnectorType[] = ['CCS', 'Type2', 'CHAdeMO'];
 type VPickerStep = 'brand' | 'model' | 'details';
 type SignupStep  = 'email' | 'otp' | 'profile';
+type Mode        = 'choice' | 'login' | 'signup' | 'forgot';
 
 // ─── Shared field ─────────────────────────────────────────────────────────────
 
@@ -96,6 +97,19 @@ function OtpBoxes({ value, onChange }: { value: string; onChange: (v: string) =>
   );
 }
 
+// ─── Back button row ──────────────────────────────────────────────────────────
+
+function BackRow({ onPress, label = 'Back' }: { onPress: () => void; label?: string }) {
+  const C = useThemeColors();
+  const a = React.useMemo(() => makeStyles(C), [C]);
+  return (
+    <TouchableOpacity onPress={onPress} style={a.backRow} activeOpacity={0.7}>
+      <MaterialCommunityIcons name="arrow-left" size={18} color={C.textMuted} />
+      <Text style={a.backTxt}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
 // ─── Main screen ──────────────────────────────────────────────────────────────
 
 export function AuthScreen() {
@@ -106,7 +120,7 @@ export function AuthScreen() {
   const setVehicle    = useStore(s => s.setVehicle);
   const setBatteryPct = useStore(s => s.setBatteryPct);
 
-  const [mode,       setMode]       = useState<'login' | 'signup' | 'forgot'>('login');
+  const [mode,       setMode]       = useState<Mode>('choice');
   const [step,       setStep]       = useState<1 | 2>(1);
   const [signupStep, setSignupStep] = useState<SignupStep>('email');
 
@@ -122,7 +136,7 @@ export function AuthScreen() {
   const [error,     setError]     = useState('');
   const [resetSent, setResetSent] = useState(false);
 
-  // Step 2 vehicle picker
+  // Step 2 — vehicle picker
   const [vPickerStep, setVPickerStep] = useState<VPickerStep>('brand');
   const [vBrand,      setVBrand]      = useState<EVBrand | null>(null);
   const [vSpec,       setVSpec]       = useState<EVModelSpec | null>(null);
@@ -146,6 +160,8 @@ export function AuthScreen() {
       });
     }, 1000);
   }
+
+  function goToChoice() { setMode('choice'); setError(''); }
 
   function toggleConnector(c: ConnectorType) {
     setVConnectors(prev => prev.includes(c) ? prev.filter(x => x !== c) : [...prev, c]);
@@ -258,7 +274,7 @@ export function AuthScreen() {
   // ── Step 2: Vehicle picker ────────────────────────────────────────────────
 
   if (step === 2) {
-    const step2Title = vPickerStep === 'brand' ? 'Select your EV brand'
+    const title = vPickerStep === 'brand' ? 'Select your EV brand'
       : vPickerStep === 'model' ? `${vBrand?.make} models`
       : 'Confirm your vehicle';
 
@@ -270,15 +286,14 @@ export function AuthScreen() {
             <Text style={a.logoTitle}>Your EV</Text>
             <Text style={a.logoSub}>Pick your vehicle for accurate range & route planning</Text>
           </View>
-
           <View style={a.card}>
             <View style={a.step2Header}>
               {vPickerStep !== 'brand' && (
-                <TouchableOpacity onPress={() => setVPickerStep(vPickerStep === 'model' ? 'brand' : 'model')} style={a.backBtn}>
+                <TouchableOpacity onPress={() => setVPickerStep(vPickerStep === 'model' ? 'brand' : 'model')} style={a.iconBtn}>
                   <MaterialCommunityIcons name="arrow-left" size={16} color={C.textMuted} />
                 </TouchableOpacity>
               )}
-              <Text style={a.cardTitle}>{step2Title}</Text>
+              <Text style={a.cardTitle}>{title}</Text>
             </View>
             <Text style={a.cardSub}>Step 4 of 4 — you can update this later in Profile</Text>
 
@@ -335,14 +350,14 @@ export function AuthScreen() {
                   </TouchableOpacity>
                 ))}
               </View>
-              <TouchableOpacity style={a.submitBtn} onPress={handleVehicleSubmit} activeOpacity={0.85}>
+              <TouchableOpacity style={a.primaryBtn} onPress={handleVehicleSubmit} activeOpacity={0.85}>
                 <MaterialCommunityIcons name="check-circle" size={16} color={C.onAccent} />
-                <Text style={a.submitBtnText}>Save & Continue</Text>
+                <Text style={a.primaryBtnTxt}>Save & Continue</Text>
               </TouchableOpacity>
             </>)}
 
             <TouchableOpacity onPress={handleSkipVehicle} style={{ marginTop: 4 }}>
-              <Text style={a.skipTxt}>Skip for now</Text>
+              <Text style={a.linkTxt}>Skip for now</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -356,60 +371,72 @@ export function AuthScreen() {
     return (
       <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
+          <BackRow onPress={() => { setMode('login'); setError(''); setResetSent(false); }} label="Back to Sign In" />
           <View style={a.logoWrap}>
             <View style={a.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.green} /></View>
             <Text style={a.logoTitle}>EV Navigator</Text>
-            <Text style={a.logoSub}>Malaysia's EV companion</Text>
           </View>
           <View style={a.card}>
             {resetSent ? (
               <>
-                <View style={a.successIcon}>
+                <View style={a.iconCircle}>
                   <MaterialCommunityIcons name="email-check" size={28} color={C.green} />
                 </View>
                 <Text style={a.cardTitle}>Check your email</Text>
                 <Text style={a.cardSub}>
-                  We sent a password reset link to {email}. Open it to set a new password.
+                  We sent a password reset link to{' '}
+                  <Text style={{ color: C.text, fontWeight: '700' }}>{email}</Text>.
                 </Text>
-                <TouchableOpacity
-                  style={a.submitBtn}
-                  onPress={() => { setMode('login'); setResetSent(false); setError(''); }}
-                  activeOpacity={0.85}
-                >
+                <TouchableOpacity style={a.primaryBtn} onPress={() => { setMode('login'); setResetSent(false); setError(''); }} activeOpacity={0.85}>
                   <MaterialCommunityIcons name="arrow-left" size={16} color={C.onAccent} />
-                  <Text style={a.submitBtnText}>Back to Sign In</Text>
+                  <Text style={a.primaryBtnTxt}>Back to Sign In</Text>
                 </TouchableOpacity>
               </>
             ) : (
               <>
                 <Text style={a.cardTitle}>Reset password</Text>
-                <Text style={a.cardSub}>Enter your email and we'll send you a reset link.</Text>
+                <Text style={a.cardSub}>Enter your email and we'll send a reset link.</Text>
                 <Field icon="mail" placeholder="Email address" value={email} onChange={setEmail} keyboardType="email-address" autoCapitalize="none" autoFocus onSubmit={handleForgotPassword} />
-                {error ? (
-                  <View style={a.errorBox}>
-                    <MaterialCommunityIcons name="alert-circle" size={13} color={C.red} />
-                    <Text style={a.errorText}>{error}</Text>
-                  </View>
-                ) : null}
-                <TouchableOpacity
-                  style={[a.submitBtn, loading && a.submitBtnDisabled]}
-                  onPress={handleForgotPassword}
-                  activeOpacity={0.85}
-                  disabled={loading}
-                >
+                {error ? <ErrorBox message={error} /> : null}
+                <TouchableOpacity style={[a.primaryBtn, loading && a.btnDisabled]} onPress={handleForgotPassword} activeOpacity={0.85} disabled={loading}>
                   {loading
                     ? <ActivityIndicator color={C.onAccent} size="small" />
-                    : <>
-                        <MaterialCommunityIcons name="send" size={16} color={C.onAccent} />
-                        <Text style={a.submitBtnText}>Send Reset Link</Text>
-                      </>
+                    : <><MaterialCommunityIcons name="send" size={16} color={C.onAccent} /><Text style={a.primaryBtnTxt}>Send Reset Link</Text></>
                   }
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => { setMode('login'); setError(''); }} style={{ marginTop: 4 }}>
-                  <Text style={a.skipTxt}>Back to Sign In</Text>
                 </TouchableOpacity>
               </>
             )}
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    );
+  }
+
+  // ── Login screen ──────────────────────────────────────────────────────────
+
+  if (mode === 'login') {
+    return (
+      <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
+          <BackRow onPress={goToChoice} />
+          <View style={a.logoWrap}>
+            <View style={a.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.green} /></View>
+            <Text style={a.logoTitle}>Welcome back</Text>
+            <Text style={a.logoSub}>Sign in to your account</Text>
+          </View>
+          <View style={a.card}>
+            <Field icon="mail" placeholder="Email address" value={email} onChange={setEmail} keyboardType="email-address" autoCapitalize="none" autoFocus />
+            <Field icon="lock" placeholder="Password" value={password} onChange={setPassword} secureEntry autoCapitalize="none" onSubmit={handleLogin} />
+            <TouchableOpacity onPress={() => { setMode('forgot'); setError(''); setResetSent(false); }} style={a.forgotLink}>
+              <Text style={a.forgotTxt}>Forgot password?</Text>
+            </TouchableOpacity>
+            {error ? <ErrorBox message={error} /> : null}
+            <TouchableOpacity style={[a.primaryBtn, loading && a.btnDisabled]} onPress={handleLogin} activeOpacity={0.85} disabled={loading}>
+              {loading
+                ? <ActivityIndicator color={C.onAccent} size="small" />
+                : <><MaterialCommunityIcons name="login" size={16} color={C.onAccent} /><Text style={a.primaryBtnTxt}>Sign In</Text></>
+              }
+            </TouchableOpacity>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -422,61 +449,22 @@ export function AuthScreen() {
     return (
       <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
+          <BackRow onPress={goToChoice} />
           <View style={a.logoWrap}>
             <View style={a.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.green} /></View>
-            <Text style={a.logoTitle}>EV Navigator</Text>
-            <Text style={a.logoSub}>Malaysia's EV companion</Text>
+            <Text style={a.logoTitle}>Create account</Text>
+            <Text style={a.logoSub}>Step 1 of 3 · Verify your email</Text>
           </View>
-
           <View style={a.card}>
-            <View style={a.modeRow}>
-              <TouchableOpacity style={a.modeBtn} onPress={() => { setMode('login'); setError(''); }}>
-                <Text style={a.modeBtnText}>Sign In</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[a.modeBtn, a.modeBtnActive]}>
-                <Text style={[a.modeBtnText, a.modeBtnTextActive]}>Sign Up</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={a.stepPill}><Text style={a.stepPillTxt}>Step 1 of 3</Text></View>
-            <Text style={a.cardTitle}>Create account</Text>
-            <Text style={a.cardSub}>Enter your email — we'll send you a verification code</Text>
-
-            <Field
-              icon="mail"
-              placeholder="Email address"
-              value={email}
-              onChange={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoFocus
-              onSubmit={handleSendOtp}
-            />
-
-            {error ? (
-              <View style={a.errorBox}>
-                <MaterialCommunityIcons name="alert-circle" size={13} color={C.red} />
-                <Text style={a.errorText}>{error}</Text>
-              </View>
-            ) : null}
-
-            <TouchableOpacity
-              style={[a.submitBtn, loading && a.submitBtnDisabled]}
-              onPress={handleSendOtp}
-              activeOpacity={0.85}
-              disabled={loading}
-            >
+            <Field icon="mail" placeholder="Email address" value={email} onChange={setEmail} keyboardType="email-address" autoCapitalize="none" autoFocus onSubmit={handleSendOtp} />
+            {error ? <ErrorBox message={error} /> : null}
+            <TouchableOpacity style={[a.primaryBtn, loading && a.btnDisabled]} onPress={handleSendOtp} activeOpacity={0.85} disabled={loading}>
               {loading
                 ? <ActivityIndicator color={C.onAccent} size="small" />
-                : <>
-                    <MaterialCommunityIcons name="send" size={16} color={C.onAccent} />
-                    <Text style={a.submitBtnText}>Send Code</Text>
-                  </>
+                : <><MaterialCommunityIcons name="send" size={16} color={C.onAccent} /><Text style={a.primaryBtnTxt}>Send Code</Text></>
               }
             </TouchableOpacity>
           </View>
-
-          <Text style={a.footer}>Your data is stored securely and synced across all your devices.</Text>
         </ScrollView>
       </KeyboardAvoidingView>
     );
@@ -488,54 +476,32 @@ export function AuthScreen() {
     return (
       <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
+          <BackRow onPress={() => { setSignupStep('email'); setOtp(''); setError(''); }} label="Change email" />
           <View style={a.logoWrap}>
             <View style={a.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.green} /></View>
-            <Text style={a.logoTitle}>EV Navigator</Text>
-            <Text style={a.logoSub}>Malaysia's EV companion</Text>
+            <Text style={a.logoTitle}>Check your email</Text>
+            <Text style={a.logoSub}>Step 2 of 3 · Enter the code we sent</Text>
           </View>
-
           <View style={a.card}>
-            <TouchableOpacity
-              onPress={() => { setSignupStep('email'); setOtp(''); setError(''); }}
-              style={a.backRow}
-            >
-              <MaterialCommunityIcons name="arrow-left" size={15} color={C.textMuted} />
-              <Text style={a.backTxt}>Change email</Text>
-            </TouchableOpacity>
-
-            <View style={a.stepPill}><Text style={a.stepPillTxt}>Step 2 of 3</Text></View>
-            <Text style={a.cardTitle}>Check your email</Text>
-            <Text style={a.cardSub}>
-              We sent a 6-digit code to{'\n'}
+            <Text style={a.sentTo}>
+              Code sent to{' '}
               <Text style={{ color: C.text, fontWeight: '700' }}>{email}</Text>
             </Text>
-
             <OtpBoxes value={otp} onChange={setOtp} />
-
-            {error ? (
-              <View style={a.errorBox}>
-                <MaterialCommunityIcons name="alert-circle" size={13} color={C.red} />
-                <Text style={a.errorText}>{error}</Text>
-              </View>
-            ) : null}
-
+            {error ? <ErrorBox message={error} /> : null}
             <TouchableOpacity
-              style={[a.submitBtn, (loading || otp.length !== 6) && a.submitBtnDisabled]}
+              style={[a.primaryBtn, (loading || otp.length !== 6) && a.btnDisabled]}
               onPress={handleVerifyOtp}
               activeOpacity={0.85}
               disabled={loading || otp.length !== 6}
             >
               {loading
                 ? <ActivityIndicator color={C.onAccent} size="small" />
-                : <>
-                    <MaterialCommunityIcons name="check-circle" size={16} color={C.onAccent} />
-                    <Text style={a.submitBtnText}>Verify</Text>
-                  </>
+                : <><MaterialCommunityIcons name="check-circle" size={16} color={C.onAccent} /><Text style={a.primaryBtnTxt}>Verify</Text></>
               }
             </TouchableOpacity>
-
             <TouchableOpacity onPress={handleResendOtp} disabled={resendTimer > 0} style={{ marginTop: 4 }}>
-              <Text style={[a.skipTxt, resendTimer > 0 && { color: C.textMuted }]}>
+              <Text style={[a.linkTxt, resendTimer > 0 && { color: C.textMuted }]}>
                 {resendTimer > 0 ? `Resend code in ${resendTimer}s` : 'Resend code'}
               </Text>
             </TouchableOpacity>
@@ -553,167 +519,169 @@ export function AuthScreen() {
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <View style={a.logoWrap}>
             <View style={a.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.green} /></View>
-            <Text style={a.logoTitle}>EV Navigator</Text>
-            <Text style={a.logoSub}>Malaysia's EV companion</Text>
+            <Text style={a.logoTitle}>Almost there</Text>
+            <Text style={a.logoSub}>Step 3 of 3 · Set your name and password</Text>
           </View>
-
           <View style={a.card}>
-            <View style={a.stepPill}><Text style={a.stepPillTxt}>Step 3 of 3</Text></View>
-            <Text style={a.cardTitle}>Your profile</Text>
-            <Text style={a.cardSub}>Almost there — set your name and password</Text>
-
             <Field icon="account" placeholder="Full name" value={name} onChange={setName} autoCapitalize="words" autoFocus />
             <Field icon="lock" placeholder="Password (min. 6 characters)" value={password} onChange={setPassword} secureEntry autoCapitalize="none" onSubmit={handleCompleteProfile} />
-
-            {error ? (
-              <View style={a.errorBox}>
-                <MaterialCommunityIcons name="alert-circle" size={13} color={C.red} />
-                <Text style={a.errorText}>{error}</Text>
-              </View>
-            ) : null}
-
-            <TouchableOpacity
-              style={[a.submitBtn, loading && a.submitBtnDisabled]}
-              onPress={handleCompleteProfile}
-              activeOpacity={0.85}
-              disabled={loading}
-            >
+            {error ? <ErrorBox message={error} /> : null}
+            <TouchableOpacity style={[a.primaryBtn, loading && a.btnDisabled]} onPress={handleCompleteProfile} activeOpacity={0.85} disabled={loading}>
               {loading
                 ? <ActivityIndicator color={C.onAccent} size="small" />
-                : <>
-                    <MaterialCommunityIcons name="account-check" size={16} color={C.onAccent} />
-                    <Text style={a.submitBtnText}>Complete Sign Up</Text>
-                  </>
+                : <><MaterialCommunityIcons name="account-check" size={16} color={C.onAccent} /><Text style={a.primaryBtnTxt}>Complete Sign Up</Text></>
               }
             </TouchableOpacity>
           </View>
-
           <Text style={a.footer}>Your data is stored securely and synced across all your devices.</Text>
         </ScrollView>
       </KeyboardAvoidingView>
     );
   }
 
-  // ── Login ─────────────────────────────────────────────────────────────────
+  // ── Choice (landing) ──────────────────────────────────────────────────────
 
   return (
-    <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
-        <View style={a.logoWrap}>
-          <View style={a.logoIcon}>
-            <MaterialCommunityIcons name="lightning-bolt" size={32} color={C.green} />
+    <View style={a.root}>
+      <ScrollView contentContainerStyle={a.choiceScroll} keyboardShouldPersistTaps="handled">
+
+        {/* Branding */}
+        <View style={a.choiceBranding}>
+          <View style={a.choiceLogoIcon}>
+            <MaterialCommunityIcons name="lightning-bolt" size={44} color={C.green} />
           </View>
-          <Text style={a.logoTitle}>EV Navigator</Text>
-          <Text style={a.logoSub}>Malaysia's EV companion</Text>
+          <Text style={a.choiceTitle}>EV Navigator</Text>
+          <Text style={a.choiceSub}>Malaysia's EV charging companion</Text>
         </View>
 
-        <View style={a.card}>
-          <Text style={a.cardTitle}>Welcome back</Text>
-          <Text style={a.cardSub}>Sign in to sync your data across devices</Text>
-
-          <View style={a.modeRow}>
-            <TouchableOpacity style={[a.modeBtn, a.modeBtnActive]}>
-              <Text style={[a.modeBtnText, a.modeBtnTextActive]}>Sign In</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={a.modeBtn}
-              onPress={() => { setMode('signup'); setError(''); setSignupStep('email'); setOtp(''); }}
-            >
-              <Text style={a.modeBtnText}>Sign Up</Text>
-            </TouchableOpacity>
-          </View>
-
-          <Field icon="mail" placeholder="Email address" value={email} onChange={setEmail} keyboardType="email-address" autoCapitalize="none" autoFocus />
-          <Field icon="lock" placeholder="Password" value={password} onChange={setPassword} secureEntry autoCapitalize="none" onSubmit={handleLogin} />
-
+        {/* Actions */}
+        <View style={a.choiceActions}>
           <TouchableOpacity
-            onPress={() => { setMode('forgot'); setError(''); setResetSent(false); }}
-            style={a.forgotLink}
+            style={a.primaryBtn}
+            onPress={() => { setMode('signup'); setSignupStep('email'); setOtp(''); setEmail(''); setError(''); }}
+            activeOpacity={0.85}
           >
-            <Text style={a.forgotTxt}>Forgot password?</Text>
+            <MaterialCommunityIcons name="account-plus" size={18} color={C.onAccent} />
+            <Text style={a.primaryBtnTxt}>Register with Email</Text>
           </TouchableOpacity>
 
-          {error ? (
-            <View style={a.errorBox}>
-              <MaterialCommunityIcons name="alert-circle" size={13} color={C.red} />
-              <Text style={a.errorText}>{error}</Text>
-            </View>
-          ) : null}
-
           <TouchableOpacity
-            style={[a.submitBtn, loading && a.submitBtnDisabled]}
-            onPress={handleLogin}
+            style={a.outlineBtn}
+            onPress={() => { setMode('login'); setError(''); }}
             activeOpacity={0.85}
-            disabled={loading}
           >
-            {loading
-              ? <ActivityIndicator color={C.onAccent} size="small" />
-              : <>
-                  <MaterialCommunityIcons name="login" size={16} color={C.onAccent} />
-                  <Text style={a.submitBtnText}>Sign In</Text>
-                </>
-            }
+            <MaterialCommunityIcons name="login" size={18} color={C.green} />
+            <Text style={a.outlineBtnTxt}>Sign In</Text>
           </TouchableOpacity>
         </View>
 
         <Text style={a.footer}>Your data is stored securely and synced across all your devices.</Text>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+// ─── Inline error box ─────────────────────────────────────────────────────────
+
+function ErrorBox({ message }: { message: string }) {
+  const C = useThemeColors();
+  const a = React.useMemo(() => makeStyles(C), [C]);
+  return (
+    <View style={a.errorBox}>
+      <MaterialCommunityIcons name="alert-circle" size={13} color={C.red} />
+      <Text style={a.errorText}>{message}</Text>
+    </View>
   );
 }
 
 function makeStyles(C: ColorSet) {
   return StyleSheet.create({
-    root:   { flex: 1, backgroundColor: C.bg },
-    scroll: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 24 },
+    root: { flex: 1, backgroundColor: C.bg },
+
+    // ── Choice / landing ──────────────────────────────────────────────────
+    choiceScroll: {
+      flexGrow: 1,
+      justifyContent: 'space-between',
+      padding: 32,
+      paddingTop: 80,
+      paddingBottom: 40,
+    },
+    choiceBranding: { alignItems: 'center', gap: 12 },
+    choiceLogoIcon: {
+      width: 96, height: 96, borderRadius: 28,
+      backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted,
+      alignItems: 'center', justifyContent: 'center',
+    },
+    choiceTitle: { fontSize: 32, fontWeight: '900', color: C.text, letterSpacing: -0.5 },
+    choiceSub:   { fontSize: 15, color: C.textMuted, textAlign: 'center' },
+    choiceActions: { gap: 12 },
+
+    // ── Shared form screens ───────────────────────────────────────────────
+    scroll: { flexGrow: 1, padding: 24, gap: 24, paddingTop: 48 },
 
     logoWrap:  { alignItems: 'center', gap: 8 },
-    logoIcon:  { width: 72, height: 72, borderRadius: 22, backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted, alignItems: 'center', justifyContent: 'center' },
+    logoIcon:  {
+      width: 72, height: 72, borderRadius: 22,
+      backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted,
+      alignItems: 'center', justifyContent: 'center',
+    },
     logoTitle: { fontSize: 26, fontWeight: '800', color: C.text },
     logoSub:   { fontSize: 14, color: C.textMuted, textAlign: 'center' },
 
-    card:      { backgroundColor: C.card, borderRadius: 20, padding: 20, gap: 14, borderWidth: 1, borderColor: C.border },
+    card: { backgroundColor: C.card, borderRadius: 20, padding: 20, gap: 14, borderWidth: 1, borderColor: C.border },
     cardTitle: { fontSize: 20, fontWeight: '800', color: C.text },
     cardSub:   { fontSize: 13, color: C.textMuted, marginTop: -6 },
 
-    modeRow:           { flexDirection: 'row', backgroundColor: C.surface, borderRadius: 12, padding: 3 },
-    modeBtn:           { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 10 },
-    modeBtnActive:     { backgroundColor: C.green },
-    modeBtnText:       { fontSize: 14, fontWeight: '600', color: C.textMuted },
-    modeBtnTextActive: { color: C.onAccent },
+    // ── Buttons ───────────────────────────────────────────────────────────
+    primaryBtn: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+      gap: 8, backgroundColor: C.green, borderRadius: 14, height: 52, marginTop: 4,
+    },
+    primaryBtnTxt: { fontSize: 15, fontWeight: '700', color: C.onAccent },
+    outlineBtn: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+      gap: 8, borderRadius: 14, height: 52,
+      borderWidth: 1.5, borderColor: C.green,
+    },
+    outlineBtnTxt: { fontSize: 15, fontWeight: '700', color: C.green },
+    btnDisabled: { opacity: 0.5 },
 
-    inputWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, paddingHorizontal: 12, height: 48 },
-    input:     { flex: 1, fontSize: 14, color: C.text },
+    // ── Inputs ────────────────────────────────────────────────────────────
+    inputWrap: {
+      flexDirection: 'row', alignItems: 'center',
+      backgroundColor: C.surface, borderRadius: 12,
+      borderWidth: 1, borderColor: C.border,
+      paddingHorizontal: 12, height: 48,
+    },
+    input: { flex: 1, fontSize: 14, color: C.text },
 
-    stepPill:    { alignSelf: 'flex-start', backgroundColor: C.greenDim, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: C.greenMuted },
-    stepPillTxt: { fontSize: 11, fontWeight: '700', color: C.green },
-
-    backRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: -4 },
-    backTxt: { fontSize: 13, color: C.textMuted },
-
+    // ── OTP boxes ─────────────────────────────────────────────────────────
     otpRow:       { flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingVertical: 4 },
     otpHidden:    { position: 'absolute', opacity: 0, width: 0, height: 0 },
-    otpBox:       { flex: 1, height: 54, borderRadius: 12, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
+    otpBox:       { flex: 1, height: 56, borderRadius: 12, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
     otpBoxCursor: { borderColor: C.green, backgroundColor: C.greenDim },
     otpBoxFilled: { borderColor: C.green + '80' },
     otpChar:      { fontSize: 22, fontWeight: '800', color: C.text },
 
+    sentTo: { fontSize: 13, color: C.textMuted },
+
+    // ── Misc ──────────────────────────────────────────────────────────────
+    backRow:    { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    backTxt:    { fontSize: 14, color: C.textMuted },
+    forgotLink: { alignSelf: 'flex-end', marginTop: -4 },
+    forgotTxt:  { fontSize: 12, color: C.green, fontWeight: '600' },
+    linkTxt:    { textAlign: 'center', fontSize: 13, color: C.green, fontWeight: '600', paddingTop: 4 },
+    footer:     { fontSize: 11, color: C.textMuted, textAlign: 'center' },
+    iconCircle: {
+      width: 56, height: 56, borderRadius: 16,
+      backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted,
+      alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 4,
+    },
+
     errorBox:  { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.red + '18', borderRadius: 8, padding: 10, borderWidth: 1, borderColor: C.red + '30' },
     errorText: { fontSize: 12, color: C.red, flex: 1 },
 
-    submitBtn:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.green, borderRadius: 12, height: 50, marginTop: 4 },
-    submitBtnDisabled: { opacity: 0.5 },
-    submitBtnText:     { fontSize: 15, fontWeight: '700', color: C.onAccent },
-
-    footer: { fontSize: 11, color: C.textMuted, textAlign: 'center' },
-
-    forgotLink: { alignSelf: 'flex-end', marginTop: -4 },
-    forgotTxt:  { fontSize: 12, color: C.green, fontWeight: '600' },
-
-    successIcon: { width: 56, height: 56, borderRadius: 16, backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 4 },
-
-    skipTxt: { textAlign: 'center', fontSize: 13, color: C.green, fontWeight: '600', paddingTop: 4 },
-
+    // ── Step 2 vehicle picker ──────────────────────────────────────────────
     row:        { flexDirection: 'row', gap: 10 },
     fieldLabel: { fontSize: 12, fontWeight: '600', color: C.textSub, marginBottom: -6 },
     chips:      { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
@@ -721,27 +689,23 @@ function makeStyles(C: ColorSet) {
     chipActive: { backgroundColor: C.green, borderColor: C.green },
     chipTxt:    { fontSize: 13, fontWeight: '600', color: C.textSub },
     chipTxtActive: { color: C.onAccent },
-
-    step2Header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    backBtn:     { width: 30, height: 30, borderRadius: 8, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
-
+    step2Header:  { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    iconBtn:      { width: 30, height: 30, borderRadius: 8, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
     brandGrid:    { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
     brandCard:    { width: '29%', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 10, alignItems: 'center', gap: 5 },
     brandDot:     { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
     brandInitial: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
     brandName:    { fontSize: 10, fontWeight: '700', color: C.text, textAlign: 'center' },
-
-    modelRow:  { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12 },
-    modelName: { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 2 },
-    modelMeta: { fontSize: 11, color: C.textMuted },
-
-    summaryChip: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
-    summaryDot:  { width: 8, height: 8, borderRadius: 4 },
-    summaryTxt:  { flex: 1, fontSize: 13, fontWeight: '700' },
-    changeTxt:   { fontSize: 12, color: C.textMuted, fontWeight: '600' },
-    specsRow:    { flexDirection: 'row', gap: 8 },
-    specBox:     { flex: 1, backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, borderColor: C.border, padding: 10, alignItems: 'center' },
-    specVal:     { fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 2 },
-    specLbl:     { fontSize: 10, color: C.textMuted },
+    modelRow:     { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12 },
+    modelName:    { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 2 },
+    modelMeta:    { fontSize: 11, color: C.textMuted },
+    summaryChip:  { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
+    summaryDot:   { width: 8, height: 8, borderRadius: 4 },
+    summaryTxt:   { flex: 1, fontSize: 13, fontWeight: '700' },
+    changeTxt:    { fontSize: 12, color: C.textMuted, fontWeight: '600' },
+    specsRow:     { flexDirection: 'row', gap: 8 },
+    specBox:      { flex: 1, backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, borderColor: C.border, padding: 10, alignItems: 'center' },
+    specVal:      { fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 2 },
+    specLbl:      { fontSize: 10, color: C.textMuted },
   });
 }
