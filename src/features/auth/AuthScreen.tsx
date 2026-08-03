@@ -5,8 +5,8 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
-  signIn, requestPasswordReset, resendConfirmationEmail, EMAIL_CONFIRMATION_REQUIRED,
-  normalizePhone, sendPhoneOtp, verifyPhoneOtp, completePhoneSignUp,
+  signIn, requestPasswordReset,
+  sendEmailOtp, verifyEmailOtp, completeSignUp,
 } from '../../core/services/authService';
 import { useStore } from '../../core/store';
 import { ConnectorType, EVVehicle } from '../../core/types';
@@ -16,8 +16,8 @@ import { MALAYSIAN_EVS, EVBrand, EVModelSpec } from '../../core/data/malaysianEV
 import type { ColorSet } from '../../theme/themes';
 
 const CONNECTOR_OPTIONS: ConnectorType[] = ['CCS', 'Type2', 'CHAdeMO'];
-type VPickerStep  = 'brand' | 'model' | 'details';
-type SignupStep   = 'phone' | 'otp' | 'profile';
+type VPickerStep = 'brand' | 'model' | 'details';
+type SignupStep  = 'email' | 'otp' | 'profile';
 
 // ─── Shared field ─────────────────────────────────────────────────────────────
 
@@ -29,7 +29,7 @@ function Field({
   placeholder: string;
   value: string;
   onChange: (v: string) => void;
-  keyboardType?: 'default' | 'email-address' | 'number-pad' | 'phone-pad';
+  keyboardType?: 'default' | 'email-address' | 'number-pad';
   autoCapitalize?: 'none' | 'words' | 'sentences';
   autoFocus?: boolean;
   secureEntry?: boolean;
@@ -106,30 +106,23 @@ export function AuthScreen() {
   const setVehicle    = useStore(s => s.setVehicle);
   const setBatteryPct = useStore(s => s.setBatteryPct);
 
-  const [mode,       setMode]       = useState<'login' | 'signup' | 'forgot' | 'verify'>('login');
+  const [mode,       setMode]       = useState<'login' | 'signup' | 'forgot'>('login');
   const [step,       setStep]       = useState<1 | 2>(1);
-  const [signupStep, setSignupStep] = useState<SignupStep>('phone');
+  const [signupStep, setSignupStep] = useState<SignupStep>('email');
 
-  // Login fields
   const [email,    setEmail]    = useState('');
   const [password, setPassword] = useState('');
+  const [name,     setName]     = useState('');
+  const [otp,      setOtp]      = useState('');
 
-  // Signup phone + OTP
-  const [phone, setPhone] = useState('');
-  const [otp,   setOtp]   = useState('');
   const [resendTimer, setResendTimer] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  // Signup profile
-  const [name, setName] = useState('');
 
   const [loading,   setLoading]   = useState(false);
   const [error,     setError]     = useState('');
   const [resetSent, setResetSent] = useState(false);
-  const [resending, setResending] = useState(false);
-  const [resentOk,  setResentOk]  = useState(false);
 
-  // Step 2 vehicle picker state
+  // Step 2 vehicle picker
   const [vPickerStep, setVPickerStep] = useState<VPickerStep>('brand');
   const [vBrand,      setVBrand]      = useState<EVBrand | null>(null);
   const [vSpec,       setVSpec]       = useState<EVModelSpec | null>(null);
@@ -175,17 +168,8 @@ export function AuthScreen() {
       const user = await signIn(email.trim(), password);
       setProfile({ id: user.id, name: user.name, email: user.email, createdAt: new Date().toISOString() });
     } catch (e: any) {
-      if (e?.code === EMAIL_CONFIRMATION_REQUIRED || e?.message === EMAIL_CONFIRMATION_REQUIRED) {
-        setMode('verify'); return;
-      }
       setError(e?.message ?? 'Something went wrong. Please try again.');
     } finally { setLoading(false); }
-  }
-
-  async function handleResend() {
-    setResending(true);
-    try { await resendConfirmationEmail(email.trim()); setResentOk(true); }
-    catch {} finally { setResending(false); }
   }
 
   async function handleForgotPassword() {
@@ -197,21 +181,18 @@ export function AuthScreen() {
     finally { setLoading(false); }
   }
 
-  // ── Signup ────────────────────────────────────────────────────────────────
+  // ── Sign-up ───────────────────────────────────────────────────────────────
 
   async function handleSendOtp() {
     setError('');
-    const normalized = normalizePhone(phone.trim());
-    if (normalized.replace(/\D/g, '').length < 10) {
-      setError('Enter a valid Malaysian mobile number'); return;
-    }
+    if (!email.trim() || !email.includes('@')) { setError('Enter a valid email address'); return; }
     setLoading(true);
     try {
-      await sendPhoneOtp(normalized);
+      await sendEmailOtp(email.trim());
       setSignupStep('otp');
       startResendTimer();
     } catch (e: any) {
-      setError(e?.message ?? 'Could not send OTP. Please try again.');
+      setError(e?.message ?? 'Could not send code. Please try again.');
     } finally { setLoading(false); }
   }
 
@@ -220,7 +201,7 @@ export function AuthScreen() {
     if (otp.length !== 6) { setError('Enter the 6-digit code'); return; }
     setLoading(true);
     try {
-      await verifyPhoneOtp(normalizePhone(phone.trim()), otp.trim());
+      await verifyEmailOtp(email.trim(), otp.trim());
       setSignupStep('profile');
     } catch (e: any) {
       setError(e?.message ?? 'Invalid code. Please try again.');
@@ -229,18 +210,17 @@ export function AuthScreen() {
 
   async function handleResendOtp() {
     if (resendTimer > 0) return;
-    try { await sendPhoneOtp(normalizePhone(phone.trim())); startResendTimer(); }
-    catch (e: any) { setError(e?.message ?? 'Could not resend OTP.'); }
+    try { await sendEmailOtp(email.trim()); startResendTimer(); }
+    catch (e: any) { setError(e?.message ?? 'Could not resend code.'); }
   }
 
   async function handleCompleteProfile() {
     setError('');
-    if (!name.trim())      { setError('Please enter your name'); return; }
-    if (!email.trim())     { setError('Please enter your email'); return; }
+    if (!name.trim())        { setError('Please enter your name'); return; }
     if (password.length < 6) { setError('Password must be at least 6 characters'); return; }
     setLoading(true);
     try {
-      const user = await completePhoneSignUp(email.trim(), password, name.trim());
+      const user = await completeSignUp(password, name.trim());
       setPendingProfile({ id: user.id, name: user.name, email: user.email });
       setStep(2);
     } catch (e: any) {
@@ -370,58 +350,7 @@ export function AuthScreen() {
     );
   }
 
-  // ── Email confirmation UI ─────────────────────────────────────────────────
-
-  if (mode === 'verify') {
-    return (
-      <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
-          <View style={a.logoWrap}>
-            <View style={a.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.green} /></View>
-            <Text style={a.logoTitle}>EV Navigator</Text>
-            <Text style={a.logoSub}>Malaysia's EV companion</Text>
-          </View>
-          <View style={a.card}>
-            <View style={a.successIcon}>
-              <MaterialCommunityIcons name="email" size={28} color={C.green} />
-            </View>
-            <Text style={a.cardTitle}>Confirm your email</Text>
-            <Text style={a.cardSub}>
-              We sent a confirmation link to{'\n'}
-              <Text style={{ color: C.text, fontWeight: '700' }}>{email}</Text>
-              {'\n\n'}Open it to activate your account, then come back and sign in.
-            </Text>
-            {resentOk ? (
-              <View style={a.infoBox}>
-                <MaterialCommunityIcons name="check-circle" size={13} color={C.green} />
-                <Text style={a.infoText}>Confirmation email resent!</Text>
-              </View>
-            ) : (
-              <TouchableOpacity
-                style={[a.secondaryBtn, resending && a.submitBtnDisabled]}
-                onPress={handleResend}
-                disabled={resending}
-                activeOpacity={0.8}
-              >
-                {resending
-                  ? <ActivityIndicator color={C.green} size="small" />
-                  : <>
-                      <MaterialCommunityIcons name="refresh" size={14} color={C.green} />
-                      <Text style={a.secondaryBtnTxt}>Resend confirmation email</Text>
-                    </>
-                }
-              </TouchableOpacity>
-            )}
-            <TouchableOpacity onPress={() => { setMode('login'); setError(''); setResentOk(false); }} style={{ marginTop: 4 }}>
-              <Text style={a.skipTxt}>Back to Sign In</Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    );
-  }
-
-  // ── Forgot password UI ────────────────────────────────────────────────────
+  // ── Forgot password ───────────────────────────────────────────────────────
 
   if (mode === 'forgot') {
     return (
@@ -436,7 +365,7 @@ export function AuthScreen() {
             {resetSent ? (
               <>
                 <View style={a.successIcon}>
-                  <MaterialCommunityIcons name="email" size={28} color={C.green} />
+                  <MaterialCommunityIcons name="email-check" size={28} color={C.green} />
                 </View>
                 <Text style={a.cardTitle}>Check your email</Text>
                 <Text style={a.cardSub}>
@@ -455,7 +384,7 @@ export function AuthScreen() {
               <>
                 <Text style={a.cardTitle}>Reset password</Text>
                 <Text style={a.cardSub}>Enter your email and we'll send you a reset link.</Text>
-                <Field icon="mail" placeholder="Email address" value={email} onChange={setEmail} keyboardType="email-address" autoCapitalize="none" autoFocus />
+                <Field icon="mail" placeholder="Email address" value={email} onChange={setEmail} keyboardType="email-address" autoCapitalize="none" autoFocus onSubmit={handleForgotPassword} />
                 {error ? (
                   <View style={a.errorBox}>
                     <MaterialCommunityIcons name="alert-circle" size={13} color={C.red} />
@@ -487,9 +416,9 @@ export function AuthScreen() {
     );
   }
 
-  // ── Signup — Phone step ───────────────────────────────────────────────────
+  // ── Sign-up: Email step ───────────────────────────────────────────────────
 
-  if (mode === 'signup' && signupStep === 'phone') {
+  if (mode === 'signup' && signupStep === 'email') {
     return (
       <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
@@ -511,24 +440,18 @@ export function AuthScreen() {
 
             <View style={a.stepPill}><Text style={a.stepPillTxt}>Step 1 of 3</Text></View>
             <Text style={a.cardTitle}>Create account</Text>
-            <Text style={a.cardSub}>Enter your Malaysian mobile number to get started</Text>
+            <Text style={a.cardSub}>Enter your email — we'll send you a verification code</Text>
 
-            <View style={a.inputWrap}>
-              <MaterialCommunityIcons name="phone" size={16} color={C.textMuted} style={{ marginRight: 8 }} />
-              <Text style={a.prefixTxt}>+60</Text>
-              <View style={a.prefixSep} />
-              <TextInput
-                style={[a.input, { flex: 1 }]}
-                placeholder="12-345 6789"
-                placeholderTextColor={C.textMuted}
-                value={phone}
-                onChangeText={t => setPhone(t.replace(/[^\d\s-]/g, ''))}
-                keyboardType="phone-pad"
-                autoFocus
-                returnKeyType="go"
-                onSubmitEditing={handleSendOtp}
-              />
-            </View>
+            <Field
+              icon="mail"
+              placeholder="Email address"
+              value={email}
+              onChange={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoFocus
+              onSubmit={handleSendOtp}
+            />
 
             {error ? (
               <View style={a.errorBox}>
@@ -546,8 +469,8 @@ export function AuthScreen() {
               {loading
                 ? <ActivityIndicator color={C.onAccent} size="small" />
                 : <>
-                    <MaterialCommunityIcons name="message-arrow-right" size={16} color={C.onAccent} />
-                    <Text style={a.submitBtnText}>Send OTP</Text>
+                    <MaterialCommunityIcons name="send" size={16} color={C.onAccent} />
+                    <Text style={a.submitBtnText}>Send Code</Text>
                   </>
               }
             </TouchableOpacity>
@@ -559,10 +482,9 @@ export function AuthScreen() {
     );
   }
 
-  // ── Signup — OTP step ─────────────────────────────────────────────────────
+  // ── Sign-up: OTP step ─────────────────────────────────────────────────────
 
   if (mode === 'signup' && signupStep === 'otp') {
-    const displayPhone = normalizePhone(phone.trim());
     return (
       <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
@@ -573,16 +495,19 @@ export function AuthScreen() {
           </View>
 
           <View style={a.card}>
-            <TouchableOpacity onPress={() => { setSignupStep('phone'); setOtp(''); setError(''); }} style={a.backRow}>
+            <TouchableOpacity
+              onPress={() => { setSignupStep('email'); setOtp(''); setError(''); }}
+              style={a.backRow}
+            >
               <MaterialCommunityIcons name="arrow-left" size={15} color={C.textMuted} />
-              <Text style={a.backTxt}>Change number</Text>
+              <Text style={a.backTxt}>Change email</Text>
             </TouchableOpacity>
 
             <View style={a.stepPill}><Text style={a.stepPillTxt}>Step 2 of 3</Text></View>
-            <Text style={a.cardTitle}>Verify your number</Text>
+            <Text style={a.cardTitle}>Check your email</Text>
             <Text style={a.cardSub}>
-              Code sent to{' '}
-              <Text style={{ color: C.text, fontWeight: '700' }}>{displayPhone}</Text>
+              We sent a 6-digit code to{'\n'}
+              <Text style={{ color: C.text, fontWeight: '700' }}>{email}</Text>
             </Text>
 
             <OtpBoxes value={otp} onChange={setOtp} />
@@ -620,7 +545,7 @@ export function AuthScreen() {
     );
   }
 
-  // ── Signup — Profile step ─────────────────────────────────────────────────
+  // ── Sign-up: Profile step ─────────────────────────────────────────────────
 
   if (mode === 'signup' && signupStep === 'profile') {
     return (
@@ -635,10 +560,9 @@ export function AuthScreen() {
           <View style={a.card}>
             <View style={a.stepPill}><Text style={a.stepPillTxt}>Step 3 of 3</Text></View>
             <Text style={a.cardTitle}>Your profile</Text>
-            <Text style={a.cardSub}>Set up your account to get started</Text>
+            <Text style={a.cardSub}>Almost there — set your name and password</Text>
 
             <Field icon="account" placeholder="Full name" value={name} onChange={setName} autoCapitalize="words" autoFocus />
-            <Field icon="mail" placeholder="Email address" value={email} onChange={setEmail} keyboardType="email-address" autoCapitalize="none" />
             <Field icon="lock" placeholder="Password (min. 6 characters)" value={password} onChange={setPassword} secureEntry autoCapitalize="none" onSubmit={handleCompleteProfile} />
 
             {error ? (
@@ -670,7 +594,7 @@ export function AuthScreen() {
     );
   }
 
-  // ── Login UI ──────────────────────────────────────────────────────────────
+  // ── Login ─────────────────────────────────────────────────────────────────
 
   return (
     <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
@@ -693,7 +617,7 @@ export function AuthScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               style={a.modeBtn}
-              onPress={() => { setMode('signup'); setError(''); setSignupStep('phone'); setPhone(''); setOtp(''); }}
+              onPress={() => { setMode('signup'); setError(''); setSignupStep('email'); setOtp(''); }}
             >
               <Text style={a.modeBtnText}>Sign Up</Text>
             </TouchableOpacity>
@@ -761,19 +685,12 @@ function makeStyles(C: ColorSet) {
     inputWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, paddingHorizontal: 12, height: 48 },
     input:     { flex: 1, fontSize: 14, color: C.text },
 
-    // Phone prefix
-    prefixTxt: { fontSize: 14, fontWeight: '600', color: C.text, marginRight: 6 },
-    prefixSep: { width: 1, height: 20, backgroundColor: C.border, marginRight: 10 },
-
-    // Step pill
     stepPill:    { alignSelf: 'flex-start', backgroundColor: C.greenDim, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: C.greenMuted },
     stepPillTxt: { fontSize: 11, fontWeight: '700', color: C.green },
 
-    // Back row (OTP step)
     backRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: -4 },
     backTxt: { fontSize: 13, color: C.textMuted },
 
-    // 6-box OTP
     otpRow:       { flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingVertical: 4 },
     otpHidden:    { position: 'absolute', opacity: 0, width: 0, height: 0 },
     otpBox:       { flex: 1, height: 54, borderRadius: 12, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
@@ -795,15 +712,8 @@ function makeStyles(C: ColorSet) {
 
     successIcon: { width: 56, height: 56, borderRadius: 16, backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 4 },
 
-    infoBox:  { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.green + '18', borderRadius: 8, padding: 10, borderWidth: 1, borderColor: C.green + '30' },
-    infoText: { fontSize: 12, color: C.green, flex: 1, fontWeight: '600' },
-
-    secondaryBtn:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, height: 48, borderWidth: 1, borderColor: C.green, marginTop: 4 },
-    secondaryBtnTxt: { fontSize: 14, fontWeight: '600', color: C.green },
-
     skipTxt: { textAlign: 'center', fontSize: 13, color: C.green, fontWeight: '600', paddingTop: 4 },
 
-    // Step 2 — shared
     row:        { flexDirection: 'row', gap: 10 },
     fieldLabel: { fontSize: 12, fontWeight: '600', color: C.textSub, marginBottom: -6 },
     chips:      { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
@@ -812,23 +722,19 @@ function makeStyles(C: ColorSet) {
     chipTxt:    { fontSize: 13, fontWeight: '600', color: C.textSub },
     chipTxtActive: { color: C.onAccent },
 
-    // Step 2 — picker header
     step2Header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     backBtn:     { width: 30, height: 30, borderRadius: 8, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
 
-    // Step 2 — brand grid
     brandGrid:    { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
     brandCard:    { width: '29%', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 10, alignItems: 'center', gap: 5 },
     brandDot:     { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
     brandInitial: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
     brandName:    { fontSize: 10, fontWeight: '700', color: C.text, textAlign: 'center' },
 
-    // Step 2 — model list
     modelRow:  { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12 },
     modelName: { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 2 },
     modelMeta: { fontSize: 11, color: C.textMuted },
 
-    // Step 2 — details
     summaryChip: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
     summaryDot:  { width: 8, height: 8, borderRadius: 4 },
     summaryTxt:  { flex: 1, fontSize: 13, fontWeight: '700' },

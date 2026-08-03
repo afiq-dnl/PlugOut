@@ -9,31 +9,34 @@ export interface AuthUser {
   name: string;
 }
 
-export async function signUp(email: string, password: string, name: string): Promise<AuthUser> {
-  const { data, error } = await supabase.auth.signUp({
+// ── Email OTP sign-up flow ────────────────────────────────────────────────────
+
+export async function sendEmailOtp(email: string): Promise<void> {
+  const { error } = await supabase.auth.signInWithOtp({
     email,
-    password,
-    options: {
-      data: { name },
-      emailRedirectTo: 'evnavigator://confirm-email',
-    },
+    options: { shouldCreateUser: true },
   });
   if (error) throw error;
-  if (!data.user) throw new Error('Sign up failed');
+}
 
-  if (!data.session) {
-    const err: any = new Error(EMAIL_CONFIRMATION_REQUIRED);
-    err.code = EMAIL_CONFIRMATION_REQUIRED;
-    throw err;
-  }
+export async function verifyEmailOtp(email: string, token: string): Promise<{ id: string }> {
+  const { data, error } = await supabase.auth.verifyOtp({ email, token, type: 'email' });
+  if (error) throw error;
+  if (!data.user) throw new Error('Verification failed');
+  return { id: data.user.id };
+}
 
+export async function completeSignUp(password: string, name: string): Promise<AuthUser> {
+  const { data, error } = await supabase.auth.updateUser({
+    password,
+    data: { name },
+  });
+  if (error) throw error;
+  if (!data.user) throw new Error('Profile update failed');
   return { id: data.user.id, email: data.user.email!, name };
 }
 
-export async function resendConfirmationEmail(email: string): Promise<void> {
-  const { error } = await supabase.auth.resend({ type: 'signup', email });
-  if (error) throw error;
-}
+// ── Sign in ───────────────────────────────────────────────────────────────────
 
 export async function signIn(email: string, password: string): Promise<AuthUser> {
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -49,7 +52,7 @@ export async function signIn(email: string, password: string): Promise<AuthUser>
   return {
     id:    data.user.id,
     email: data.user.email!,
-    name:  profile?.name ?? '',
+    name:  profile?.name ?? data.user.user_metadata?.name ?? '',
   };
 }
 
@@ -65,42 +68,6 @@ export async function updatePassword(newPassword: string): Promise<void> {
   if (error) throw error;
 }
 
-// ── Phone OTP sign-up flow ────────────────────────────────────────────────────
-
-export function normalizePhone(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
-  if (digits.startsWith('60')) return `+${digits}`;
-  if (digits.startsWith('0'))  return `+6${digits}`;
-  return `+60${digits}`;
-}
-
-export async function sendPhoneOtp(phone: string): Promise<void> {
-  const { error } = await supabase.auth.signInWithOtp({ phone });
-  if (error) throw error;
-}
-
-export async function verifyPhoneOtp(phone: string, token: string): Promise<{ id: string }> {
-  const { data, error } = await supabase.auth.verifyOtp({ phone, token, type: 'sms' });
-  if (error) throw error;
-  if (!data.user) throw new Error('Verification failed');
-  return { id: data.user.id };
-}
-
-export async function completePhoneSignUp(
-  email: string,
-  password: string,
-  name: string,
-): Promise<AuthUser> {
-  const { data, error } = await supabase.auth.updateUser({
-    email,
-    password,
-    data: { name },
-  });
-  if (error) throw error;
-  if (!data.user) throw new Error('Profile update failed');
-  return { id: data.user.id, email, name };
-}
-
 export async function signOut(): Promise<void> {
   const { error } = await supabase.auth.signOut();
   if (error) logger.error('signOut error', error);
@@ -109,8 +76,6 @@ export async function signOut(): Promise<void> {
 export async function getSession(): Promise<AuthUser | null> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.user) return null;
-
-  // Phone-only session — user didn't finish profile step, force them to redo sign-up
   if (!session.user.email) return null;
 
   const { data: profile } = await supabase
@@ -119,9 +84,10 @@ export async function getSession(): Promise<AuthUser | null> {
     .eq('id', session.user.id)
     .single();
 
-  return {
-    id:    session.user.id,
-    email: session.user.email,
-    name:  profile?.name ?? session.user.user_metadata?.name ?? '',
-  };
+  const name = profile?.name ?? session.user.user_metadata?.name ?? '';
+
+  // Incomplete sign-up — user verified email but never set name/password
+  if (!name) return null;
+
+  return { id: session.user.id, email: session.user.email, name };
 }
