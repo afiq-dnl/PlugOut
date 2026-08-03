@@ -119,9 +119,13 @@ export const useStore = create<EVNavigatorState>((set, get) => ({
             .eq('id', user.id)
             .single();
 
+          const name = profileRow?.name ?? user.user_metadata?.name ?? '';
+          // Incomplete sign-up: email verified but name/password not yet set
+          if (!name) { set({ profileLoaded: true }); return; }
+
           const profile: UserProfile = {
             id:        user.id,
-            name:      profileRow?.name ?? user.user_metadata?.name ?? '',
+            name,
             email:     user.email!,
             createdAt: new Date().toISOString(),
           };
