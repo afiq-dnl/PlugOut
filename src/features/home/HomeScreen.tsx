@@ -138,13 +138,10 @@ export function HomeScreen({ onNavigate }: Props) {
             <View style={s.vehicleHero}>
               <CarImage make={vehicle.make} model={vehicle.model} style={StyleSheet.absoluteFill} />
               <View style={s.heroOverlay}>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.vehicleName} numberOfLines={1}>
-                    {vehicle.color ? `${vehicle.color} ` : ''}{vehicle.make} {vehicle.model}
-                  </Text>
-                  <Text style={s.vehicleYear}>{vehicle.year}</Text>
-                </View>
-                <MaterialCommunityIcons name="chevron-right" size={18} color="rgba(255,255,255,0.85)" />
+                <Text style={s.vehicleName} numberOfLines={1}>
+                  {vehicle.color ? `${vehicle.color} ` : ''}{vehicle.make} {vehicle.model}
+                </Text>
+                <Text style={s.vehicleYear}>{vehicle.year}</Text>
               </View>
             </View>
 
