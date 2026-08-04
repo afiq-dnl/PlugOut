@@ -561,7 +561,7 @@ export function NavigationScreen() {
             />
             <Mapbox.LineLayer
               id="routeLayer"
-              style={{ lineColor: '#3D9FFF', lineWidth: 7, lineCap: 'round', lineJoin: 'round' }}
+              style={{ lineColor: '#1E82E0', lineWidth: 7, lineCap: 'round', lineJoin: 'round' }}
             />
           </Mapbox.ShapeSource>
         )}
@@ -982,7 +982,7 @@ function makeStyles(C: ColorSet) {
       width: 40,
       height: 40,
       borderRadius: 20,
-      backgroundColor: '#3D9FFF',
+      backgroundColor: '#1E82E0',
       alignItems: 'center',
       justifyContent: 'center',
       shadowColor: '#000',
@@ -1045,7 +1045,7 @@ function makeStyles(C: ColorSet) {
 
     maneuverBanner:    { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 20, backgroundColor: 'rgba(15,17,30,0.95)' },
     maneuverInner:     { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 14 },
-    maneuverIconWrap:  { width: 56, height: 56, borderRadius: 14, backgroundColor: '#3D9FFF', alignItems: 'center', justifyContent: 'center' },
+    maneuverIconWrap:  { width: 56, height: 56, borderRadius: 14, backgroundColor: '#1E82E0', alignItems: 'center', justifyContent: 'center' },
     maneuverInfo:      { flex: 1 },
     maneuverDist:      { fontSize: 22, fontWeight: '800', color: '#fff', lineHeight: 26 },
     maneuverStreet:    { fontSize: 14, color: '#c8cad8', marginTop: 2 },
