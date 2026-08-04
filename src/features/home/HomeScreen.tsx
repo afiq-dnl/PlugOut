@@ -71,12 +71,17 @@ export function HomeScreen({ onNavigate }: Props) {
   const C = useThemeColors();
   const s = React.useMemo(() => makeStyles(C), [C]);
 
-  const profile        = useStore(s => s.profile);
-  const vehicle        = useStore(s => s.vehicle);
-  const batteryPct     = useStore(s => s.batteryPct);
-  const driverProfile  = useStore(s => s.driverProfile);
-  const nearbyChargers = useStore(s => s.nearbyChargers);
-  const userLocation   = useStore(s => s.userLocation);
+  const profile           = useStore(s => s.profile);
+  const vehicle           = useStore(s => s.vehicle);
+  const batteryPct        = useStore(s => s.batteryPct);
+  const vehicleBatteries  = useStore(s => s.vehicleBatteries);
+  const driverProfile     = useStore(s => s.driverProfile);
+  const nearbyChargers    = useStore(s => s.nearbyChargers);
+  const userLocation      = useStore(s => s.userLocation);
+
+  const effectiveBatteryPct = vehicle
+    ? (vehicleBatteries[vehicle.make + ':' + vehicle.model] ?? batteryPct)
+    : batteryPct;
 
   const [news,        setNews]        = useState<NewsItem[]>([]);
   const [newsLoading, setNewsLoading] = useState(false);
@@ -104,8 +109,8 @@ export function HomeScreen({ onNavigate }: Props) {
 
   const estRangeKm = vehicle
     ? driverProfile.tripsRecorded > 0
-      ? calcSmartRange(batteryPct, vehicle.rangeKm, driverProfile)
-      : Math.round(vehicle.rangeKm * batteryPct / 100)
+      ? calcSmartRange(effectiveBatteryPct, vehicle.rangeKm, driverProfile)
+      : Math.round(vehicle.rangeKm * effectiveBatteryPct / 100)
     : 0;
   const isSmartRange = vehicle !== null && driverProfile.tripsRecorded > 0;
 
@@ -149,12 +154,12 @@ export function HomeScreen({ onNavigate }: Props) {
             <View style={s.vehicleBody}>
               <View style={s.battRow}>
                 <Text style={s.battLbl}>Battery</Text>
-                <Text style={s.batteryBig}>{batteryPct}%</Text>
+                <Text style={s.batteryBig}>{effectiveBatteryPct}%</Text>
               </View>
               <View style={s.bar}>
                 <View style={[s.barFill, {
-                  width: `${batteryPct}%` as any,
-                  backgroundColor: batteryPct > 20 ? C.green : C.red,
+                  width: `${effectiveBatteryPct}%` as any,
+                  backgroundColor: effectiveBatteryPct > 20 ? C.green : C.red,
                 }]} />
               </View>
               <View style={s.rangeRow}>

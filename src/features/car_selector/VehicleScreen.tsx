@@ -142,14 +142,18 @@ const EV_CATALOGUE: { make: string; vehicles: EVVehicle[] }[] = [
 ];
 
 export function VehicleScreen() {
-  const vehicle    = useStore((s) => s.vehicle);
-  const batteryPct = useStore((s) => s.batteryPct);
-  const setVehicle    = useStore((s) => s.setVehicle);
-  const setBatteryPct = useStore((s) => s.setBatteryPct);
+  const vehicle           = useStore((s) => s.vehicle);
+  const batteryPct        = useStore((s) => s.batteryPct);
+  const vehicleBatteries  = useStore((s) => s.vehicleBatteries);
+  const setVehicle        = useStore((s) => s.setVehicle);
+  const setBatteryPct     = useStore((s) => s.setBatteryPct);
+  const setVehicleBattery = useStore((s) => s.setVehicleBattery);
 
   const scrollRef = useRef<ScrollViewType>(null);
   const [pendingVehicle, setPendingVehicle] = useState<EVVehicle | null>(null);
-  const [sliderValue, setSliderValue] = useState(batteryPct);
+  const [sliderValue, setSliderValue] = useState(
+    vehicle ? (vehicleBatteries[vehicle.make + ':' + vehicle.model] ?? batteryPct) : batteryPct
+  );
   const [searchText, setSearchText] = useState('');
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
@@ -159,10 +163,13 @@ export function VehicleScreen() {
     : 0;
 
   function handleConfirm() {
+    const savedVehicle = pendingVehicle ?? vehicle;
     if (pendingVehicle) setVehicle(pendingVehicle);
-    setBatteryPct(Math.round(sliderValue));
+    const pct = Math.round(sliderValue);
+    setBatteryPct(pct);
+    if (savedVehicle) setVehicleBattery(savedVehicle.make + ':' + savedVehicle.model, pct);
     setPendingVehicle(null);
-    Alert.alert('Saved', `${(pendingVehicle ?? vehicle)?.make} ${(pendingVehicle ?? vehicle)?.model} · ${Math.round(sliderValue)}% battery set.`);
+    Alert.alert('Saved', `${savedVehicle?.make} ${savedVehicle?.model} · ${pct}% battery set.`);
   }
 
   const isDirty = pendingVehicle !== null || Math.round(sliderValue) !== batteryPct;
