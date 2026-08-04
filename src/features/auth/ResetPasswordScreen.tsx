@@ -45,7 +45,7 @@ export function ResetPasswordScreen({ onDone }: Props) {
 
         <View style={s.logoWrap}>
           <View style={s.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.green} /></View>
-          <Text style={s.logoTitle}>EV Navigator</Text>
+          <Text style={s.logoTitle}>PlugOut</Text>
           <Text style={s.logoSub}>Malaysia's EV companion</Text>
         </View>
 

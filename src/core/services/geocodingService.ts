@@ -20,7 +20,7 @@ async function searchNominatim(query: string): Promise<GeoResult[]> {
         addressdetails: 1,
         'accept-language': 'en',
       },
-      headers: { 'User-Agent': 'EVNavigator/1.0' },
+      headers: { 'User-Agent': 'PlugOut/1.0' },
       timeout: 5000,
     });
     return (res.data ?? []).map((r: any) => ({

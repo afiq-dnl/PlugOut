@@ -24,8 +24,8 @@ export function setOnboardingActive(v: boolean) {
 // on hot-reload — prevents stale handlers from firing alongside fixed ones.
 let _authUnsub: (() => void) | null = null;
 
-const BATTERY_PCT_KEY = '@ev_navigator/battery_pct';
-const THEME_PREF_KEY  = '@ev_navigator/theme_pref';
+const BATTERY_PCT_KEY = '@plugout/battery_pct';
+const THEME_PREF_KEY  = '@plugout/theme_pref';
 
 export interface UserProfile {
   id?: string;   // Supabase user id
@@ -34,7 +34,7 @@ export interface UserProfile {
   createdAt: string;
 }
 
-interface EVNavigatorState {
+interface PlugOutState {
   // Auth / profile
   profile: UserProfile | null;
   profileLoaded: boolean;
@@ -100,7 +100,7 @@ interface EVNavigatorState {
   setCurrentStepIndex: (i: number) => void;
 }
 
-export const useStore = create<EVNavigatorState>((set, get) => ({
+export const useStore = create<PlugOutState>((set, get) => ({
   // ── Auth ────────────────────────────────────────────────────────────────────
   profile: null,
   profileLoaded: false,

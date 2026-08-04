@@ -58,7 +58,7 @@ export async function signIn(email: string, password: string): Promise<AuthUser>
 
 export async function requestPasswordReset(email: string): Promise<void> {
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: 'evnavigator://reset-password',
+    redirectTo: 'plugout://reset-password',
   });
   if (error) throw error;
 }

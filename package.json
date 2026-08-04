@@ -1,5 +1,5 @@
 {
-  "name": "ev-navigator",
+  "name": "plugout",
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {

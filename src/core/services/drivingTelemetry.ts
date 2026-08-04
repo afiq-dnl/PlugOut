@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logger } from '../logger';
 
-const PROFILE_KEY = '@ev_navigator/driver_profile_v1';
+const PROFILE_KEY = '@plugout/driver_profile_v1';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 

@@ -97,7 +97,7 @@ export function AppNavigator() {
         <View style={s.splashIcon}>
           <MaterialCommunityIcons name="lightning-bolt" size={36} color={C.green} />
         </View>
-        <Text style={s.splashTitle}>EV Navigator</Text>
+        <Text style={s.splashTitle}>PlugOut</Text>
         <ActivityIndicator color={C.green} style={{ marginTop: 32 }} />
       </View>
     );

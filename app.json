@@ -1,18 +1,18 @@
 {
   "expo": {
-    "name": "EV Navigator",
-    "slug": "ev-navigator",
-    "scheme": "evnavigator",
+    "name": "PlugOut",
+    "slug": "plugout",
+    "scheme": "plugout",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "my.wzbgroup.evnavigator",
+      "bundleIdentifier": "my.wzbgroup.plugout",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "EV Navigator needs your location to show nearby chargers and plan routes.",
-        "NSLocationAlwaysUsageDescription": "EV Navigator uses your location to track your trip and notify you of nearby chargers."
+        "NSLocationWhenInUseUsageDescription": "PlugOut needs your location to show nearby chargers and plan routes.",
+        "NSLocationAlwaysUsageDescription": "PlugOut uses your location to track your trip and notify you of nearby chargers."
       }
     },
     "android": {
@@ -22,7 +22,7 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "package": "my.wzbgroup.evnavigator",
+      "package": "my.wzbgroup.plugout",
       "permissions": [
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
@@ -41,13 +41,13 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "EV Navigator needs location access to show chargers and navigate routes."
+          "locationAlwaysAndWhenInUsePermission": "PlugOut needs location access to show chargers and navigate routes."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "EV Navigator needs photo access to let you attach images to forum posts."
+          "photosPermission": "PlugOut needs photo access to let you attach images to forum posts."
         }
       ],
       "@rnmapbox/maps",

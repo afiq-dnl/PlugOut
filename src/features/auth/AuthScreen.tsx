@@ -468,7 +468,7 @@ export function AuthScreen() {
           <BackRow onPress={() => { setMode('login'); setError(''); setResetSent(false); }} label="Back to Sign In" />
           <View style={a.logoWrap}>
             <View style={a.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.green} /></View>
-            <Text style={a.logoTitle}>EV Navigator</Text>
+            <Text style={a.logoTitle}>PlugOut</Text>
           </View>
           <View style={a.card}>
             {resetSent ? (
@@ -644,7 +644,7 @@ export function AuthScreen() {
           <View style={a.choiceLogoIcon}>
             <MaterialCommunityIcons name="lightning-bolt" size={44} color={C.green} />
           </View>
-          <Text style={a.choiceTitle}>EV Navigator</Text>
+          <Text style={a.choiceTitle}>PlugOut</Text>
           <Text style={a.choiceSub}>Malaysia's EV charging companion</Text>
         </View>
 

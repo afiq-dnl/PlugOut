@@ -157,7 +157,7 @@ export function Sidebar({ visible, activeScreen, onNavigate, onClose }: Props) {
 
         {/* Footer */}
         <View style={styles.footer}>
-          <Text style={styles.footerText}>EV Navigator</Text>
+          <Text style={styles.footerText}>PlugOut</Text>
           <Text style={styles.footerVersion}>v1.0.0</Text>
         </View>
       </Animated.View>
