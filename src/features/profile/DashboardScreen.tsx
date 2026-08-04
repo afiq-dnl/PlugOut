@@ -358,6 +358,7 @@ export function DashboardScreen() {
   const vehicle    = useStore(st => st.vehicle);
   const fleet               = useStore(st => st.fleet);
   const batteryPct          = useStore(st => st.batteryPct);
+  const vehicleBatteries    = useStore(st => st.vehicleBatteries);
   const themePref           = useStore(st => st.themePref);
   const setThemePref        = useStore(st => st.setThemePref);
   const setVehicle          = useStore(st => st.setVehicle);
@@ -372,6 +373,10 @@ export function DashboardScreen() {
     const idx = fleet.findIndex(v => v.make === vehicle.make && v.model === vehicle.model);
     return idx >= 0 ? idx : 0;
   }, [fleet, vehicle]);
+
+  const singleVehicleBatt = vehicle
+    ? (vehicleBatteries[vehicle.make + ':' + vehicle.model] ?? batteryPct)
+    : batteryPct;
 
   const totalKwh  = sessions.reduce((acc, r) => acc + r.kwhAdded, 0);
   const totalCost = sessions.reduce((acc, r) => acc + (r.cost ?? 0), 0);
@@ -434,7 +439,7 @@ export function DashboardScreen() {
             {/* Fleet vehicle detail card */}
             <FleetVehicleCard
               v={fleet[activeFleetIdx]}
-              batteryPct={batteryPct}
+              batteryPct={vehicleBatteries[`${fleet[activeFleetIdx].make}:${fleet[activeFleetIdx].model}`] ?? batteryPct}
               isActive={true}
               onEdit={(v) => setFleetEditTarget(v)}
               s={s}
@@ -448,10 +453,10 @@ export function DashboardScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={s.vehicleLabel}>{vehicle.make} {vehicle.model}</Text>
-              <Text style={s.vehicleSub}>{batteryPct}% · ~{Math.round(vehicle.rangeKm * batteryPct / 100)} km range</Text>
+              <Text style={s.vehicleSub}>{singleVehicleBatt}% · ~{Math.round(vehicle.rangeKm * singleVehicleBatt / 100)} km range</Text>
             </View>
             <View style={s.batteryBar}>
-              <View style={[s.batteryFill, { width: `${batteryPct}%` as any, backgroundColor: batteryPct > 20 ? C.green : C.red }]} />
+              <View style={[s.batteryFill, { width: `${singleVehicleBatt}%` as any, backgroundColor: singleVehicleBatt > 20 ? C.green : C.red }]} />
             </View>
             <TouchableOpacity style={s.editVehicleBtn} onPress={() => setVehicleModalVisible(true)}>
               <MaterialCommunityIcons name="pencil" size={14} color={C.textMuted} />

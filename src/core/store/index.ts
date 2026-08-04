@@ -24,8 +24,9 @@ export function setOnboardingActive(v: boolean) {
 // on hot-reload — prevents stale handlers from firing alongside fixed ones.
 let _authUnsub: (() => void) | null = null;
 
-const BATTERY_PCT_KEY = '@plugout/battery_pct';
-const THEME_PREF_KEY  = '@plugout/theme_pref';
+const BATTERY_PCT_KEY      = '@plugout/battery_pct';
+const VEHICLE_BATTERIES_KEY = '@plugout/vehicle_batteries';
+const THEME_PREF_KEY        = '@plugout/theme_pref';
 
 export interface UserProfile {
   id?: string;   // Supabase user id
@@ -47,9 +48,11 @@ interface PlugOutState {
   vehicle: EVVehicle | null;
   fleet: EVVehicle[];
   batteryPct: number;
+  vehicleBatteries: Record<string, number>;
   setVehicle: (v: EVVehicle) => void;
   updateFleetVehicle: (id: string, v: EVVehicle) => void;
   setBatteryPct: (pct: number) => void;
+  setVehicleBattery: (key: string, pct: number) => void;
   loadBatteryPct: () => Promise<void>;
 
   // Location
@@ -196,6 +199,7 @@ export const useStore = create<PlugOutState>((set, get) => ({
   vehicle: null,
   fleet: [],
   batteryPct: 80,
+  vehicleBatteries: {},
   updateFleetVehicle: (id, vehicle) => {
     set(state => ({ fleet: state.fleet.map(v => v.id === id ? { ...vehicle, id } : v) }));
     updateFleetVehicleInDB(id, vehicle).catch(e => logger.error('updateFleetVehicle', e));
@@ -211,12 +215,25 @@ export const useStore = create<PlugOutState>((set, get) => ({
     set({ batteryPct });
     AsyncStorage.setItem(BATTERY_PCT_KEY, String(batteryPct)).catch(() => {});
   },
+  setVehicleBattery: (key, pct) => {
+    set(state => {
+      const updated = { ...state.vehicleBatteries, [key]: pct };
+      AsyncStorage.setItem(VEHICLE_BATTERIES_KEY, JSON.stringify(updated)).catch(() => {});
+      return { vehicleBatteries: updated };
+    });
+  },
   loadBatteryPct: async () => {
     try {
-      const stored = await AsyncStorage.getItem(BATTERY_PCT_KEY);
+      const [stored, storedMap] = await Promise.all([
+        AsyncStorage.getItem(BATTERY_PCT_KEY),
+        AsyncStorage.getItem(VEHICLE_BATTERIES_KEY),
+      ]);
       if (stored !== null) {
         const pct = parseFloat(stored);
         if (!isNaN(pct)) set({ batteryPct: Math.min(100, Math.max(0, pct)) });
+      }
+      if (storedMap !== null) {
+        try { set({ vehicleBatteries: JSON.parse(storedMap) }); } catch { /* no-op */ }
       }
     } catch { /* no-op */ }
   },

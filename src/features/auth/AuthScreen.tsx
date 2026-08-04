@@ -120,9 +120,10 @@ export function AuthScreen() {
   const C = useThemeColors();
   const a = React.useMemo(() => makeStyles(C), [C]);
 
-  const setProfile    = useStore(s => s.setProfile);
-  const setVehicle    = useStore(s => s.setVehicle);
-  const setBatteryPct = useStore(s => s.setBatteryPct);
+  const setProfile        = useStore(s => s.setProfile);
+  const setVehicle        = useStore(s => s.setVehicle);
+  const setBatteryPct     = useStore(s => s.setBatteryPct);
+  const setVehicleBattery = useStore(s => s.setVehicleBattery);
 
   const [mode,       setMode]       = useState<Mode>('choice');
   const [step,       setStep]       = useState<1 | 2>(1);
@@ -294,6 +295,9 @@ export function AuthScreen() {
         await saveVehicle(pendingProfile.id, primaryVehicle);
         setVehicle(primaryVehicle);
         setBatteryPct(onboardingBatteries[0] ?? 80);
+        evSelections.forEach((ev, i) => {
+          setVehicleBattery(`${ev.make}:${ev.model}`, onboardingBatteries[i] ?? 80);
+        });
       }
       // Persist name to profiles table so the auth listener recognises
       // this user as fully onboarded on future sessions / token refreshes.
