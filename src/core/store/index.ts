@@ -130,6 +130,12 @@ export const useStore = create<EVNavigatorState>((set, get) => ({
       // Don't auto-login while the sign-up questionnaire is in progress —
       // the screen will call setProfile explicitly once onboarding finishes.
       if (_onboardingActive) { set({ profileLoaded: true }); return; }
+
+      // TOKEN_REFRESHED fires every ~hour and is not a login event.
+      // Re-fetching data here would overwrite the user's in-memory active
+      // vehicle selection with whatever is currently in the DB.
+      if (event === 'TOKEN_REFRESHED') return;
+
       try {
         if (session?.user) {
           const user = session.user;
