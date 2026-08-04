@@ -5,7 +5,7 @@ import { GeoResult } from '../services/geocodingService';
 import { RouteStep } from '../services/routeService';
 import { signOut as supabaseSignOut } from '../services/authService';
 import { supabase } from '../services/supabase';
-import { fetchVehicle, fetchFleet, saveVehicle, saveChargingSession, fetchChargingSessions } from '../services/userService';
+import { fetchVehicle, fetchFleet, saveVehicle, updateFleetVehicleInDB, saveChargingSession, fetchChargingSessions } from '../services/userService';
 import { loadDriverProfile, DriverProfile, DEFAULT_PROFILE } from '../services/drivingTelemetry';
 import { logger } from '../logger';
 
@@ -48,6 +48,7 @@ interface EVNavigatorState {
   fleet: EVVehicle[];
   batteryPct: number;
   setVehicle: (v: EVVehicle) => void;
+  updateFleetVehicle: (id: string, v: EVVehicle) => void;
   setBatteryPct: (pct: number) => void;
   loadBatteryPct: () => Promise<void>;
 
@@ -189,6 +190,10 @@ export const useStore = create<EVNavigatorState>((set, get) => ({
   vehicle: null,
   fleet: [],
   batteryPct: 80,
+  updateFleetVehicle: (id, vehicle) => {
+    set(state => ({ fleet: state.fleet.map(v => v.id === id ? { ...vehicle, id } : v) }));
+    updateFleetVehicleInDB(id, vehicle).catch(e => logger.error('updateFleetVehicle', e));
+  },
   setVehicle: (vehicle) => {
     set({ vehicle });
     const { profile } = get();

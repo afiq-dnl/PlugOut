@@ -25,6 +25,20 @@ export async function saveVehicle(userId: string, vehicle: EVVehicle): Promise<v
   if (error) { logger.error('saveVehicle', error); throw error; }
 }
 
+export async function updateFleetVehicleInDB(id: string, v: EVVehicle): Promise<void> {
+  const { error } = await supabase.from('ev_fleet').update({
+    make:                     v.make,
+    model:                    v.model,
+    year:                     v.year,
+    battery_capacity_kwh:     v.batteryCapacityKwh,
+    range_km:                 v.rangeKm,
+    max_charge_rate_kw:       v.maxChargeRateKw,
+    connector_types:          v.connectorTypes,
+    efficiency_kwh_per_100km: v.efficiencyKwhPer100km,
+  }).eq('id', id);
+  if (error) { logger.error('updateFleetVehicle', error); throw error; }
+}
+
 export async function fetchFleet(userId: string): Promise<EVVehicle[]> {
   const { data, error } = await supabase
     .from('ev_fleet')

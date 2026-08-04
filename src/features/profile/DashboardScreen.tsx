@@ -22,9 +22,10 @@ const CONNECTORS: ConnectorType[] = ['CCS', 'Type2', 'CHAdeMO'];
 interface VehicleModalProps {
   visible: boolean;
   onClose: () => void;
+  onSave?: (vehicle: EVVehicle, pct: number) => void;
 }
 
-function VehicleModal({ visible, onClose }: VehicleModalProps) {
+function VehicleModal({ visible, onClose, onSave }: VehicleModalProps) {
   const C = useThemeColors();
   const m = React.useMemo(() => makeModalStyles(C), [C]);
 
@@ -82,8 +83,12 @@ function VehicleModal({ visible, onClose }: VehicleModalProps) {
         connectorTypes:         conns.length ? conns : spec.connectors,
         lastChargedAt:          new Date().toISOString(),
       };
-      setVehicle(vehicle);
-      setBatteryPct(pct);
+      if (onSave) {
+        onSave(vehicle, pct);
+      } else {
+        setVehicle(vehicle);
+        setBatteryPct(pct);
+      }
       handleClose();
     } finally {
       setSaving(false);
@@ -295,7 +300,7 @@ function FleetVehicleCard({
   v: EVVehicle;
   batteryPct: number;
   isActive: boolean;
-  onEdit: () => void;
+  onEdit: (vehicle: EVVehicle) => void;
   s: ReturnType<typeof makeDashStyles>;
   C: ColorSet;
 }) {
@@ -309,7 +314,7 @@ function FleetVehicleCard({
           <Text style={styles.vehicleLabel}>{v.make} {v.model}</Text>
           <Text style={styles.vehicleSub}>{v.year} · {v.batteryCapacityKwh} kWh · {v.rangeKm} km</Text>
         </View>
-        <TouchableOpacity style={styles.editVehicleBtn} onPress={onEdit}>
+        <TouchableOpacity style={styles.editVehicleBtn} onPress={() => onEdit(v)}>
           <MaterialCommunityIcons name="pencil" size={14} color={C.textMuted} />
         </TouchableOpacity>
       </View>
@@ -351,13 +356,15 @@ export function DashboardScreen() {
   const signOut    = useStore(st => st.signOut);
   const sessions   = useStore(st => st.chargingSessions);
   const vehicle    = useStore(st => st.vehicle);
-  const fleet      = useStore(st => st.fleet);
-  const batteryPct = useStore(st => st.batteryPct);
-  const themePref  = useStore(st => st.themePref);
-  const setThemePref = useStore(st => st.setThemePref);
+  const fleet               = useStore(st => st.fleet);
+  const batteryPct          = useStore(st => st.batteryPct);
+  const themePref           = useStore(st => st.themePref);
+  const setThemePref        = useStore(st => st.setThemePref);
+  const updateFleetVehicle  = useStore(st => st.updateFleetVehicle);
 
   const [vehicleModalVisible, setVehicleModalVisible] = useState(false);
-  const [selectedFleetIdx, setSelectedFleetIdx] = useState(0);
+  const [selectedFleetIdx,    setSelectedFleetIdx]    = useState(0);
+  const [fleetEditTarget,     setFleetEditTarget]     = useState<EVVehicle | null>(null);
 
   const totalKwh  = sessions.reduce((acc, r) => acc + r.kwhAdded, 0);
   const totalCost = sessions.reduce((acc, r) => acc + (r.cost ?? 0), 0);
@@ -426,7 +433,7 @@ export function DashboardScreen() {
                 vehicle.make === fleet[selectedFleetIdx].make &&
                 vehicle.model === fleet[selectedFleetIdx].model
               }
-              onEdit={() => setVehicleModalVisible(true)}
+              onEdit={(v) => setFleetEditTarget(v)}
               s={s}
               C={C}
             />
@@ -520,7 +527,14 @@ export function DashboardScreen() {
         <View style={{ height: 32 }} />
       </ScrollView>
 
-      <VehicleModal visible={vehicleModalVisible} onClose={() => setVehicleModalVisible(false)} />
+      <VehicleModal
+        visible={vehicleModalVisible || fleetEditTarget !== null}
+        onClose={() => { setVehicleModalVisible(false); setFleetEditTarget(null); }}
+        onSave={fleetEditTarget ? (vehicle, _pct) => {
+          updateFleetVehicle(fleetEditTarget.id, { ...vehicle, id: fleetEditTarget.id });
+          setFleetEditTarget(null);
+        } : undefined}
+      />
     </SafeAreaView>
   );
 }
