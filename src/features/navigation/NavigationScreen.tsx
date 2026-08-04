@@ -136,6 +136,8 @@ export function NavigationScreen() {
   const initialCenteredRef = useRef(false);
   const mapLoadedRef       = useRef(false);
 
+  const [keyboardOffset, setKeyboardOffset] = useState(0);
+
   const origin: Coordinates = customOrigin?.coordinates ?? userLocation ?? {
     latitude:  DEFAULT_REGION.latitude,
     longitude: DEFAULT_REGION.longitude,
@@ -178,6 +180,18 @@ export function NavigationScreen() {
   // Load recent destinations on mount (priority 4)
   useEffect(() => {
     getRecentDestinations().then(setRecentDests);
+  }, []);
+
+  useEffect(() => {
+    const show = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+      e => setKeyboardOffset(e.endCoordinates.height),
+    );
+    const hide = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+      () => setKeyboardOffset(0),
+    );
+    return () => { show.remove(); hide.remove(); };
   }, []);
 
   useEffect(() => {
@@ -624,8 +638,14 @@ export function NavigationScreen() {
         </SafeAreaView>
       )}
 
-      {/* ── Top panel (hidden while navigating) ─────────────────────────────── */}
-      <SafeAreaView style={[s.topPanel, isNavigating && { display: 'none' }]} edges={['top']}>
+      {/* ── Bottom panel (hidden while navigating) ───────────────────────────── */}
+      <SafeAreaView
+        style={[s.searchPanel, isNavigating && { display: 'none' }, keyboardOffset > 0 && { bottom: keyboardOffset }]}
+        edges={keyboardOffset > 0 ? [] : ['bottom']}
+      >
+        {/* column-reverse: first child = visual bottom (closest to thumb) */}
+
+        {/* 1st — search input card */}
         <View style={s.inputCard}>
           <View style={s.inputRow}>
             <View style={s.dot} />
@@ -661,7 +681,20 @@ export function NavigationScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Search results */}
+        {/* 2nd — filter chips */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.filtersScroll} contentContainerStyle={s.filtersContent}>
+          {FILTERS.map(f => (
+            <TouchableOpacity
+              key={f.key}
+              style={[s.chip, activeFilters.has(f.key) && s.chipActive]}
+              onPress={() => toggleFilter(f.key)}
+            >
+              <Text style={[s.chipTxt, activeFilters.has(f.key) && s.chipTxtActive]}>{f.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+
+        {/* 3rd — search results (grow upward above chips) */}
         {destResults.length > 0 && (
           <View style={s.dropdown}>
             {destResults.map((r, i) => (
@@ -677,7 +710,7 @@ export function NavigationScreen() {
           </View>
         )}
 
-        {/* Priority 4: Recent destinations */}
+        {/* 3rd (alt) — recent destinations */}
         {showRecents && (
           <View style={s.dropdown}>
             <Text style={s.recentHeader}>Recent</Text>
@@ -693,18 +726,6 @@ export function NavigationScreen() {
             ))}
           </View>
         )}
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.filtersScroll} contentContainerStyle={s.filtersContent}>
-          {FILTERS.map(f => (
-            <TouchableOpacity
-              key={f.key}
-              style={[s.chip, activeFilters.has(f.key) && s.chipActive]}
-              onPress={() => toggleFilter(f.key)}
-            >
-              <Text style={[s.chipTxt, activeFilters.has(f.key) && s.chipTxtActive]}>{f.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
       </SafeAreaView>
 
       {/* ── Navigation HUD ───────────────────────────────────────────────────── */}
@@ -941,7 +962,7 @@ function makeStyles(C: ColorSet) {
 
     mapContainer: { flex: 1 },
 
-    topPanel: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, padding: 12, gap: 8 },
+    searchPanel: { position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 10, padding: 12, gap: 8, flexDirection: 'column-reverse' },
 
     inputCard:    { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
     inputRow:     { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
