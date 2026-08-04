@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
-  KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView,
+  KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView, Alert,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
@@ -264,6 +264,7 @@ export function AuthScreen() {
       setPendingProfile({ id: user.id, name: user.name, email: user.email });
       setEvStep('count'); setEvCount(1); setEvCurrentIdx(0); setEvSelections([]); setEvActiveBrand(null);
       setStep(2);
+      Alert.alert('SIGNUP', `completeSignUp done.\nAbout to show EV questionnaire.\nUser: ${user.id.slice(0,8)}`);
       console.log('[PROFILE] setStep(2) called ✓');
     } catch (e: any) {
       console.log('[PROFILE] completeSignUp error:', e?.message);
