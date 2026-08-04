@@ -3,6 +3,7 @@ import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
   KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView,
 } from 'react-native';
+import Slider from '@react-native-community/slider';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   signIn, requestPasswordReset,
@@ -140,11 +141,12 @@ export function AuthScreen() {
   const [resetSent, setResetSent] = useState(false);
 
   // Step 2 — EV fleet questionnaire
-  const [evStep,        setEvStep]        = useState<EvStep>('count');
-  const [evCount,       setEvCount]       = useState(1);
-  const [evCurrentIdx,  setEvCurrentIdx]  = useState(0);
-  const [evSelections,  setEvSelections]  = useState<EvSelection[]>([]);
-  const [evActiveBrand, setEvActiveBrand] = useState<EVBrand | null>(null);
+  const [evStep,           setEvStep]           = useState<EvStep>('count');
+  const [evCount,          setEvCount]          = useState(1);
+  const [evCurrentIdx,     setEvCurrentIdx]     = useState(0);
+  const [evSelections,     setEvSelections]     = useState<EvSelection[]>([]);
+  const [evActiveBrand,    setEvActiveBrand]    = useState<EVBrand | null>(null);
+  const [onboardingBattery, setOnboardingBattery] = useState(80);
 
   const [pendingProfile, setPendingProfile] = useState<{
     id: string; name: string; email: string;
@@ -291,7 +293,7 @@ export function AuthScreen() {
         // uses the store profile which isn't set yet at this point in the flow.
         await saveVehicle(pendingProfile.id, primaryVehicle);
         setVehicle(primaryVehicle);
-        setBatteryPct(80);
+        setBatteryPct(onboardingBattery);
       }
       // Persist name to profiles table so the auth listener recognises
       // this user as fully onboarded on future sessions / token refreshes.
@@ -443,6 +445,25 @@ export function AuthScreen() {
                 <MaterialCommunityIcons name="check-circle" size={16} color={C.green} />
               </View>
             ))}
+            <View style={a.batterySliderCard}>
+              <View style={a.batterySliderHeader}>
+                <MaterialCommunityIcons name="battery-charging" size={16} color={onboardingBattery > 20 ? C.green : C.red} />
+                <Text style={a.batterySliderLabel}>Current battery level</Text>
+                <Text style={[a.batterySliderPct, { color: onboardingBattery > 20 ? C.green : C.red }]}>{onboardingBattery}%</Text>
+              </View>
+              <Slider
+                style={{ width: '100%', height: 36 }}
+                minimumValue={1}
+                maximumValue={100}
+                step={1}
+                value={onboardingBattery}
+                onValueChange={v => setOnboardingBattery(Math.round(v))}
+                minimumTrackTintColor={onboardingBattery > 20 ? C.green : C.red}
+                maximumTrackTintColor={C.border}
+                thumbTintColor={onboardingBattery > 20 ? C.green : C.red}
+              />
+              <Text style={a.batterySliderHint}>Set your current charge so range estimates are accurate</Text>
+            </View>
             {error ? <ErrorBox message={error} /> : null}
             <TouchableOpacity style={[a.primaryBtn, loading && a.btnDisabled]} onPress={handleSaveVehicles} activeOpacity={0.85} disabled={loading}>
               {loading
@@ -788,8 +809,13 @@ function makeStyles(C: ColorSet) {
     modelRow:          { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12 },
     modelName:         { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 2 },
     modelMeta:         { fontSize: 11, color: C.textMuted },
-    evCarCard:         { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12 },
-    evCarName:         { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 2 },
-    evCarMeta:         { fontSize: 11, color: C.textMuted },
+    evCarCard:           { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12 },
+    evCarName:           { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 2 },
+    evCarMeta:           { fontSize: 11, color: C.textMuted },
+    batterySliderCard:   { backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 14, marginTop: 4 },
+    batterySliderHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 },
+    batterySliderLabel:  { fontSize: 13, color: C.textSub, flex: 1 },
+    batterySliderPct:    { fontSize: 15, fontWeight: '700' },
+    batterySliderHint:   { fontSize: 11, color: C.textMuted, marginTop: 2, textAlign: 'center' },
   });
 }
