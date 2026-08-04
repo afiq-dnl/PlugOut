@@ -360,11 +360,18 @@ export function DashboardScreen() {
   const batteryPct          = useStore(st => st.batteryPct);
   const themePref           = useStore(st => st.themePref);
   const setThemePref        = useStore(st => st.setThemePref);
+  const setVehicle          = useStore(st => st.setVehicle);
   const updateFleetVehicle  = useStore(st => st.updateFleetVehicle);
 
   const [vehicleModalVisible, setVehicleModalVisible] = useState(false);
-  const [selectedFleetIdx,    setSelectedFleetIdx]    = useState(0);
   const [fleetEditTarget,     setFleetEditTarget]     = useState<EVVehicle | null>(null);
+
+  // Derived from store — keeps Profile tab in sync with whatever vehicle is active
+  const activeFleetIdx = React.useMemo(() => {
+    if (!vehicle || fleet.length === 0) return 0;
+    const idx = fleet.findIndex(v => v.make === vehicle.make && v.model === vehicle.model);
+    return idx >= 0 ? idx : 0;
+  }, [fleet, vehicle]);
 
   const totalKwh  = sessions.reduce((acc, r) => acc + r.kwhAdded, 0);
   const totalCost = sessions.reduce((acc, r) => acc + (r.cost ?? 0), 0);
@@ -414,11 +421,11 @@ export function DashboardScreen() {
               {fleet.map((v, i) => (
                 <TouchableOpacity
                   key={v.id}
-                  style={[s.fleetTab, selectedFleetIdx === i && s.fleetTabActive]}
-                  onPress={() => setSelectedFleetIdx(i)}
+                  style={[s.fleetTab, activeFleetIdx === i && s.fleetTabActive]}
+                  onPress={() => setVehicle(fleet[i])}
                   activeOpacity={0.75}
                 >
-                  <Text style={[s.fleetTabTxt, selectedFleetIdx === i && s.fleetTabTxtActive]} numberOfLines={1}>
+                  <Text style={[s.fleetTabTxt, activeFleetIdx === i && s.fleetTabTxtActive]} numberOfLines={1}>
                     {v.make} {v.model}
                   </Text>
                 </TouchableOpacity>
@@ -426,13 +433,9 @@ export function DashboardScreen() {
             </ScrollView>
             {/* Fleet vehicle detail card */}
             <FleetVehicleCard
-              v={fleet[selectedFleetIdx]}
+              v={fleet[activeFleetIdx]}
               batteryPct={batteryPct}
-              isActive={
-                vehicle != null &&
-                vehicle.make === fleet[selectedFleetIdx].make &&
-                vehicle.model === fleet[selectedFleetIdx].model
-              }
+              isActive={true}
               onEdit={(v) => setFleetEditTarget(v)}
               s={s}
               C={C}
