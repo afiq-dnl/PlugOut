@@ -134,47 +134,50 @@ export function HomeScreen({ onNavigate }: Props) {
         {/* ── Vehicle Card ── */}
         {vehicle ? (
           <View style={s.vehicleCard}>
-            <View style={s.vehicleBody}>
-              <CarImage make={vehicle.make} model={vehicle.model} style={s.carPanel} />
-              <View style={s.vehicleRight}>
-                {/* Name + chevron */}
-                <View style={s.nameRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.vehicleName} numberOfLines={2}>
-                      {vehicle.color ? `${vehicle.color} ` : ''}{vehicle.make} {vehicle.model}
-                    </Text>
-                    <Text style={s.vehicleYear}>{vehicle.year}</Text>
-                  </View>
-                  <MaterialCommunityIcons name="chevron-right" size={18} color={C.green} />
+            {/* Hero: full-width car image with name overlaid at bottom */}
+            <View style={s.vehicleHero}>
+              <CarImage make={vehicle.make} model={vehicle.model} style={StyleSheet.absoluteFill} />
+              <View style={s.heroOverlay}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.vehicleName} numberOfLines={1}>
+                    {vehicle.color ? `${vehicle.color} ` : ''}{vehicle.make} {vehicle.model}
+                  </Text>
+                  <Text style={s.vehicleYear}>{vehicle.year}</Text>
                 </View>
-                {/* Red accent line */}
-                <View style={s.accentLine} />
-                {/* Battery % + range */}
-                <View style={s.metricsRow}>
-                  <View>
-                    <Text style={s.batteryBig}>{batteryPct}%</Text>
-                    <View style={s.bar}>
-                      <View style={[s.barFill, {
-                        width: `${batteryPct}%` as any,
-                        backgroundColor: batteryPct > 20 ? C.green : C.red,
-                      }]} />
-                    </View>
-                  </View>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={s.rangeKm}>{estRangeKm} km</Text>
-                    <Text style={s.rangeLabel}>{isSmartRange ? 'Smart Range' : 'Est. Range'}</Text>
-                  </View>
-                </View>
+                <MaterialCommunityIcons name="chevron-right" size={18} color="rgba(255,255,255,0.85)" />
               </View>
             </View>
+
+            {/* Battery + Range */}
+            <View style={s.vehicleBody}>
+              <View style={s.battRow}>
+                <Text style={s.battLbl}>Battery</Text>
+                <Text style={s.batteryBig}>{batteryPct}%</Text>
+              </View>
+              <View style={s.bar}>
+                <View style={[s.barFill, {
+                  width: `${batteryPct}%` as any,
+                  backgroundColor: batteryPct > 20 ? C.green : C.red,
+                }]} />
+              </View>
+              <View style={s.rangeRow}>
+                <Text style={s.rangeLabel}>{isSmartRange ? 'Smart range' : 'Estimated range'}</Text>
+                <Text style={s.rangeKm}>{estRangeKm} km</Text>
+              </View>
+            </View>
+
+            {/* Stats footer with icons */}
             <View style={s.vehicleFooter}>
               {[
-                { label: 'Last Charged',  val: vehicle.lastChargedAt  ? new Date(vehicle.lastChargedAt).toLocaleString('en-MY',  { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—' },
-                { label: 'Last Serviced', val: vehicle.lastServicedAt ? new Date(vehicle.lastServicedAt).toLocaleDateString('en-MY', { day: 'numeric', month: 'long', year: 'numeric' }) : '—' },
-                { label: 'Next Service',  val: vehicle.nextServiceKm  ? `${vehicle.nextServiceKm.toLocaleString()}km` : '—' },
+                { label: 'Last charged',  icon: 'lightning-bolt' as const, color: C.green,     val: vehicle.lastChargedAt  ? new Date(vehicle.lastChargedAt).toLocaleString('en-MY',  { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—' },
+                { label: 'Last serviced', icon: 'wrench'         as const, color: C.textMuted, val: vehicle.lastServicedAt ? new Date(vehicle.lastServicedAt).toLocaleDateString('en-MY', { day: 'numeric', month: 'long', year: 'numeric' }) : '—' },
+                { label: 'Next service',  icon: 'calendar'       as const, color: C.textMuted, val: vehicle.nextServiceKm  ? `${vehicle.nextServiceKm.toLocaleString()}km` : '—' },
               ].map((item) => (
                 <View key={item.label} style={s.vehicleStat}>
-                  <Text style={s.statLabel}>{item.label}</Text>
+                  <View style={s.statLabelRow}>
+                    <MaterialCommunityIcons name={item.icon} size={11} color={item.color} />
+                    <Text style={s.statLabel}>{item.label}</Text>
+                  </View>
                   <Text style={s.statVal}>{item.val}</Text>
                 </View>
               ))}
@@ -347,25 +350,28 @@ function makeStyles(C: ColorSet) {
     name:     { fontSize: 22, fontWeight: '800', color: C.text },
     bell:     { width: 40, height: 40, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
 
-    vehicleCard:  { backgroundColor: C.card2, borderRadius: 18, marginBottom: 16, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
-    vehicleBody:  { flexDirection: 'row', minHeight: 165 },
-    carPanel:     { width: '44%' },
-    vehicleRight: { flex: 1, padding: 14, paddingLeft: 10, justifyContent: 'center' },
-    nameRow:      { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 4 },
-    vehicleName:  { fontSize: 15, fontWeight: '800', color: C.text, lineHeight: 21, flex: 1 },
-    vehicleYear:  { fontSize: 13, color: C.textSub, marginTop: 2 },
-    accentLine:   { width: 36, height: 2.5, backgroundColor: C.green, borderRadius: 2, marginVertical: 10 },
-    metricsRow:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
-    batteryBig:   { fontSize: 38, fontWeight: '800', color: C.text, lineHeight: 42 },
-    rangeKm:      { fontSize: 26, fontWeight: '800', color: C.text },
-    rangeLabel:   { fontSize: 10, color: C.textMuted, marginTop: 3 },
-    bar:          { height: 8, borderRadius: 4, backgroundColor: C.border, overflow: 'hidden', width: 68, marginTop: 6 },
-    barFill:      { height: '100%', borderRadius: 4 },
+    vehicleCard:  { backgroundColor: C.card, borderRadius: 18, marginBottom: 16, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
 
-    vehicleFooter: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.border, paddingVertical: 14, paddingHorizontal: 14 },
+    vehicleHero:  { height: 140, position: 'relative', overflow: 'hidden', backgroundColor: C.surface },
+    heroOverlay:  { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', padding: 12, paddingTop: 28, backgroundColor: 'rgba(13,19,39,0.44)' },
+    vehicleName:  { fontSize: 15, fontWeight: '800', color: '#FFFFFF', lineHeight: 21 },
+    vehicleYear:  { fontSize: 12, color: 'rgba(255,255,255,0.72)', marginTop: 1 },
+
+    vehicleBody:  { padding: 14 },
+    battRow:      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 7 },
+    battLbl:      { fontSize: 12, color: C.textMuted, fontWeight: '500' },
+    batteryBig:   { fontSize: 28, fontWeight: '800', color: C.text },
+    bar:          { height: 8, borderRadius: 4, backgroundColor: C.border, overflow: 'hidden', marginBottom: 14 },
+    barFill:      { height: '100%', borderRadius: 4 },
+    rangeRow:     { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    rangeLabel:   { fontSize: 12, color: C.textMuted, fontWeight: '500' },
+    rangeKm:      { fontSize: 22, fontWeight: '800', color: C.text },
+
+    vehicleFooter: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.border, paddingVertical: 12, paddingHorizontal: 14 },
     vehicleStat:   { flex: 1 },
-    statLabel:     { fontSize: 12, fontWeight: '700', color: C.text, marginBottom: 3 },
-    statVal:       { fontSize: 11, color: C.textSub },
+    statLabelRow:  { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 },
+    statLabel:     { fontSize: 10, fontWeight: '600', color: C.textMuted },
+    statVal:       { fontSize: 12, fontWeight: '600', color: C.text },
 
     noVehicle:      { backgroundColor: C.card, borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16, borderWidth: 1, borderColor: C.border },
     noVehicleTitle: { fontSize: 14, fontWeight: '700', color: C.textSub },
