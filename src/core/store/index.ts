@@ -136,8 +136,12 @@ export const useStore = create<EVNavigatorState>((set, get) => ({
             .eq('id', user.id)
             .single();
 
-          const name = profileRow?.name ?? user.user_metadata?.name ?? '';
-          console.log('[AUTH] profileRow=', JSON.stringify(profileRow), 'meta.name=', user.user_metadata?.name, 'resolved=', JSON.stringify(name), 'err=', profileErr?.message);
+          // Use ONLY profiles.name — never fall back to user_metadata.name.
+          // user_metadata.name is set by completeSignUp (updateUser) BEFORE the
+          // questionnaire runs, so using it as a fallback would auto-login the
+          // user mid-onboarding if the profiles row is missing or blocked by RLS.
+          const name = profileRow?.name ?? '';
+          console.log('[AUTH] profileRow=', JSON.stringify(profileRow), 'resolved=', JSON.stringify(name), 'err=', profileErr?.message);
           // Incomplete sign-up: email verified but name/password not yet set
           if (!name) { set({ profileLoaded: true }); return; }
 

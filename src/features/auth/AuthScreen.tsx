@@ -6,7 +6,7 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   signIn, requestPasswordReset,
-  sendEmailOtp, verifyEmailOtp, completeSignUp, saveVehicles,
+  sendEmailOtp, verifyEmailOtp, completeSignUp, saveVehicles, updateProfileName,
 } from '../../core/services/authService';
 import { useStore, setOnboardingActive } from '../../core/store';
 import { uuidv4 } from '../../core/utils';
@@ -293,6 +293,9 @@ export function AuthScreen() {
         });
         setBatteryPct(80);
       }
+      // Persist name to profiles table so the auth listener recognises
+      // this user as fully onboarded on future sessions / token refreshes.
+      await updateProfileName(pendingProfile.id, pendingProfile.name);
       setOnboardingActive(false);
       setProfile({ id: pendingProfile.id, name: pendingProfile.name, email: pendingProfile.email, createdAt: new Date().toISOString() });
     } catch (e: any) {
@@ -300,8 +303,13 @@ export function AuthScreen() {
     } finally { setLoading(false); }
   }
 
-  function handleSkipVehicles() {
+  async function handleSkipVehicles() {
     if (!pendingProfile) return;
+    try {
+      await updateProfileName(pendingProfile.id, pendingProfile.name);
+    } catch {
+      // non-fatal — proceed with login regardless
+    }
     setOnboardingActive(false);
     setProfile({ id: pendingProfile.id, name: pendingProfile.name, email: pendingProfile.email, createdAt: new Date().toISOString() });
   }

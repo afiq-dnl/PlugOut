@@ -86,6 +86,11 @@ export interface VehicleInput {
   efficiencyKwhPer100km?: number;
 }
 
+export async function updateProfileName(userId: string, name: string): Promise<void> {
+  const { error } = await supabase.from('profiles').update({ name }).eq('id', userId);
+  if (error) throw error;
+}
+
 export async function saveVehicles(userId: string, vehicles: VehicleInput[]): Promise<void> {
   const rows = vehicles.map(v => ({
     user_id:                  userId,
