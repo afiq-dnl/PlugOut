@@ -144,14 +144,27 @@ export function NavigationScreen() {
     } catch {} finally { setIsRerouting(false); }
   };
 
-  // Center on user location once — called both from onDidFinishLoadingMap (when location
-  // is already available at map load) and from the userLocation effect (when GPS arrives
-  // after the map has loaded). setCamera is only reliable after the map is fully loaded.
+  // Returns true if coordinates are within Malaysia (Peninsular or East).
+  // Used to keep the camera on Malaysia even when the simulator reports a foreign GPS.
+  function isInMalaysia(loc: Coordinates): boolean {
+    const peninsular = loc.latitude >= 1.0 && loc.latitude <= 6.7  &&
+                       loc.longitude >= 99.5 && loc.longitude <= 104.7;
+    const eastMY     = loc.latitude >= 0.8 && loc.latitude <= 7.5  &&
+                       loc.longitude >= 109.3 && loc.longitude <= 119.6;
+    return peninsular || eastMY;
+  }
+
+  // Center the camera once after the map finishes loading.
+  // Uses the user's real GPS if they're in Malaysia; otherwise falls back to KL
+  // so the Malaysian charger layer is always in view (e.g. during simulator testing).
   function centerOnUserOnce(loc: Coordinates) {
     if (initialCenteredRef.current || !mapLoadedRef.current) return;
     initialCenteredRef.current = true;
+    const coord: [number, number] = isInMalaysia(loc)
+      ? [loc.longitude, loc.latitude]
+      : [DEFAULT_REGION.longitude, DEFAULT_REGION.latitude];
     cameraRef.current?.setCamera({
-      centerCoordinate: [loc.longitude, loc.latitude],
+      centerCoordinate: coord,
       zoomLevel: 11,
       animationDuration: 600,
     });

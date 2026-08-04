@@ -10,7 +10,7 @@ export const CONFIG = {
   },
 
   SEARCH: {
-    DEFAULT_RADIUS_KM:  25,
+    DEFAULT_RADIUS_KM:  400,   // covers all Peninsular Malaysia from KL centre
     CHARGER_MAX_RESULTS: 500,
     TYRE_SHOP_RADIUS_M:  10_000,
     LOCATION_MOVE_GUARD_M: 200, // skip re-fetch if user hasn't moved this far

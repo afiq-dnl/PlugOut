@@ -57,7 +57,7 @@ export async function fetchNearbyChargers(
     longitude: coords.longitude,
     distance: radiusKm,
     distanceunit: 'KM',
-    maxresults: 200,
+    maxresults: 500,
     compact: true,
     key: OPEN_CHARGE_MAP_API_KEY,
   };

@@ -7,21 +7,20 @@ import { CONFIG } from '../config';
 const KL_FALLBACK = CONFIG.MAP.KL_FALLBACK;
 
 export function useNearbyChargers(autoRefreshMs = 60_000) {
-  const vehicle      = useStore((s) => s.vehicle);
-  const userLocation = useStore((s) => s.userLocation);
   const setNearbyChargers = useStore((s) => s.setNearbyChargers);
 
+  // Always fetch from Malaysia centre — app is Malaysia-market only.
+  // Radius covers all of Peninsular Malaysia; connector filtering is left
+  // to the UI chips so all charger types are always loaded.
   const refresh = useCallback(async () => {
     try {
-      const location = userLocation ?? KL_FALLBACK;
-      const connectorFilter = vehicle?.connectorTypes;
-      const chargers = await fetchNearbyChargers(location, CONFIG.SEARCH.DEFAULT_RADIUS_KM, connectorFilter);
+      const chargers = await fetchNearbyChargers(KL_FALLBACK, CONFIG.SEARCH.DEFAULT_RADIUS_KM);
       logger.debug('Chargers fetched:', chargers.length);
       setNearbyChargers(chargers);
     } catch (error) {
       logger.error('useNearbyChargers refresh failed', error);
     }
-  }, [userLocation, vehicle, setNearbyChargers]);
+  }, [setNearbyChargers]);
 
   useEffect(() => {
     refresh();
