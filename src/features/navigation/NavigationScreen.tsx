@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, TextInput,
-  ActivityIndicator, ScrollView, Keyboard, Platform, Alert,
+  ActivityIndicator, ScrollView, Keyboard, Platform, Alert, Modal,
 } from 'react-native';
 import { useKeepAwake } from 'expo-keep-awake';
 import Mapbox, { Camera } from '@rnmapbox/maps';
@@ -127,7 +127,6 @@ export function NavigationScreen() {
   // Priority 4: recent destinations
   const [recentDests,     setRecentDests]     = useState<GeoResult[]>([]);
   const [searchFocused,   setSearchFocused]   = useState(false);
-
   const searchTimeout      = useRef<ReturnType<typeof setTimeout> | null>(null);
   const blurTimeoutRef     = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevLocRef         = useRef<{ loc: typeof userLocation; ts: number } | null>(null);
@@ -455,9 +454,10 @@ export function NavigationScreen() {
 
   return (
     <View style={s.root}>
-      {/* ── Map ──────────────────────────────────────────────────────────────── */}
+      <View style={s.mapContainer}>
+      <View style={StyleSheet.absoluteFill}>
       <Mapbox.MapView
-        style={StyleSheet.absoluteFill}
+        style={{ flex: 1 }}
         styleURL={MAP_STYLE}
         compassEnabled={false}
         scaleBarEnabled={false}
@@ -484,19 +484,33 @@ export function NavigationScreen() {
           />
         )}
 
-        <Mapbox.UserLocation visible={true} />
+        {isNavigating && userLocation ? (
+          <Mapbox.PointAnnotation
+            id="userNavIcon"
+            coordinate={[userLocation.longitude, userLocation.latitude]}
+            anchor={{ x: 0.5, y: 0.5 }}
+          >
+            <View style={s.navCarIcon}>
+              <MaterialCommunityIcons name="navigation" size={20} color="#fff" />
+            </View>
+          </Mapbox.PointAnnotation>
+        ) : (
+          <Mapbox.UserLocation visible={true} />
+        )}
 
         {/* Charger markers — tap opens info sheet (priority 3) */}
+        {/* onPress omitted when route summary is visible; the ShapeSource handler consumes */}
+        {/* ALL taps in the MapView frame (even misses), blocking overlaid RN views.        */}
         {chargersGeoJSON.features.length > 0 && (
           <Mapbox.ShapeSource
             id="chargersSource"
             shape={chargersGeoJSON}
-            onPress={(e) => {
+            onPress={!analysis && !isNavigating ? (e) => {
               const f = e.features?.[0];
               if (!f || f.geometry.type !== 'Point') return;
               const charger = nearbyChargers.find(c => c.id === f.properties?.id);
               if (charger) setSelectedCharger(charger);
-            }}
+            } : undefined}
           >
             <Mapbox.CircleLayer
               id="chargersLayer"
@@ -552,6 +566,7 @@ export function NavigationScreen() {
           </Mapbox.ShapeSource>
         )}
       </Mapbox.MapView>
+      </View>
 
       {/* ── Priority 2: Recenter button ───────────────────────────────────── */}
       {!isNavigating && (
@@ -735,9 +750,14 @@ export function NavigationScreen() {
         </View>
       )}
 
-      {/* ── Route summary panel ──────────────────────────────────────────────── */}
+      </View>{/* ── end mapContainer ─────────────────────────────────────────────── */}
+
+      {/* ── Route summary panel: Modal so it renders in a separate UIWindow,     */}
+      {/* bypassing Mapbox's native gesture recognizers entirely.                 */}
       {!isNavigating && (loading || analysis || routeLine.length > 1) && (
-        <View style={s.bottomPanel}>
+        <Modal visible={true} transparent={true} animationType="none" statusBarTranslucent={true} onRequestClose={() => {}}>
+          <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">
+          <View style={s.bottomPanel}>
           {loading ? (
             <View style={s.loadingRow}>
               <ActivityIndicator color={C.green} />
@@ -829,7 +849,9 @@ export function NavigationScreen() {
               <Text style={s.startBtnTxt}>Start Navigation</Text>
             </TouchableOpacity>
           ) : null}
-        </View>
+          </View>
+          </View>
+        </Modal>
       )}
 
       {/* ── Priority 3: Charger info sheet ───────────────────────────────────── */}
@@ -917,6 +939,8 @@ function makeStyles(C: ColorSet) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: C.bg },
 
+    mapContainer: { flex: 1 },
+
     topPanel: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, padding: 12, gap: 8 },
 
     inputCard:    { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
@@ -953,6 +977,20 @@ function makeStyles(C: ColorSet) {
     destMarker: { width: 16, height: 16, borderRadius: 8, backgroundColor: C.red, borderWidth: 2.5, borderColor: '#fff' },
     stopMarker: { width: 26, height: 26, borderRadius: 13, backgroundColor: C.yellow, alignItems: 'center', justifyContent: 'center' },
 
+    // Option 2: navigation chevron car icon
+    navCarIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: '#3D9FFF',
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.45,
+      shadowRadius: 5,
+    },
+
     // Priority 2: recenter button
     recenterBtn: {
       position: 'absolute',
@@ -974,7 +1012,7 @@ function makeStyles(C: ColorSet) {
       elevation: 5,
     },
 
-    bottomPanel: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: 1, borderColor: C.border, padding: 16, paddingBottom: Platform.OS === 'ios' ? 30 : 16 },
+    bottomPanel: { backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: 1, borderColor: C.border, padding: 16, paddingBottom: Platform.OS === 'ios' ? 30 : 16 },
 
     loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16, justifyContent: 'center' },
     loadingTxt: { fontSize: 14, color: C.textSub },
