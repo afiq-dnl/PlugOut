@@ -117,11 +117,13 @@ export function NavigationScreen() {
   const [remainingRoute,      setRemainingRoute]      = useState<Coordinates[]>([]);
   const [isRerouting,         setIsRerouting]         = useState(false);
 
-  const searchTimeout  = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const prevLocRef     = useRef<{ loc: typeof userLocation; ts: number } | null>(null);
+  const searchTimeout     = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevLocRef        = useRef<{ loc: typeof userLocation; ts: number } | null>(null);
   const offRouteCountRef  = useRef(0);
   const lastRerouteRef    = useRef(0);
   const rerouteRef        = useRef<() => Promise<void>>();
+  const initialCenteredRef = useRef(false);
+  const mapLoadedRef       = useRef(false);
 
   const origin: Coordinates = customOrigin?.coordinates ?? userLocation ?? {
     latitude:  DEFAULT_REGION.latitude,
@@ -141,6 +143,23 @@ export function NavigationScreen() {
       if (route?.steps) { setRouteSteps(route.steps); setCurrentStepIdx(0); }
     } catch {} finally { setIsRerouting(false); }
   };
+
+  // Center on user location once — called both from onDidFinishLoadingMap (when location
+  // is already available at map load) and from the userLocation effect (when GPS arrives
+  // after the map has loaded). setCamera is only reliable after the map is fully loaded.
+  function centerOnUserOnce(loc: Coordinates) {
+    if (initialCenteredRef.current || !mapLoadedRef.current) return;
+    initialCenteredRef.current = true;
+    cameraRef.current?.setCamera({
+      centerCoordinate: [loc.longitude, loc.latitude],
+      zoomLevel: 11,
+      animationDuration: 600,
+    });
+  }
+
+  useEffect(() => {
+    if (userLocation) centerOnUserOnce(userLocation);
+  }, [userLocation]);
 
   // Sync remainingRoute whenever the full route changes
   useEffect(() => { setRemainingRoute(routeLine); }, [routeLine]);
@@ -225,12 +244,27 @@ export function NavigationScreen() {
   const visibleChargers = nearbyChargers.filter(c => {
     const hasConnectorFilter = activeFilters.has('ccs') || activeFilters.has('type2');
     if (!hasConnectorFilter) return true;
+    // Chargers with no connector data pass through (incomplete OCM listing — don't hide them)
+    if (c.connectors.length === 0) return true;
     return c.connectors.some(con => {
       if (activeFilters.has('ccs')   && con.type === 'CCS')   return true;
       if (activeFilters.has('type2') && con.type === 'Type2') return true;
       return false;
     });
   });
+
+  const chargersGeoJSON = React.useMemo(() => ({
+    type: 'FeatureCollection' as const,
+    features: visibleChargers.map(c => ({
+      type: 'Feature' as const,
+      id: c.id,
+      properties: { id: c.id, name: c.name, status: c.status },
+      geometry: {
+        type: 'Point' as const,
+        coordinates: [c.coordinates.longitude, c.coordinates.latitude],
+      },
+    })),
+  }), [visibleChargers]);
 
   function haversineKm(a: Coordinates, b: Coordinates): number {
     const R = 6371;
@@ -392,6 +426,10 @@ export function NavigationScreen() {
         styleURL={MAP_STYLE}
         compassEnabled={false}
         scaleBarEnabled={false}
+        onDidFinishLoadingMap={() => {
+          mapLoadedRef.current = true;
+          if (userLocation) centerOnUserOnce(userLocation);
+        }}
       >
         {isNavigating ? (
           <Camera
@@ -404,28 +442,47 @@ export function NavigationScreen() {
         ) : (
           <Camera
             ref={cameraRef}
-            zoomLevel={11}
-            centerCoordinate={[DEFAULT_REGION.longitude, DEFAULT_REGION.latitude]}
-            animationMode="none"
-            animationDuration={0}
+            defaultSettings={{
+              centerCoordinate: [DEFAULT_REGION.longitude, DEFAULT_REGION.latitude],
+              zoomLevel: 11,
+            }}
           />
         )}
 
         <Mapbox.UserLocation visible={true} />
 
-        {/* Charger markers */}
-        {visibleChargers.map(c => (
-          <Mapbox.PointAnnotation
-            key={c.id}
-            id={`charger-${c.id}`}
-            coordinate={[c.coordinates.longitude, c.coordinates.latitude]}
-            onSelected={() => setDestination({ label: c.name, coordinates: c.coordinates })}
+        {/* Charger markers — ShapeSource handles hundreds of points efficiently */}
+        {chargersGeoJSON.features.length > 0 && (
+          <Mapbox.ShapeSource
+            id="chargersSource"
+            shape={chargersGeoJSON}
+            onPress={(e) => {
+              const f = e.features?.[0];
+              if (!f || f.geometry.type !== 'Point') return;
+              const [lng, lat] = f.geometry.coordinates;
+              setDestination({
+                label: f.properties?.name ?? 'EV Charger',
+                coordinates: { latitude: lat, longitude: lng },
+              });
+            }}
           >
-            <View style={[s.chargerMarker, { backgroundColor: STATUS_COLORS[c.status] }]}>
-              <MaterialCommunityIcons name="lightning-bolt" size={10} color="#fff" />
-            </View>
-          </Mapbox.PointAnnotation>
-        ))}
+            <Mapbox.CircleLayer
+              id="chargersLayer"
+              style={{
+                circleRadius: 8,
+                circleColor: [
+                  'match', ['get', 'status'],
+                  'available', STATUS_COLORS.available,
+                  'occupied',  STATUS_COLORS.occupied,
+                  'offline',   STATUS_COLORS.offline,
+                  STATUS_COLORS.unknown,
+                ],
+                circleStrokeWidth: 1.5,
+                circleStrokeColor: 'rgba(255,255,255,0.7)',
+              }}
+            />
+          </Mapbox.ShapeSource>
+        )}
 
         {/* Destination pin */}
         {destination && (
@@ -742,7 +799,6 @@ chip:         { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, bac
     chipTxt:      { fontSize: 13, fontWeight: '600', color: C.textSub },
     chipTxtActive:{ color: C.onAccent },
 
-    chargerMarker: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.6)' },
     destMarker:    { width: 16, height: 16, borderRadius: 8, backgroundColor: C.red, borderWidth: 2.5, borderColor: '#fff' },
     stopMarker:    { width: 26, height: 26, borderRadius: 13, backgroundColor: C.yellow, alignItems: 'center', justifyContent: 'center' },
 
