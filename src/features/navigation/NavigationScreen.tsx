@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, TextInput,
-  ActivityIndicator, ScrollView, Keyboard, Platform, Linking, Alert,
+  ActivityIndicator, ScrollView, Keyboard, Platform, Alert,
 } from 'react-native';
 import { useKeepAwake } from 'expo-keep-awake';
 import Mapbox, { Camera } from '@rnmapbox/maps';
@@ -14,9 +14,14 @@ import {
 import { searchPlaces, GeoResult } from '../../core/services/geocodingService';
 import { analyzeRoute, SmartRouteAnalysis } from '../../core/services/smartRouteService';
 import { getRoute, RouteStep } from '../../core/services/routeService';
-import { Coordinates } from '../../core/types';
+import { Coordinates, EVCharger } from '../../core/types';
 import { DEFAULT_REGION, STATUS_COLORS } from '../../core/constants';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
+import { useVoiceNavigation } from '../../core/hooks/useVoiceNavigation';
+import {
+  saveDestination as saveRecentDest,
+  getRecentDestinations,
+} from '../../core/services/recentDestinations';
 import type { ColorSet } from '../../theme/themes';
 
 const MAP_STYLE = 'mapbox://styles/mapbox/navigation-night-v1';
@@ -27,7 +32,6 @@ const FILTERS = [
   { key: 'rnr',   label: 'R&R' },
   { key: 'mall',  label: 'Town / Mall' },
 ] as const;
-
 
 type FilterKey = typeof FILTERS[number]['key'];
 
@@ -59,7 +63,6 @@ function getManeuverIcon(step: RouteStep): MCIName {
   return 'arrow-up';
 }
 
-// bi StyleSheet has no C references — stays module-level
 const bi = StyleSheet.create({
   wrap: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   body: { width: 28, height: 13, borderRadius: 3, borderWidth: 1.5, borderColor: '#7AB5C540', overflow: 'hidden', padding: 1.5 },
@@ -86,9 +89,8 @@ export function NavigationScreen() {
   const C = useThemeColors();
   const s = React.useMemo(() => makeStyles(C), [C]);
 
-  useKeepAwake(isNavigating ? 'navigation' : undefined);
-
-  const cameraRef = useRef<Camera>(null);
+  const cameraRef   = useRef<Camera>(null);
+  const inputRef    = useRef<TextInput>(null);
 
   const userLocation    = useStore(st => st.userLocation);
   const vehicle         = useStore(st => st.vehicle);
@@ -109,6 +111,7 @@ export function NavigationScreen() {
   const [routeLine,           setRouteLine]           = useState<Coordinates[]>([]);
   const [loading,             setLoading]             = useState(false);
   const [isNavigating,        setIsNavigating]        = useState(false);
+  useKeepAwake(isNavigating ? 'navigation' : undefined);
   const [chargeStopIncluded,  setChargeStopIncluded]  = useState(false);
   const [stopRouteLoading,    setStopRouteLoading]    = useState(false);
   const [routeSteps,          setRouteSteps]          = useState<RouteStep[]>([]);
@@ -117,11 +120,20 @@ export function NavigationScreen() {
   const [remainingRoute,      setRemainingRoute]      = useState<Coordinates[]>([]);
   const [isRerouting,         setIsRerouting]         = useState(false);
 
-  const searchTimeout     = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const prevLocRef        = useRef<{ loc: typeof userLocation; ts: number } | null>(null);
-  const offRouteCountRef  = useRef(0);
-  const lastRerouteRef    = useRef(0);
-  const rerouteRef        = useRef<() => Promise<void>>();
+  // Priority 1: voice mute toggle
+  const [isMuted,         setIsMuted]         = useState(false);
+  // Priority 3: charger info sheet
+  const [selectedCharger, setSelectedCharger] = useState<EVCharger | null>(null);
+  // Priority 4: recent destinations
+  const [recentDests,     setRecentDests]     = useState<GeoResult[]>([]);
+  const [searchFocused,   setSearchFocused]   = useState(false);
+
+  const searchTimeout      = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const blurTimeoutRef     = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevLocRef         = useRef<{ loc: typeof userLocation; ts: number } | null>(null);
+  const offRouteCountRef   = useRef(0);
+  const lastRerouteRef     = useRef(0);
+  const rerouteRef         = useRef<() => Promise<void>>();
   const initialCenteredRef = useRef(false);
   const mapLoadedRef       = useRef(false);
 
@@ -130,7 +142,6 @@ export function NavigationScreen() {
     longitude: DEFAULT_REGION.longitude,
   };
 
-  // Keep rerouteRef current so the trail-trim effect can call it without stale closures
   rerouteRef.current = async () => {
     if (!destination || !userLocation || isRerouting) return;
     setIsRerouting(true);
@@ -144,8 +155,6 @@ export function NavigationScreen() {
     } catch {} finally { setIsRerouting(false); }
   };
 
-  // Returns true if coordinates are within Malaysia (Peninsular or East).
-  // Used to keep the camera on Malaysia even when the simulator reports a foreign GPS.
   function isInMalaysia(loc: Coordinates): boolean {
     const peninsular = loc.latitude >= 1.0 && loc.latitude <= 6.7  &&
                        loc.longitude >= 99.5 && loc.longitude <= 104.7;
@@ -154,9 +163,6 @@ export function NavigationScreen() {
     return peninsular || eastMY;
   }
 
-  // Center the camera once after the map finishes loading.
-  // Uses the user's real GPS if they're in Malaysia; otherwise falls back to KL
-  // so the Malaysian charger layer is always in view (e.g. during simulator testing).
   function centerOnUserOnce(loc: Coordinates) {
     if (initialCenteredRef.current || !mapLoadedRef.current) return;
     initialCenteredRef.current = true;
@@ -170,11 +176,15 @@ export function NavigationScreen() {
     });
   }
 
+  // Load recent destinations on mount (priority 4)
+  useEffect(() => {
+    getRecentDestinations().then(setRecentDests);
+  }, []);
+
   useEffect(() => {
     if (userLocation) centerOnUserOnce(userLocation);
   }, [userLocation]);
 
-  // Sync remainingRoute whenever the full route changes
   useEffect(() => { setRemainingRoute(routeLine); }, [routeLine]);
 
   useEffect(() => {
@@ -206,6 +216,17 @@ export function NavigationScreen() {
       cameraRef.current?.fitBounds(ne, sw, [80, 40, 320, 40], 800);
     }).catch(() => {}).finally(() => setLoading(false));
   }, [destination]);
+
+  // Priority 1: voice guidance
+  useVoiceNavigation({
+    routeSteps,
+    currentStepIdx,
+    isNavigating,
+    isRerouting,
+    userLocation,
+    isMuted,
+    destinationLabel: destination?.label ?? 'your destination',
+  });
 
   function handleSwap() {
     if (!destination) return;
@@ -239,7 +260,11 @@ export function NavigationScreen() {
     setDestination(r);
     setDestText(r.label);
     setDestResults([]);
+    setSearchFocused(false);
+    if (blurTimeoutRef.current) clearTimeout(blurTimeoutRef.current);
     Keyboard.dismiss();
+    // Priority 4: save to recent history
+    saveRecentDest(r).then(() => getRecentDestinations().then(setRecentDests));
   }
 
   function toggleFilter(key: FilterKey) {
@@ -257,7 +282,6 @@ export function NavigationScreen() {
   const visibleChargers = nearbyChargers.filter(c => {
     const hasConnectorFilter = activeFilters.has('ccs') || activeFilters.has('type2');
     if (!hasConnectorFilter) return true;
-    // Chargers with no connector data pass through (incomplete OCM listing — don't hide them)
     if (c.connectors.length === 0) return true;
     return c.connectors.some(con => {
       if (activeFilters.has('ccs')   && con.type === 'CCS')   return true;
@@ -299,7 +323,7 @@ export function NavigationScreen() {
     : (analysis?.durationMin ?? null);
   const etaMin = rawEtaMin !== null ? calcSmartETA(rawEtaMin, driverProfile) : null;
 
-  // Auto-arrive when within 50 m
+  // Auto-arrive at 50 m
   useEffect(() => {
     if (!isNavigating || distToDestKm === null) return;
     if (distToDestKm < 0.05) {
@@ -308,7 +332,7 @@ export function NavigationScreen() {
     }
   }, [distToDestKm, isNavigating]);
 
-  // Advance turn-by-turn step when within 30 m of the maneuver point
+  // Advance turn-by-turn step at 30 m
   useEffect(() => {
     if (!isNavigating || !userLocation || routeSteps.length === 0) return;
     const step = routeSteps[currentStepIdx];
@@ -317,7 +341,7 @@ export function NavigationScreen() {
     if (dist < 0.03) setCurrentStepIdx(i => Math.min(i + 1, routeSteps.length - 1));
   }, [userLocation, isNavigating]);
 
-  // Track speed from consecutive GPS positions while navigating
+  // Speed tracking
   useEffect(() => {
     if (!isNavigating || !userLocation) return;
     const now = Date.now();
@@ -335,11 +359,10 @@ export function NavigationScreen() {
     prevLocRef.current = { loc: userLocation, ts: now };
   }, [userLocation, isNavigating]);
 
-  // Trim passed trail + detect off-route and auto-reroute
+  // Trail trim + off-route detection
   useEffect(() => {
     if (!isNavigating || !userLocation || routeLine.length < 2) return;
 
-    // Find closest point on the full route
     let minDist = Infinity;
     let minIdx = 0;
     for (let i = 0; i < routeLine.length; i++) {
@@ -347,18 +370,15 @@ export function NavigationScreen() {
       if (d < minDist) { minDist = d; minIdx = i; }
     }
 
-    // Trim everything the user has passed
     const trimmed = routeLine.slice(minIdx);
     if (trimmed.length >= 2) setRemainingRoute(trimmed);
 
-    // Off-route: > 80 m from nearest route point
     if (minDist > 0.08) {
       offRouteCountRef.current += 1;
     } else {
       offRouteCountRef.current = 0;
     }
 
-    // Reroute after 3 consecutive off-route updates, throttled to once per 30 s
     const now = Date.now();
     if (offRouteCountRef.current >= 3 && now - lastRerouteRef.current > 30_000) {
       lastRerouteRef.current = now;
@@ -411,13 +431,12 @@ export function NavigationScreen() {
       if (route && route.distanceKm > 0 && route.durationMin > 0)
         setRouteAvgSpeedKmh(route.distanceKm / route.durationMin * 60);
     } catch {
-      setChargeStopIncluded(!next); // revert on error
+      setChargeStopIncluded(!next);
     } finally {
       setStopRouteLoading(false);
     }
   }
 
-  // GeoJSON LineString — trimmed ahead-only during navigation
   const routeGeoJSON = React.useMemo(() => {
     const coords = isNavigating && remainingRoute.length >= 2 ? remainingRoute : routeLine;
     if (coords.length < 2) return null;
@@ -431,9 +450,12 @@ export function NavigationScreen() {
     };
   }, [routeLine, remainingRoute, isNavigating]);
 
+  // Show recents when input is focused, empty, and no destination selected yet
+  const showRecents = searchFocused && !destText.trim() && !destination && recentDests.length > 0;
+
   return (
     <View style={s.root}>
-      {/* Map */}
+      {/* ── Map ──────────────────────────────────────────────────────────────── */}
       <Mapbox.MapView
         style={StyleSheet.absoluteFill}
         styleURL={MAP_STYLE}
@@ -464,7 +486,7 @@ export function NavigationScreen() {
 
         <Mapbox.UserLocation visible={true} />
 
-        {/* Charger markers — ShapeSource handles hundreds of points efficiently */}
+        {/* Charger markers — tap opens info sheet (priority 3) */}
         {chargersGeoJSON.features.length > 0 && (
           <Mapbox.ShapeSource
             id="chargersSource"
@@ -472,11 +494,8 @@ export function NavigationScreen() {
             onPress={(e) => {
               const f = e.features?.[0];
               if (!f || f.geometry.type !== 'Point') return;
-              const [lng, lat] = f.geometry.coordinates;
-              setDestination({
-                label: f.properties?.name ?? 'EV Charger',
-                coordinates: { latitude: lat, longitude: lng },
-              });
+              const charger = nearbyChargers.find(c => c.id === f.properties?.id);
+              if (charger) setSelectedCharger(charger);
             }}
           >
             <Mapbox.CircleLayer
@@ -497,7 +516,6 @@ export function NavigationScreen() {
           </Mapbox.ShapeSource>
         )}
 
-        {/* Destination pin */}
         {destination && (
           <Mapbox.PointAnnotation
             id="destination"
@@ -507,7 +525,6 @@ export function NavigationScreen() {
           </Mapbox.PointAnnotation>
         )}
 
-        {/* Recommended charge stop */}
         {analysis?.suggestion && (
           <Mapbox.PointAnnotation
             id="chargeStop"
@@ -522,35 +539,38 @@ export function NavigationScreen() {
           </Mapbox.PointAnnotation>
         )}
 
-        {/* Route polyline */}
         {routeGeoJSON && (
           <Mapbox.ShapeSource id="routeSource" shape={routeGeoJSON}>
-            {/* Casing — dark outline so the route stands out over any map style */}
             <Mapbox.LineLayer
               id="routeCasing"
-              style={{
-                lineColor: '#000000',
-                lineWidth: 10,
-                lineCap: 'round',
-                lineJoin: 'round',
-                lineOpacity: 0.35,
-              }}
+              style={{ lineColor: '#000000', lineWidth: 10, lineCap: 'round', lineJoin: 'round', lineOpacity: 0.35 }}
             />
-            {/* Route fill */}
             <Mapbox.LineLayer
               id="routeLayer"
-              style={{
-                lineColor: '#3D9FFF',
-                lineWidth: 7,
-                lineCap: 'round',
-                lineJoin: 'round',
-              }}
+              style={{ lineColor: '#3D9FFF', lineWidth: 7, lineCap: 'round', lineJoin: 'round' }}
             />
           </Mapbox.ShapeSource>
         )}
       </Mapbox.MapView>
 
-      {/* Maneuver banner — shown only while navigating */}
+      {/* ── Priority 2: Recenter button ───────────────────────────────────── */}
+      {!isNavigating && (
+        <TouchableOpacity
+          style={s.recenterBtn}
+          onPress={() => {
+            if (!userLocation) return;
+            cameraRef.current?.setCamera({
+              centerCoordinate: [userLocation.longitude, userLocation.latitude],
+              zoomLevel: 15,
+              animationDuration: 600,
+            });
+          }}
+        >
+          <MaterialCommunityIcons name="crosshairs-gps" size={20} color={C.text} />
+        </TouchableOpacity>
+      )}
+
+      {/* ── Maneuver banner (navigation only) ───────────────────────────────── */}
       {isNavigating && (
         <SafeAreaView style={s.maneuverBanner} edges={['top']}>
           {isRerouting ? (
@@ -589,7 +609,7 @@ export function NavigationScreen() {
         </SafeAreaView>
       )}
 
-      {/* Top panel — hidden while navigating */}
+      {/* ── Top panel (hidden while navigating) ─────────────────────────────── */}
       <SafeAreaView style={[s.topPanel, isNavigating && { display: 'none' }]} edges={['top']}>
         <View style={s.inputCard}>
           <View style={s.inputRow}>
@@ -600,14 +620,22 @@ export function NavigationScreen() {
             </TouchableOpacity>
           </View>
           <View style={s.inputDivider} />
-          <View style={s.inputRow}>
+          <TouchableOpacity style={s.inputRow} activeOpacity={1} onPress={() => inputRef.current?.focus()}>
             <View style={[s.dot, { backgroundColor: C.red }]} />
             <TextInput
+              ref={inputRef}
               style={s.destInput}
               placeholder="Where to?"
               placeholderTextColor={C.textMuted}
               value={destText}
               onChangeText={handleSearch}
+              onFocus={() => {
+                if (blurTimeoutRef.current) clearTimeout(blurTimeoutRef.current);
+                setSearchFocused(true);
+              }}
+              onBlur={() => {
+                blurTimeoutRef.current = setTimeout(() => setSearchFocused(false), 200);
+              }}
             />
             {destLoading && <ActivityIndicator size="small" color={C.green} />}
             {destText.length > 0 && !destLoading && (
@@ -615,9 +643,10 @@ export function NavigationScreen() {
                 <MaterialCommunityIcons name="close" size={14} color={C.textMuted} />
               </TouchableOpacity>
             )}
-          </View>
+          </TouchableOpacity>
         </View>
 
+        {/* Search results */}
         {destResults.length > 0 && (
           <View style={s.dropdown}>
             {destResults.map((r, i) => (
@@ -633,6 +662,23 @@ export function NavigationScreen() {
           </View>
         )}
 
+        {/* Priority 4: Recent destinations */}
+        {showRecents && (
+          <View style={s.dropdown}>
+            <Text style={s.recentHeader}>Recent</Text>
+            {recentDests.map((r, i) => (
+              <TouchableOpacity
+                key={i}
+                style={[s.dropItem, i < recentDests.length - 1 && s.dropDivider]}
+                onPress={() => handleSelect(r)}
+              >
+                <MaterialCommunityIcons name="clock-outline" size={13} color={C.textMuted} />
+                <Text style={s.dropText} numberOfLines={1}>{r.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.filtersScroll} contentContainerStyle={s.filtersContent}>
           {FILTERS.map(f => (
             <TouchableOpacity
@@ -640,17 +686,13 @@ export function NavigationScreen() {
               style={[s.chip, activeFilters.has(f.key) && s.chipActive]}
               onPress={() => toggleFilter(f.key)}
             >
-              <Text style={[s.chipTxt, activeFilters.has(f.key) && s.chipTxtActive]}>
-                {f.label}
-              </Text>
+              <Text style={[s.chipTxt, activeFilters.has(f.key) && s.chipTxtActive]}>{f.label}</Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
-
       </SafeAreaView>
 
-      {/* Bottom panel — shown when route is calculated */}
-      {/* Navigation HUD */}
+      {/* ── Navigation HUD ───────────────────────────────────────────────────── */}
       {isNavigating && (
         <View style={s.navHUD}>
           <SafeAreaView edges={['bottom']}>
@@ -668,9 +710,7 @@ export function NavigationScreen() {
               <View style={s.navDivider} />
               <View style={s.navStat}>
                 <Text style={s.navVal}>{etaMin !== null ? fmtMin(etaMin) : '—'}</Text>
-                <Text style={s.navLabel}>
-                  {driverProfile.tripsRecorded > 0 ? 'Smart ETA' : 'ETA'}
-                </Text>
+                <Text style={s.navLabel}>{driverProfile.tripsRecorded > 0 ? 'Smart ETA' : 'ETA'}</Text>
               </View>
               <View style={s.navDivider} />
               <View style={[s.navStat, { flex: 2 }]}>
@@ -678,14 +718,24 @@ export function NavigationScreen() {
                 <Text style={s.navLabel}>Destination</Text>
               </View>
             </View>
-            <TouchableOpacity style={s.endNavBtn} onPress={handleEndNavigation}>
-              <Text style={s.endNavTxt}>End Navigation</Text>
-            </TouchableOpacity>
+            {/* Priority 1: mute button alongside end navigation */}
+            <View style={s.navBtnRow}>
+              <TouchableOpacity style={[s.endNavBtn, { flex: 1 }]} onPress={handleEndNavigation}>
+                <Text style={s.endNavTxt}>End Navigation</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={s.muteBtn} onPress={() => setIsMuted(v => !v)}>
+                <MaterialCommunityIcons
+                  name={isMuted ? 'volume-off' : 'volume-high'}
+                  size={20}
+                  color={isMuted ? C.textMuted : C.text}
+                />
+              </TouchableOpacity>
+            </View>
           </SafeAreaView>
         </View>
       )}
 
-      {/* Route summary panel */}
+      {/* ── Route summary panel ──────────────────────────────────────────────── */}
       {!isNavigating && (loading || analysis || routeLine.length > 1) && (
         <View style={s.bottomPanel}>
           {loading ? (
@@ -781,6 +831,84 @@ export function NavigationScreen() {
           ) : null}
         </View>
       )}
+
+      {/* ── Priority 3: Charger info sheet ───────────────────────────────────── */}
+      {selectedCharger && (
+        <View style={s.overlay}>
+          {/* Backdrop tap to dismiss */}
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setSelectedCharger(null)}
+          />
+          <View style={s.chargerSheet}>
+            <View style={s.sheetHandle} />
+
+            <View style={s.sheetHeaderRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.sheetName} numberOfLines={2}>{selectedCharger.name}</Text>
+                {!!selectedCharger.address && (
+                  <Text style={s.sheetAddr} numberOfLines={2}>{selectedCharger.address}</Text>
+                )}
+              </View>
+              <View style={[s.statusBadge, { borderColor: STATUS_COLORS[selectedCharger.status] + '66' }]}>
+                <View style={[s.statusDot, { backgroundColor: STATUS_COLORS[selectedCharger.status] }]} />
+                <Text style={[s.statusTxt, { color: STATUS_COLORS[selectedCharger.status] }]}>
+                  {selectedCharger.status === 'available' ? 'Available'
+                   : selectedCharger.status === 'occupied' ? 'Occupied'
+                   : selectedCharger.status === 'offline'  ? 'Offline'
+                   : 'Unknown'}
+                </Text>
+              </View>
+            </View>
+
+            {selectedCharger.connectors.length > 0 && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.connectorScroll}>
+                <View style={{ flexDirection: 'row', gap: 8, paddingRight: 4 }}>
+                  {selectedCharger.connectors.map((con, i) => (
+                    <View key={i} style={s.connectorPill}>
+                      <Text style={s.connectorPillType}>{con.type}</Text>
+                      {con.powerKw > 0 && (
+                        <Text style={s.connectorPillPower}>{con.powerKw} kW</Text>
+                      )}
+                    </View>
+                  ))}
+                </View>
+              </ScrollView>
+            )}
+
+            {!!selectedCharger.operator && (
+              <View style={s.sheetInfoRow}>
+                <MaterialCommunityIcons name="lightning-bolt-circle" size={14} color={C.textMuted} />
+                <Text style={s.sheetInfoTxt}>{selectedCharger.operator}</Text>
+              </View>
+            )}
+            {!!selectedCharger.pricing && (
+              <View style={s.sheetInfoRow}>
+                <MaterialCommunityIcons name="cash" size={14} color={C.textMuted} />
+                <Text style={s.sheetInfoTxt}>{selectedCharger.pricing}</Text>
+              </View>
+            )}
+
+            <View style={s.sheetBtnRow}>
+              <TouchableOpacity style={s.sheetCloseBtn} onPress={() => setSelectedCharger(null)}>
+                <Text style={s.sheetCloseTxt}>Close</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={s.sheetNavBtn}
+                onPress={() => {
+                  setDestination({ label: selectedCharger.name, coordinates: selectedCharger.coordinates });
+                  setDestText(selectedCharger.name);
+                  setSelectedCharger(null);
+                }}
+              >
+                <MaterialCommunityIcons name="navigation" size={15} color="#000" />
+                <Text style={s.sheetNavTxt}>Navigate Here</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -799,21 +927,52 @@ function makeStyles(C: ColorSet) {
     destInput:    { flex: 1, fontSize: 14, color: C.text },
     swapBtn:      { padding: 4 },
 
-    dropdown:   { backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
-    dropItem:   { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13 },
-    dropDivider:{ borderBottomWidth: 1, borderBottomColor: C.border },
-    dropText:   { flex: 1, fontSize: 13, color: C.text },
+    dropdown:    { backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
+    dropItem:    { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13 },
+    dropDivider: { borderBottomWidth: 1, borderBottomColor: C.border },
+    dropText:    { flex: 1, fontSize: 13, color: C.text },
+
+    recentHeader: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: C.textMuted,
+      paddingHorizontal: 13,
+      paddingTop: 10,
+      paddingBottom: 2,
+      textTransform: 'uppercase',
+      letterSpacing: 0.8,
+    },
 
     filtersScroll:  { flexGrow: 0 },
     filtersContent: { gap: 8 },
-
-chip:         { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
+    chip:         { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
     chipActive:   { backgroundColor: C.green, borderColor: C.green },
     chipTxt:      { fontSize: 13, fontWeight: '600', color: C.textSub },
     chipTxtActive:{ color: C.onAccent },
 
-    destMarker:    { width: 16, height: 16, borderRadius: 8, backgroundColor: C.red, borderWidth: 2.5, borderColor: '#fff' },
-    stopMarker:    { width: 26, height: 26, borderRadius: 13, backgroundColor: C.yellow, alignItems: 'center', justifyContent: 'center' },
+    destMarker: { width: 16, height: 16, borderRadius: 8, backgroundColor: C.red, borderWidth: 2.5, borderColor: '#fff' },
+    stopMarker: { width: 26, height: 26, borderRadius: 13, backgroundColor: C.yellow, alignItems: 'center', justifyContent: 'center' },
+
+    // Priority 2: recenter button
+    recenterBtn: {
+      position: 'absolute',
+      right: 16,
+      bottom: 100,
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: C.card,
+      borderWidth: 1,
+      borderColor: C.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+      zIndex: 15,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.25,
+      shadowRadius: 4,
+      elevation: 5,
+    },
 
     bottomPanel: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: 1, borderColor: C.border, padding: 16, paddingBottom: Platform.OS === 'ios' ? 30 : 16 },
 
@@ -835,24 +994,24 @@ chip:         { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, bac
     stepTitle: { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 2 },
     stepSub:   { fontSize: 11, color: C.textMuted },
 
-    chargeTime:  { fontSize: 12, fontWeight: '700', color: C.text },
-    chargeAdded: { fontSize: 11, color: C.green },
-    stopPrice:   { fontSize: 11, color: C.yellow, marginTop: 2 },
-    addStopBtn:  { borderWidth: 1, borderColor: C.yellow, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, minWidth: 72, alignItems: 'center' },
+    chargeTime:       { fontSize: 12, fontWeight: '700', color: C.text },
+    chargeAdded:      { fontSize: 11, color: C.green },
+    stopPrice:        { fontSize: 11, color: C.yellow, marginTop: 2 },
+    addStopBtn:       { borderWidth: 1, borderColor: C.yellow, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, minWidth: 72, alignItems: 'center' },
     addStopBtnActive: { backgroundColor: C.yellow, borderColor: C.yellow },
-    addStopTxt:  { fontSize: 11, fontWeight: '700', color: C.yellow },
+    addStopTxt:       { fontSize: 11, fontWeight: '700', color: C.yellow },
     addStopTxtActive: { color: '#000' },
 
     startBtn:    { backgroundColor: C.green, borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
     startBtnTxt: { fontSize: 16, fontWeight: '800', color: C.onAccent },
 
-    maneuverBanner: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 20, backgroundColor: 'rgba(15,17,30,0.95)' },
-    maneuverInner:  { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 14 },
-    maneuverIconWrap: { width: 56, height: 56, borderRadius: 14, backgroundColor: '#3D9FFF', alignItems: 'center', justifyContent: 'center' },
-    maneuverInfo:   { flex: 1 },
-    maneuverDist:   { fontSize: 22, fontWeight: '800', color: '#fff', lineHeight: 26 },
-    maneuverStreet: { fontSize: 14, color: '#c8cad8', marginTop: 2 },
-    maneuverNext:   { alignItems: 'center', gap: 2 },
+    maneuverBanner:    { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 20, backgroundColor: 'rgba(15,17,30,0.95)' },
+    maneuverInner:     { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 14 },
+    maneuverIconWrap:  { width: 56, height: 56, borderRadius: 14, backgroundColor: '#3D9FFF', alignItems: 'center', justifyContent: 'center' },
+    maneuverInfo:      { flex: 1 },
+    maneuverDist:      { fontSize: 22, fontWeight: '800', color: '#fff', lineHeight: 26 },
+    maneuverStreet:    { fontSize: 14, color: '#c8cad8', marginTop: 2 },
+    maneuverNext:      { alignItems: 'center', gap: 2 },
     maneuverNextLabel: { fontSize: 10, color: '#4b4f6a', fontWeight: '600' },
 
     navHUD:     { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: 1, borderColor: C.border, padding: 16 },
@@ -862,7 +1021,46 @@ chip:         { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, bac
     navLabel:   { fontSize: 10, color: C.textMuted },
     navDivider: { width: 1, height: 36, backgroundColor: C.border },
     navDest:    { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 3 },
+    // Priority 1: nav button row wraps End + Mute
+    navBtnRow:  { flexDirection: 'row', gap: 10, alignItems: 'center' },
     endNavBtn:  { backgroundColor: C.red, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
     endNavTxt:  { fontSize: 16, fontWeight: '800', color: '#fff' },
+    muteBtn:    { width: 46, height: 46, borderRadius: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
+
+    // Priority 3: charger info sheet
+    overlay: {
+      position: 'absolute',
+      top: 0, left: 0, right: 0, bottom: 0,
+      backgroundColor: 'rgba(0,0,0,0.45)',
+      zIndex: 30,
+      justifyContent: 'flex-end',
+    },
+    chargerSheet: {
+      backgroundColor: C.card,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      padding: 20,
+      paddingBottom: Platform.OS === 'ios' ? 36 : 24,
+      borderTopWidth: 1,
+      borderColor: C.border,
+    },
+    sheetHandle:    { width: 36, height: 4, borderRadius: 2, backgroundColor: C.border, alignSelf: 'center', marginBottom: 16 },
+    sheetHeaderRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 14 },
+    sheetName:      { fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 3 },
+    sheetAddr:      { fontSize: 12, color: C.textMuted, lineHeight: 17 },
+    statusBadge:    { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, borderWidth: 1 },
+    statusDot:      { width: 7, height: 7, borderRadius: 3.5 },
+    statusTxt:      { fontSize: 12, fontWeight: '700' },
+    connectorScroll:   { marginBottom: 14 },
+    connectorPill:     { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
+    connectorPillType: { fontSize: 12, fontWeight: '700', color: C.text },
+    connectorPillPower:{ fontSize: 11, color: C.textMuted },
+    sheetInfoRow:   { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
+    sheetInfoTxt:   { fontSize: 13, color: C.textSub },
+    sheetBtnRow:    { flexDirection: 'row', gap: 10, marginTop: 18 },
+    sheetCloseBtn:  { flex: 1, paddingVertical: 13, borderRadius: 14, borderWidth: 1, borderColor: C.border, alignItems: 'center' },
+    sheetCloseTxt:  { fontSize: 15, fontWeight: '700', color: C.text },
+    sheetNavBtn:    { flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 13, borderRadius: 14, backgroundColor: C.green },
+    sheetNavTxt:    { fontSize: 15, fontWeight: '800', color: '#000' },
   });
 }
