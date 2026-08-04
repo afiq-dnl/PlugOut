@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { EVCharger, EVVehicle, PlannedTrip, ChargingSession, Coordinates, TyreShop } from '../types';
 import { GeoResult } from '../services/geocodingService';
@@ -124,7 +123,6 @@ export const useStore = create<EVNavigatorState>((set, get) => ({
     // fire with old (unfixed) closure code even after the module is updated.
     if (_authUnsub) { _authUnsub(); _authUnsub = null; }
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      console.log('[AUTH]', event, 'onboarding=', _onboardingActive, 'user=', session?.user?.id?.slice(0, 8));
       // Don't auto-login while the sign-up questionnaire is in progress —
       // the screen will call setProfile explicitly once onboarding finishes.
       if (_onboardingActive) { set({ profileLoaded: true }); return; }
@@ -142,12 +140,6 @@ export const useStore = create<EVNavigatorState>((set, get) => ({
           // questionnaire runs, so using it as a fallback would auto-login the
           // user mid-onboarding if the profiles row is missing or blocked by RLS.
           const name = profileRow?.name ?? '';
-          const _diag = { profileRow: profileRow ?? null, name, err: profileErr?.message ?? null, event, uid: user.id.slice(0,8), ts: Date.now() };
-          // Write to AsyncStorage so we can read it from the shell even before Metro connects
-          import('@react-native-async-storage/async-storage').then(m => m.default.setItem('@ev_nav/auth_diag', JSON.stringify(_diag)));
-          console.log('[AUTH] profileRow=', JSON.stringify(profileRow), 'resolved=', JSON.stringify(name), 'err=', profileErr?.message);
-          // Alert only when something unexpected is about to happen
-          if (name) Alert.alert('AUTH ⚠️', `Profile about to be SET\nname="${name}"\nevent=${event}\nThis should NOT happen during sign-up`);
           // Incomplete sign-up: email verified but name/password not yet set
           if (!name) { set({ profileLoaded: true }); return; }
 
@@ -157,7 +149,6 @@ export const useStore = create<EVNavigatorState>((set, get) => ({
             email:     user.email!,
             createdAt: new Date().toISOString(),
           };
-          console.log('[AUTH] ⚠️  SETTING PROFILE → main app', name);
           set({ profile, profileLoaded: true });
 
           const [vehicle, sessions] = await Promise.all([
