@@ -5,7 +5,7 @@ import { GeoResult } from '../services/geocodingService';
 import { RouteStep } from '../services/routeService';
 import { signOut as supabaseSignOut } from '../services/authService';
 import { supabase } from '../services/supabase';
-import { fetchVehicle, saveVehicle, saveChargingSession, fetchChargingSessions } from '../services/userService';
+import { fetchVehicle, fetchFleet, saveVehicle, saveChargingSession, fetchChargingSessions } from '../services/userService';
 import { loadDriverProfile, DriverProfile, DEFAULT_PROFILE } from '../services/drivingTelemetry';
 import { logger } from '../logger';
 
@@ -45,6 +45,7 @@ interface EVNavigatorState {
 
   // Vehicle
   vehicle: EVVehicle | null;
+  fleet: EVVehicle[];
   batteryPct: number;
   setVehicle: (v: EVVehicle) => void;
   setBatteryPct: (pct: number) => void;
@@ -106,11 +107,13 @@ export const useStore = create<EVNavigatorState>((set, get) => ({
 
   setProfile: (profile) => {
     set({ profile });
-    // When a user logs in, load their cloud data
     if (profile?.id) {
       fetchVehicle(profile.id)
         .then((v) => { if (v) set({ vehicle: v }); })
         .catch((e) => logger.error('fetchVehicle on login', e));
+      fetchFleet(profile.id)
+        .then((fleet) => set({ fleet }))
+        .catch((e) => logger.error('fetchFleet on login', e));
       fetchChargingSessions(profile.id)
         .then((sessions) => set({ chargingSessions: sessions }))
         .catch((e) => logger.error('fetchSessions on login', e));
@@ -151,17 +154,19 @@ export const useStore = create<EVNavigatorState>((set, get) => ({
           };
           set({ profile, profileLoaded: true });
 
-          const [vehicle, sessions] = await Promise.all([
+          const [vehicle, fleet, sessions] = await Promise.all([
             fetchVehicle(user.id),
+            fetchFleet(user.id),
             fetchChargingSessions(user.id),
           ]);
           if (vehicle)  set({ vehicle });
+          if (fleet)    set({ fleet });
           if (sessions) set({ chargingSessions: sessions });
         } else {
           // Only clear profile on explicit sign-out, not on initial no-session state
           // if a manual setProfile has already run (e.g. right after signup)
           if (event === 'SIGNED_OUT') {
-            set({ profile: null, vehicle: null, chargingSessions: [], profileLoaded: true });
+            set({ profile: null, vehicle: null, fleet: [], chargingSessions: [], profileLoaded: true });
           } else {
             set({ profileLoaded: true });
           }
@@ -182,6 +187,7 @@ export const useStore = create<EVNavigatorState>((set, get) => ({
 
   // ── Vehicle ─────────────────────────────────────────────────────────────────
   vehicle: null,
+  fleet: [],
   batteryPct: 80,
   setVehicle: (vehicle) => {
     set({ vehicle });

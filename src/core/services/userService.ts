@@ -25,6 +25,28 @@ export async function saveVehicle(userId: string, vehicle: EVVehicle): Promise<v
   if (error) { logger.error('saveVehicle', error); throw error; }
 }
 
+export async function fetchFleet(userId: string): Promise<EVVehicle[]> {
+  const { data, error } = await supabase
+    .from('ev_fleet')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: true });
+
+  if (error || !data) return [];
+
+  return data.map((r) => ({
+    id:                    r.id,
+    make:                  r.make,
+    model:                 r.model,
+    year:                  r.year,
+    batteryCapacityKwh:    r.battery_capacity_kwh,
+    rangeKm:               r.range_km,
+    maxChargeRateKw:       r.max_charge_rate_kw,
+    connectorTypes:        r.connector_types,
+    efficiencyKwhPer100km: r.efficiency_kwh_per_100km,
+  }));
+}
+
 export async function fetchVehicle(userId: string): Promise<EVVehicle | null> {
   const { data, error } = await supabase
     .from('vehicles')
