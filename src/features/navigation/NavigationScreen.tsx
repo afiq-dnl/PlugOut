@@ -6,7 +6,7 @@ import {
 import { useKeepAwake } from 'expo-keep-awake';
 import Mapbox, { Camera } from '@rnmapbox/maps';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../core/store';
 import {
   startTrip, endTrip, updateDriverProfile, recordSpeed, calcSmartETA,
@@ -88,6 +88,8 @@ function BatteryIndicator({ pct }: { pct: number }) {
 export function NavigationScreen() {
   const C = useThemeColors();
   const s = React.useMemo(() => makeStyles(C), [C]);
+
+  const insets = useSafeAreaInsets();
 
   const cameraRef   = useRef<Camera>(null);
   const inputRef    = useRef<TextInput>(null);
@@ -582,10 +584,10 @@ export function NavigationScreen() {
       </Mapbox.MapView>
       </View>
 
-      {/* ── Priority 2: Recenter button ───────────────────────────────────── */}
+      {/* ── Priority 2: Recenter button (top-right) ───────────────────────── */}
       {!isNavigating && (
         <TouchableOpacity
-          style={s.recenterBtn}
+          style={[s.recenterBtn, { top: insets.top + 12 }]}
           onPress={() => {
             if (!userLocation) return;
             cameraRef.current?.setCamera({
@@ -1016,7 +1018,6 @@ function makeStyles(C: ColorSet) {
     recenterBtn: {
       position: 'absolute',
       right: 16,
-      bottom: 100,
       width: 44,
       height: 44,
       borderRadius: 22,
