@@ -223,13 +223,19 @@ export function HomeScreen({ onNavigate }: Props) {
               </View>
             </TouchableOpacity>
           ) : (
-            nearbyChargers.slice(0, 3).map((c, i) => {
+            ([...nearbyChargers]
+              .sort((a, b) => {
+                if (!userLocation) return 0;
+                return haversineKm(userLocation, a.coordinates) - haversineKm(userLocation, b.coordinates);
+              })
+              .slice(0, 3)
+            ).map((c, i) => {
               const availCount = c.connectors.filter(cn => cn.status === 'available').reduce((s, cn) => s + cn.count, 0);
               const totalCount = c.connectors.reduce((s, cn) => s + cn.count, 0);
               const topConn    = c.connectors[0];
               const typeLabel  = topConn ? `${topConn.type} · ${topConn.powerKw} kW` : c.network ?? 'Charger';
               const distKm     = userLocation ? haversineKm(userLocation, c.coordinates) : null;
-              const distLabel  = distKm != null ? (distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(1)} km`) : '—';
+              const distLabel  = distKm != null ? (distKm < 1 ? `${Math.round(distKm * 1000)} m away` : `${distKm.toFixed(1)} km away`) : null;
               const avail  = availCount > 0;
               const color  = avail ? C.green : c.status === 'offline' ? C.textMuted : C.red;
               const status = avail ? `${availCount}/${totalCount} free` : c.status === 'offline' ? 'Offline' : 'Full';
@@ -245,7 +251,15 @@ export function HomeScreen({ onNavigate }: Props) {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={s.chargerName} numberOfLines={1}>{c.name}</Text>
-                    <Text style={s.chargerMeta}>{typeLabel} · {distLabel}</Text>
+                    <View style={s.chargerMetaRow}>
+                      <Text style={s.chargerMeta}>{typeLabel}</Text>
+                      {distLabel && (
+                        <View style={s.distPill}>
+                          <MaterialCommunityIcons name="map-marker" size={10} color={C.green} />
+                          <Text style={[s.distTxt, { color: C.green }]}>{distLabel}</Text>
+                        </View>
+                      )}
+                    </View>
                   </View>
                   <View style={[s.availPill, { backgroundColor: color + '22' }]}>
                     <Text style={[s.availTxt, { color }]}>{status}</Text>
@@ -387,8 +401,11 @@ function makeStyles(C: ColorSet) {
 
     chargerRow:     { backgroundColor: C.card, borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: C.border },
     chargerIconWrap:{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-    chargerName:    { fontSize: 13, fontWeight: '600', color: C.text, marginBottom: 2 },
+    chargerName:    { fontSize: 13, fontWeight: '600', color: C.text, marginBottom: 3 },
+    chargerMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     chargerMeta:    { fontSize: 11, color: C.textMuted },
+    distPill:       { flexDirection: 'row', alignItems: 'center', gap: 2 },
+    distTxt:        { fontSize: 11, fontWeight: '700' },
     availPill:      { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
     availTxt:       { fontSize: 11, fontWeight: '700' },
 
