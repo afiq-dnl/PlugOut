@@ -8,6 +8,7 @@ import {
   signIn, requestPasswordReset,
   sendEmailOtp, verifyEmailOtp, completeSignUp, saveVehicles, updateProfileName,
 } from '../../core/services/authService';
+import { saveVehicle } from '../../core/services/userService';
 import { useStore, setOnboardingActive } from '../../core/store';
 import { uuidv4 } from '../../core/utils';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
@@ -279,13 +280,17 @@ export function AuthScreen() {
           efficiencyKwhPer100km: Math.round((ev.spec.batteryKwh / ev.spec.rangeKm) * 100 * 10) / 10,
         })));
         const first = evSelections[0];
-        setVehicle({
+        const primaryVehicle = {
           id: uuidv4(), make: first.make, model: first.model, year: first.spec.year,
           batteryCapacityKwh: first.spec.batteryKwh, rangeKm: first.spec.rangeKm,
           connectorTypes: first.spec.connectors,
           efficiencyKwhPer100km: Math.round((first.spec.batteryKwh / first.spec.rangeKm) * 100 * 10) / 10,
           maxChargeRateKw: first.spec.maxChargeKw, lastChargedAt: new Date().toISOString(),
-        });
+        };
+        // Persist directly with pendingProfile.id — setVehicle's internal save
+        // uses the store profile which isn't set yet at this point in the flow.
+        await saveVehicle(pendingProfile.id, primaryVehicle);
+        setVehicle(primaryVehicle);
         setBatteryPct(80);
       }
       // Persist name to profiles table so the auth listener recognises
