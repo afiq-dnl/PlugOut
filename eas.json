@@ -18,7 +18,10 @@
       "channel": "production",
       "config": "ios-production.yml",
       "env": {
-        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_PUBLIC_OCM_API_KEY": "3438d0ba-b0f5-4531-a7ff-e66f5df5340e",
+        "EXPO_PUBLIC_MAPBOX_TOKEN": "pk.eyJ1IjoiYWZpcWRubCIsImEiOiJjbXMyM3ppMHUxM243MzByMzZmeHpkNjNkIn0.sR4cUllXJlsUSNlDiTSRwA",
+        "EXPO_PUBLIC_GNEWS_API_KEY": "006bc33ea49da54054878055ef6c0253"
       }
     }
   },

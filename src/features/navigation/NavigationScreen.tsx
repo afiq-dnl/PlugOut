@@ -640,95 +640,6 @@ export function NavigationScreen() {
         </SafeAreaView>
       )}
 
-      {/* ── Bottom panel (hidden while navigating) ───────────────────────────── */}
-      <SafeAreaView
-        style={[s.searchPanel, isNavigating && { display: 'none' }, keyboardOffset > 0 && { bottom: keyboardOffset }]}
-        edges={keyboardOffset > 0 ? [] : ['bottom']}
-      >
-        {/* column-reverse: first child = visual bottom (closest to thumb) */}
-
-        {/* 1st — search input card */}
-        <View style={s.inputCard}>
-          <View style={s.inputRow}>
-            <View style={s.dot} />
-            <Text style={s.originText} numberOfLines={1}>{customOrigin?.label ?? 'My Location'}</Text>
-            <TouchableOpacity style={s.swapBtn} onPress={handleSwap} disabled={!destination}>
-              <MaterialCommunityIcons name="refresh" size={14} color={destination ? C.green : C.textSub} />
-            </TouchableOpacity>
-          </View>
-          <View style={s.inputDivider} />
-          <TouchableOpacity style={s.inputRow} activeOpacity={1} onPress={() => inputRef.current?.focus()}>
-            <View style={[s.dot, { backgroundColor: C.red }]} />
-            <TextInput
-              ref={inputRef}
-              style={s.destInput}
-              placeholder="Where to?"
-              placeholderTextColor={C.textMuted}
-              value={destText}
-              onChangeText={handleSearch}
-              onFocus={() => {
-                if (blurTimeoutRef.current) clearTimeout(blurTimeoutRef.current);
-                setSearchFocused(true);
-              }}
-              onBlur={() => {
-                blurTimeoutRef.current = setTimeout(() => setSearchFocused(false), 200);
-              }}
-            />
-            {destLoading && <ActivityIndicator size="small" color={C.green} />}
-            {destText.length > 0 && !destLoading && (
-              <TouchableOpacity onPress={() => { setDestText(''); setDestination(null); setCustomOrigin(null); setDestResults([]); }}>
-                <MaterialCommunityIcons name="close" size={14} color={C.textMuted} />
-              </TouchableOpacity>
-            )}
-          </TouchableOpacity>
-        </View>
-
-        {/* 2nd — filter chips */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.filtersScroll} contentContainerStyle={s.filtersContent}>
-          {FILTERS.map(f => (
-            <TouchableOpacity
-              key={f.key}
-              style={[s.chip, activeFilters.has(f.key) && s.chipActive]}
-              onPress={() => toggleFilter(f.key)}
-            >
-              <Text style={[s.chipTxt, activeFilters.has(f.key) && s.chipTxtActive]}>{f.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-
-        {/* 3rd — search results (grow upward above chips) */}
-        {destResults.length > 0 && (
-          <View style={s.dropdown}>
-            {destResults.map((r, i) => (
-              <TouchableOpacity
-                key={i}
-                style={[s.dropItem, i < destResults.length - 1 && s.dropDivider]}
-                onPress={() => handleSelect(r)}
-              >
-                <MaterialCommunityIcons name="map-marker" size={13} color={C.green} />
-                <Text style={s.dropText} numberOfLines={1}>{r.label}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
-
-        {/* 3rd (alt) — recent destinations */}
-        {showRecents && (
-          <View style={s.dropdown}>
-            <Text style={s.recentHeader}>Recent</Text>
-            {recentDests.map((r, i) => (
-              <TouchableOpacity
-                key={i}
-                style={[s.dropItem, i < recentDests.length - 1 && s.dropDivider]}
-                onPress={() => handleSelect(r)}
-              >
-                <MaterialCommunityIcons name="clock-outline" size={13} color={C.textMuted} />
-                <Text style={s.dropText} numberOfLines={1}>{r.label}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
-      </SafeAreaView>
 
       {/* ── Navigation HUD ───────────────────────────────────────────────────── */}
       {isNavigating && (
@@ -774,6 +685,102 @@ export function NavigationScreen() {
       )}
 
       </View>{/* ── end mapContainer ─────────────────────────────────────────────── */}
+
+      {/* ── Search panel: Modal so it renders above Mapbox's native layer ──────── */}
+      {!isNavigating && (
+        <Modal visible={true} transparent={true} animationType="none" statusBarTranslucent={true} onRequestClose={() => {}}>
+          <View style={{ flex: 1 }} pointerEvents="box-none">
+            <SafeAreaView
+              style={[s.searchPanel, keyboardOffset > 0 && { bottom: keyboardOffset }]}
+              edges={keyboardOffset > 0 ? [] : ['bottom']}
+            >
+              {/* column-reverse: first child = visual bottom (closest to thumb) */}
+
+              {/* 1st — search input card */}
+              <View style={s.inputCard}>
+                <View style={s.inputRow}>
+                  <View style={s.dot} />
+                  <Text style={s.originText} numberOfLines={1}>{customOrigin?.label ?? 'My Location'}</Text>
+                  <TouchableOpacity style={s.swapBtn} onPress={handleSwap} disabled={!destination}>
+                    <MaterialCommunityIcons name="refresh" size={14} color={destination ? C.green : C.textSub} />
+                  </TouchableOpacity>
+                </View>
+                <View style={s.inputDivider} />
+                <TouchableOpacity style={s.inputRow} activeOpacity={1} onPress={() => inputRef.current?.focus()}>
+                  <View style={[s.dot, { backgroundColor: C.red }]} />
+                  <TextInput
+                    ref={inputRef}
+                    style={s.destInput}
+                    placeholder="Where to?"
+                    placeholderTextColor={C.textMuted}
+                    value={destText}
+                    onChangeText={handleSearch}
+                    onFocus={() => {
+                      if (blurTimeoutRef.current) clearTimeout(blurTimeoutRef.current);
+                      setSearchFocused(true);
+                    }}
+                    onBlur={() => {
+                      blurTimeoutRef.current = setTimeout(() => setSearchFocused(false), 200);
+                    }}
+                  />
+                  {destLoading && <ActivityIndicator size="small" color={C.green} />}
+                  {destText.length > 0 && !destLoading && (
+                    <TouchableOpacity onPress={() => { setDestText(''); setDestination(null); setCustomOrigin(null); setDestResults([]); }}>
+                      <MaterialCommunityIcons name="close" size={14} color={C.textMuted} />
+                    </TouchableOpacity>
+                  )}
+                </TouchableOpacity>
+              </View>
+
+              {/* 2nd — filter chips */}
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.filtersScroll} contentContainerStyle={s.filtersContent}>
+                {FILTERS.map(f => (
+                  <TouchableOpacity
+                    key={f.key}
+                    style={[s.chip, activeFilters.has(f.key) && s.chipActive]}
+                    onPress={() => toggleFilter(f.key)}
+                  >
+                    <Text style={[s.chipTxt, activeFilters.has(f.key) && s.chipTxtActive]}>{f.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+
+              {/* 3rd — search results (grow upward above chips) */}
+              {destResults.length > 0 && (
+                <View style={s.dropdown}>
+                  {destResults.map((r, i) => (
+                    <TouchableOpacity
+                      key={i}
+                      style={[s.dropItem, i < destResults.length - 1 && s.dropDivider]}
+                      onPress={() => handleSelect(r)}
+                    >
+                      <MaterialCommunityIcons name="map-marker" size={13} color={C.green} />
+                      <Text style={s.dropText} numberOfLines={1}>{r.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+
+              {/* 3rd (alt) — recent destinations */}
+              {showRecents && (
+                <View style={s.dropdown}>
+                  <Text style={s.recentHeader}>Recent</Text>
+                  {recentDests.map((r, i) => (
+                    <TouchableOpacity
+                      key={i}
+                      style={[s.dropItem, i < recentDests.length - 1 && s.dropDivider]}
+                      onPress={() => handleSelect(r)}
+                    >
+                      <MaterialCommunityIcons name="clock-outline" size={13} color={C.textMuted} />
+                      <Text style={s.dropText} numberOfLines={1}>{r.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+            </SafeAreaView>
+          </View>
+        </Modal>
+      )}
 
       {/* ── Route summary panel: Modal so it renders in a separate UIWindow,     */}
       {/* bypassing Mapbox's native gesture recognizers entirely.                 */}
