@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, PanResponder } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Linking from 'expo-linking';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { HomeScreen } from '../features/home/HomeScreen';
@@ -31,9 +32,43 @@ const TABS: { key: AppTab; icon: React.ComponentProps<typeof MaterialCommunityIc
 export function AppNavigator() {
   const C = useThemeColors();
   const s = React.useMemo(() => makeStyles(C), [C]);
+  const insets = useSafeAreaInsets();
 
   const [activeTab,   setActiveTab]   = useState<AppTab>('Home');
+  const [tabHistory,  setTabHistory]  = useState<AppTab[]>([]);
   const [showReset,   setShowReset]   = useState(false);
+
+  const canGoBack = tabHistory.length > 0;
+
+  function navigateTo(tab: AppTab) {
+    setTabHistory(prev => [...prev, activeTab]);
+    setActiveTab(tab);
+  }
+
+  function switchTab(tab: AppTab) {
+    setTabHistory([]);
+    setActiveTab(tab);
+  }
+
+  function goBack() {
+    if (tabHistory.length === 0) return;
+    const prev = tabHistory[tabHistory.length - 1];
+    setTabHistory(h => h.slice(0, -1));
+    setActiveTab(prev);
+  }
+
+  const swipeStartX = useRef(0);
+  const edgePan = PanResponder.create({
+    onStartShouldSetPanResponder: (evt) => {
+      swipeStartX.current = evt.nativeEvent.pageX;
+      return evt.nativeEvent.pageX < 30 && canGoBack;
+    },
+    onMoveShouldSetPanResponder: (_, { dx, dy }) =>
+      swipeStartX.current < 30 && dx > 10 && Math.abs(dx) > Math.abs(dy) && canGoBack,
+    onPanResponderRelease: (_, { dx }) => {
+      if (dx > 60) goBack();
+    },
+  });
   const { isConnected } = useNetworkStatus();
 
   const profile         = useStore(s => s.profile);
@@ -111,17 +146,28 @@ export function AppNavigator() {
 
   function renderTab() {
     switch (activeTab) {
-      case 'Home':       return <HomeScreen onNavigate={setActiveTab} />;
+      case 'Home':       return <HomeScreen onNavigate={navigateTo} />;
       case 'Navigation': return <NavigationScreen />;
-      case 'Service':    return <ServiceScreen onNavigateToProfile={() => setActiveTab('Profile')} />;
+      case 'Service':    return <ServiceScreen onNavigateToProfile={() => navigateTo('Profile')} />;
       case 'Community':  return <CommunityScreen />;
       case 'Profile':    return <DashboardScreen />;
     }
   }
 
   return (
-    <View style={s.root}>
+    <View style={s.root} {...edgePan.panHandlers}>
       <View style={s.content}>{renderTab()}</View>
+
+      {canGoBack && (
+        <TouchableOpacity
+          style={[s.backBtn, { top: insets.top + 10 }]}
+          onPress={goBack}
+          activeOpacity={0.8}
+        >
+          <MaterialCommunityIcons name="arrow-left" size={16} color={C.text} />
+          <Text style={s.backBtnText}>Back</Text>
+        </TouchableOpacity>
+      )}
 
       {isConnected === false && <OfflineBanner />}
 
@@ -132,7 +178,7 @@ export function AppNavigator() {
             <TouchableOpacity
               key={tab.key}
               style={s.tabItem}
-              onPress={() => setActiveTab(tab.key)}
+              onPress={() => switchTab(tab.key)}
               activeOpacity={0.7}
             >
               <View style={[s.tabIconWrap, active && s.tabIconWrapActive]}>
@@ -170,6 +216,27 @@ function makeStyles(C: ColorSet) {
       paddingBottom: 24,
       paddingTop: 8,
     },
+    backBtn: {
+      position: 'absolute',
+      left: 16,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: C.card,
+      borderWidth: 1,
+      borderColor: C.border,
+      borderRadius: 20,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      zIndex: 100,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.12,
+      shadowRadius: 4,
+      elevation: 4,
+    },
+    backBtnText: { fontSize: 13, fontWeight: '600', color: C.text },
+
     tabItem:    { flex: 1, alignItems: 'center', gap: 4 },
     tabIconWrap:{ width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
     tabIconWrapActive: { backgroundColor: C.greenDim },
