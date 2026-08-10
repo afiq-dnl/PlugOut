@@ -130,7 +130,7 @@ export function AppNavigator() {
     return (
       <View style={s.splash}>
         <Image
-          source={require('../assets/plugout-logo.png')}
+          source={require('../../assets/plugout-logo.png')}
           style={s.splashIcon}
           resizeMode="cover"
         />

@@ -12,7 +12,8 @@
       "bundleIdentifier": "my.wzbgroup.plugout",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "PlugOut needs your location to show nearby chargers and plan routes.",
-        "NSLocationAlwaysUsageDescription": "PlugOut uses your location to track your trip and notify you of nearby chargers."
+        "NSLocationAlwaysUsageDescription": "PlugOut uses your location to track your trip and notify you of nearby chargers.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {

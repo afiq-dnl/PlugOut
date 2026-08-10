@@ -495,7 +495,7 @@ export function AuthScreen() {
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <BackRow onPress={() => { setMode('login'); setError(''); setResetSent(false); }} label="Back to Sign In" />
           <View style={a.logoWrap}>
-            <Image source={require('../../assets/plugout-logo.png')} style={a.logoIcon} resizeMode="cover" />
+            <Image source={require('../../../assets/plugout-logo.png')} style={a.logoIcon} resizeMode="cover" />
             <Text style={a.logoTitle}>PlugOut</Text>
           </View>
           <View style={a.card}>
@@ -542,7 +542,7 @@ export function AuthScreen() {
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <BackRow onPress={goToChoice} />
           <View style={a.logoWrap}>
-            <Image source={require('../../assets/plugout-logo.png')} style={a.logoIcon} resizeMode="cover" />
+            <Image source={require('../../../assets/plugout-logo.png')} style={a.logoIcon} resizeMode="cover" />
             <Text style={a.logoTitle}>Welcome back</Text>
             <Text style={a.logoSub}>Sign in to your account</Text>
           </View>
@@ -573,7 +573,7 @@ export function AuthScreen() {
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <BackRow onPress={goToChoice} />
           <View style={a.logoWrap}>
-            <Image source={require('../../assets/plugout-logo.png')} style={a.logoIcon} resizeMode="cover" />
+            <Image source={require('../../../assets/plugout-logo.png')} style={a.logoIcon} resizeMode="cover" />
             <Text style={a.logoTitle}>Create account</Text>
             <Text style={a.logoSub}>Step 1 of 3 · Verify your email</Text>
           </View>
@@ -600,7 +600,7 @@ export function AuthScreen() {
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <BackRow onPress={() => { setSignupStep('email'); setOtp(''); setError(''); }} label="Change email" />
           <View style={a.logoWrap}>
-            <Image source={require('../../assets/plugout-logo.png')} style={a.logoIcon} resizeMode="cover" />
+            <Image source={require('../../../assets/plugout-logo.png')} style={a.logoIcon} resizeMode="cover" />
             <Text style={a.logoTitle}>Check your email</Text>
             <Text style={a.logoSub}>Step 2 of 3 · Enter the code we sent</Text>
           </View>
@@ -640,7 +640,7 @@ export function AuthScreen() {
       <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <View style={a.logoWrap}>
-            <Image source={require('../../assets/plugout-logo.png')} style={a.logoIcon} resizeMode="cover" />
+            <Image source={require('../../../assets/plugout-logo.png')} style={a.logoIcon} resizeMode="cover" />
             <Text style={a.logoTitle}>Almost there</Text>
             <Text style={a.logoSub}>Step 3 of 3 · Set your name and password</Text>
           </View>
@@ -669,7 +669,7 @@ export function AuthScreen() {
 
         {/* Branding */}
         <View style={a.choiceBranding}>
-          <Image source={require('../../assets/plugout-logo.png')} style={a.choiceLogoIcon} resizeMode="cover" />
+          <Image source={require('../../../assets/plugout-logo.png')} style={a.choiceLogoIcon} resizeMode="cover" />
           <Text style={a.choiceTitle}>PlugOut</Text>
           <Text style={a.choiceSub}>Malaysia's EV charging companion</Text>
         </View>
