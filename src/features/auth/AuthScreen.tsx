@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
-  KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView,
+  KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView, Image,
 } from 'react-native';
 import Slider from '@react-native-community/slider';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -495,7 +495,7 @@ export function AuthScreen() {
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <BackRow onPress={() => { setMode('login'); setError(''); setResetSent(false); }} label="Back to Sign In" />
           <View style={a.logoWrap}>
-            <View style={a.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.green} /></View>
+            <Image source={require('../../assets/plugout-logo.png')} style={a.logoIcon} resizeMode="cover" />
             <Text style={a.logoTitle}>PlugOut</Text>
           </View>
           <View style={a.card}>
@@ -542,7 +542,7 @@ export function AuthScreen() {
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <BackRow onPress={goToChoice} />
           <View style={a.logoWrap}>
-            <View style={a.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.green} /></View>
+            <Image source={require('../../assets/plugout-logo.png')} style={a.logoIcon} resizeMode="cover" />
             <Text style={a.logoTitle}>Welcome back</Text>
             <Text style={a.logoSub}>Sign in to your account</Text>
           </View>
@@ -573,7 +573,7 @@ export function AuthScreen() {
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <BackRow onPress={goToChoice} />
           <View style={a.logoWrap}>
-            <View style={a.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.green} /></View>
+            <Image source={require('../../assets/plugout-logo.png')} style={a.logoIcon} resizeMode="cover" />
             <Text style={a.logoTitle}>Create account</Text>
             <Text style={a.logoSub}>Step 1 of 3 · Verify your email</Text>
           </View>
@@ -600,7 +600,7 @@ export function AuthScreen() {
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <BackRow onPress={() => { setSignupStep('email'); setOtp(''); setError(''); }} label="Change email" />
           <View style={a.logoWrap}>
-            <View style={a.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.green} /></View>
+            <Image source={require('../../assets/plugout-logo.png')} style={a.logoIcon} resizeMode="cover" />
             <Text style={a.logoTitle}>Check your email</Text>
             <Text style={a.logoSub}>Step 2 of 3 · Enter the code we sent</Text>
           </View>
@@ -640,7 +640,7 @@ export function AuthScreen() {
       <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <View style={a.logoWrap}>
-            <View style={a.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.green} /></View>
+            <Image source={require('../../assets/plugout-logo.png')} style={a.logoIcon} resizeMode="cover" />
             <Text style={a.logoTitle}>Almost there</Text>
             <Text style={a.logoSub}>Step 3 of 3 · Set your name and password</Text>
           </View>
@@ -669,9 +669,7 @@ export function AuthScreen() {
 
         {/* Branding */}
         <View style={a.choiceBranding}>
-          <View style={a.choiceLogoIcon}>
-            <MaterialCommunityIcons name="lightning-bolt" size={44} color={C.green} />
-          </View>
+          <Image source={require('../../assets/plugout-logo.png')} style={a.choiceLogoIcon} resizeMode="cover" />
           <Text style={a.choiceTitle}>PlugOut</Text>
           <Text style={a.choiceSub}>Malaysia's EV charging companion</Text>
         </View>
@@ -729,11 +727,7 @@ function makeStyles(C: ColorSet) {
       paddingBottom: 40,
     },
     choiceBranding: { alignItems: 'center', gap: 12 },
-    choiceLogoIcon: {
-      width: 96, height: 96, borderRadius: 28,
-      backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted,
-      alignItems: 'center', justifyContent: 'center',
-    },
+    choiceLogoIcon: { width: 96, height: 96, borderRadius: 28, overflow: 'hidden' },
     choiceTitle: { fontSize: 32, fontWeight: '900', color: C.text, letterSpacing: -0.5 },
     choiceSub:   { fontSize: 15, color: C.textMuted, textAlign: 'center' },
     choiceActions: { gap: 12 },
@@ -742,11 +736,7 @@ function makeStyles(C: ColorSet) {
     scroll: { flexGrow: 1, padding: 24, gap: 24, paddingTop: 48 },
 
     logoWrap:  { alignItems: 'center', gap: 8 },
-    logoIcon:  {
-      width: 72, height: 72, borderRadius: 22,
-      backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted,
-      alignItems: 'center', justifyContent: 'center',
-    },
+    logoIcon:  { width: 72, height: 72, borderRadius: 22, overflow: 'hidden' },
     logoTitle: { fontSize: 26, fontWeight: '800', color: C.text },
     logoSub:   { fontSize: 14, color: C.textMuted, textAlign: 'center' },
 

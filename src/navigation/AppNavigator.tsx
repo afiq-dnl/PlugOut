@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, PanResponder } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, PanResponder, Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Linking from 'expo-linking';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -129,9 +129,11 @@ export function AppNavigator() {
   if (!profileLoaded) {
     return (
       <View style={s.splash}>
-        <View style={s.splashIcon}>
-          <MaterialCommunityIcons name="lightning-bolt" size={36} color={C.green} />
-        </View>
+        <Image
+          source={require('../assets/plugout-logo.png')}
+          style={s.splashIcon}
+          resizeMode="cover"
+        />
         <Text style={s.splashTitle}>PlugOut</Text>
         <ActivityIndicator color={C.green} style={{ marginTop: 32 }} />
       </View>
@@ -205,7 +207,7 @@ function makeStyles(C: ColorSet) {
     content: { flex: 1 },
 
     splash:      { flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', gap: 12 },
-    splashIcon:  { width: 80, height: 80, borderRadius: 24, backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted, alignItems: 'center', justifyContent: 'center' },
+    splashIcon:  { width: 90, height: 90, borderRadius: 24, overflow: 'hidden' },
     splashTitle: { fontSize: 28, fontWeight: '800', color: C.text },
 
     tabBar: {
