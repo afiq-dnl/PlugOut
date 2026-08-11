@@ -1,4 +1,6 @@
 import React, { useRef, useState, useEffect } from 'react';
+
+const TAB_BAR_HEIGHT = 86; // paddingTop(8) + icon(36) + gap(4) + label(~13) + paddingBottom(24) + border(1)
 import {
   View, Text, StyleSheet, TouchableOpacity, TextInput,
   ActivityIndicator, ScrollView, Keyboard, Platform, Alert, Modal,
@@ -691,8 +693,8 @@ export function NavigationScreen() {
         <Modal visible={true} transparent={true} animationType="none" statusBarTranslucent={true} onRequestClose={() => {}}>
           <View style={{ flex: 1 }} pointerEvents="box-none">
             <SafeAreaView
-              style={[s.searchPanel, keyboardOffset > 0 && { bottom: keyboardOffset }]}
-              edges={keyboardOffset > 0 ? [] : ['bottom']}
+              style={[s.searchPanel, { bottom: keyboardOffset > 0 ? keyboardOffset : TAB_BAR_HEIGHT }]}
+              edges={[]}
             >
               {/* column-reverse: first child = visual bottom (closest to thumb) */}
 
