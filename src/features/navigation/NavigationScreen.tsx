@@ -1,6 +1,6 @@
 import React, { useRef, useState, useEffect } from 'react';
 
-const TAB_BAR_HEIGHT = 86; // paddingTop(8) + icon(36) + gap(4) + label(~13) + paddingBottom(24) + border(1)
+const TAB_BAR_HEIGHT = 96; // paddingTop(8) + icon(36) + gap(4) + label(~13) + paddingBottom(24) + border(1) + breathing room(10)
 import {
   View, Text, StyleSheet, TouchableOpacity, TextInput,
   ActivityIndicator, ScrollView, Keyboard, Platform, Alert, Modal,
