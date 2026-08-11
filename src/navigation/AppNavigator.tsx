@@ -149,7 +149,7 @@ export function AppNavigator() {
   function renderTab() {
     switch (activeTab) {
       case 'Home':       return <HomeScreen onNavigate={navigateTo} />;
-      case 'Navigation': return <NavigationScreen />;
+      case 'Navigation': return <NavigationScreen switchTab={switchTab} activeTab={activeTab} />;
       case 'Service':    return <ServiceScreen onNavigateToProfile={() => navigateTo('Profile')} />;
       case 'Community':  return <CommunityScreen />;
       case 'Profile':    return <DashboardScreen />;

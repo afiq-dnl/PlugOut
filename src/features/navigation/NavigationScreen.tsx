@@ -1,6 +1,15 @@
 import React, { useRef, useState, useEffect } from 'react';
+import type { AppTab } from '../../navigation/AppNavigator';
 
-const TAB_BAR_HEIGHT = 96; // paddingTop(8) + icon(36) + gap(4) + label(~13) + paddingBottom(24) + border(1) + breathing room(10)
+const TAB_BAR_HEIGHT = 96;
+const NAV_TABS: { key: AppTab; icon: React.ComponentProps<typeof MaterialCommunityIcons>['name']; label: string }[] = [
+  { key: 'Home',       icon: 'home',               label: 'Home'      },
+  { key: 'Navigation', icon: 'navigation-variant', label: 'Navigate'  },
+  { key: 'Service',    icon: 'tools',              label: 'Service'   },
+  { key: 'Community',  icon: 'account-group',      label: 'Community' },
+  { key: 'Profile',    icon: 'account',            label: 'Profile'   },
+];
+
 import {
   View, Text, StyleSheet, TouchableOpacity, TextInput,
   ActivityIndicator, ScrollView, Keyboard, Platform, Alert, Modal,
@@ -87,7 +96,7 @@ function BatteryIndicator({ pct }: { pct: number }) {
   );
 }
 
-export function NavigationScreen() {
+export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: AppTab) => void; activeTab: AppTab }) {
   const C = useThemeColors();
   const s = React.useMemo(() => makeStyles(C), [C]);
 
@@ -780,6 +789,21 @@ export function NavigationScreen() {
                 </View>
               )}
             </SafeAreaView>
+
+            {/* Tab bar rendered inside Modal so it's in the same UIWindow */}
+            <View style={s.inlineTabBar}>
+              {NAV_TABS.map(tab => {
+                const active = activeTab === tab.key;
+                return (
+                  <TouchableOpacity key={tab.key} style={s.tabItem} onPress={() => switchTab(tab.key)} activeOpacity={0.7}>
+                    <View style={[s.tabIconWrap, active && s.tabIconWrapActive]}>
+                      <MaterialCommunityIcons name={tab.icon} size={20} color={active ? C.green : C.textMuted} />
+                    </View>
+                    <Text style={[s.tabLabel, active && s.tabLabelActive]}>{tab.label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           </View>
         </Modal>
       )}
@@ -974,6 +998,13 @@ function makeStyles(C: ColorSet) {
     mapContainer: { flex: 1 },
 
     searchPanel: { position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 10, padding: 12, gap: 8, flexDirection: 'column-reverse' },
+
+    inlineTabBar:     { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', backgroundColor: C.card, borderTopWidth: 1, borderTopColor: C.border, paddingBottom: 24, paddingTop: 8 },
+    tabItem:          { flex: 1, alignItems: 'center', gap: 4 },
+    tabIconWrap:      { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+    tabIconWrapActive:{ backgroundColor: C.greenDim },
+    tabLabel:         { fontSize: 10, fontWeight: '600', color: C.textMuted },
+    tabLabelActive:   { color: C.green },
 
     inputCard:    { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
     inputRow:     { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
