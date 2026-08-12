@@ -352,9 +352,10 @@ export function DashboardScreen() {
   const C = useThemeColors();
   const s = React.useMemo(() => makeDashStyles(C), [C]);
 
-  const profile       = useStore(st => st.profile);
-  const signOut       = useStore(st => st.signOut);
-  const deleteAccount = useStore(st => st.deleteAccount);
+  const profile         = useStore(st => st.profile);
+  const signOut         = useStore(st => st.signOut);
+  const deleteAccount   = useStore(st => st.deleteAccount);
+  const clearLocalData  = useStore(st => st.clearLocalData);
   const sessions      = useStore(st => st.chargingSessions);
   const vehicle    = useStore(st => st.vehicle);
   const fleet               = useStore(st => st.fleet);
@@ -429,6 +430,24 @@ export function DashboardScreen() {
                 },
               ],
             );
+          },
+        },
+      ],
+    );
+  }
+
+  function handleClearLocalData() {
+    Alert.alert(
+      'Clear local data',
+      'This will erase your search history, saved battery levels, theme preference, and driving profile from this device. Your account and cloud data are not affected.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear',
+          style: 'destructive',
+          onPress: async () => {
+            await clearLocalData();
+            Alert.alert('Done', 'Local data has been cleared.');
           },
         },
       ],
@@ -534,6 +553,18 @@ export function DashboardScreen() {
             <View style={s.settingsRowLeft}>
               <MaterialCommunityIcons name="headset" size={16} color={C.textSub} />
               <Text style={s.settingsLabel}>Contact Us</Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={18} color={C.textMuted} />
+          </TouchableOpacity>
+          <View style={s.settingsDivider} />
+          <TouchableOpacity
+            style={s.settingsRow}
+            onPress={handleClearLocalData}
+            activeOpacity={0.7}
+          >
+            <View style={s.settingsRowLeft}>
+              <MaterialCommunityIcons name="broom" size={16} color={C.textSub} />
+              <Text style={s.settingsLabel}>Clear Local Data</Text>
             </View>
             <MaterialCommunityIcons name="chevron-right" size={18} color={C.textMuted} />
           </TouchableOpacity>

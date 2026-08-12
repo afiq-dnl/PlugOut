@@ -44,6 +44,7 @@ interface PlugOutState {
   loadProfile: () => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
+  clearLocalData: () => Promise<void>;
 
   // Vehicle
   vehicle: EVVehicle | null;
@@ -199,6 +200,18 @@ export const useStore = create<PlugOutState>((set, get) => ({
   deleteAccount: async () => {
     await supabaseDeleteAccount();
     set({ profile: null, vehicle: null, fleet: [], chargingSessions: [], profileLoaded: true });
+  },
+
+  clearLocalData: async () => {
+    await AsyncStorage.multiRemove([
+      'ev_recent_destinations',
+      BATTERY_PCT_KEY,
+      VEHICLE_BATTERIES_KEY,
+      THEME_PREF_KEY,
+      '@plugout/driver_profile_v1',
+      '@plugout_profile',
+    ]);
+    set({ batteryPct: 80, vehicleBatteries: {} });
   },
 
   // ── Vehicle ─────────────────────────────────────────────────────────────────
