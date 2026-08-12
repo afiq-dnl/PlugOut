@@ -787,20 +787,6 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
               )}
             </SafeAreaView>
 
-            {/* Tab bar rendered here — same view hierarchy as map, gestures pass through correctly */}
-            <View style={s.inlineTabBar}>
-              {NAV_TABS.map(tab => {
-                const active = activeTab === tab.key;
-                return (
-                  <TouchableOpacity key={tab.key} style={s.tabItem} onPress={() => switchTab(tab.key)} activeOpacity={0.7}>
-                    <View style={[s.tabIconWrap, active && s.tabIconWrapActive]}>
-                      <MaterialCommunityIcons name={tab.icon} size={20} color={active ? C.green : C.textMuted} />
-                    </View>
-                    <Text style={[s.tabLabel, active && s.tabLabelActive]}>{tab.label}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
         </View>
       )}
 
