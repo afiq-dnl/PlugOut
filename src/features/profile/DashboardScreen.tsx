@@ -420,9 +420,10 @@ export function DashboardScreen() {
                     setIsDeletingAccount(true);
                     try {
                       await deleteAccount();
-                    } catch {
+                    } catch (err: any) {
                       setIsDeletingAccount(false);
-                      Alert.alert('Error', 'Could not delete your account. Please try again or contact support.');
+                      const msg = err?.message ?? JSON.stringify(err);
+                      Alert.alert('Error', msg);
                     }
                   },
                 },
