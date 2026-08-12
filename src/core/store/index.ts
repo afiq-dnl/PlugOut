@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { EVCharger, EVVehicle, PlannedTrip, ChargingSession, Coordinates, TyreShop } from '../types';
 import { GeoResult } from '../services/geocodingService';
 import { RouteStep } from '../services/routeService';
-import { signOut as supabaseSignOut } from '../services/authService';
+import { signOut as supabaseSignOut, deleteAccount as supabaseDeleteAccount } from '../services/authService';
 import { supabase } from '../services/supabase';
 import { fetchVehicle, fetchFleet, saveVehicle, updateFleetVehicleInDB, saveChargingSession, fetchChargingSessions } from '../services/userService';
 import { loadDriverProfile, DriverProfile, DEFAULT_PROFILE } from '../services/drivingTelemetry';
@@ -43,6 +43,7 @@ interface PlugOutState {
   setProfile: (p: UserProfile | null) => void;
   loadProfile: () => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
 
   // Vehicle
   vehicle: EVVehicle | null;
@@ -193,6 +194,11 @@ export const useStore = create<PlugOutState>((set, get) => ({
   signOut: async () => {
     await supabaseSignOut();
     set({ profile: null, vehicle: null, chargingSessions: [] });
+  },
+
+  deleteAccount: async () => {
+    await supabaseDeleteAccount();
+    set({ profile: null, vehicle: null, fleet: [], chargingSessions: [], profileLoaded: true });
   },
 
   // ── Vehicle ─────────────────────────────────────────────────────────────────

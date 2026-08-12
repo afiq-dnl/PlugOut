@@ -73,6 +73,15 @@ export async function signOut(): Promise<void> {
   if (error) logger.error('signOut error', error);
 }
 
+export async function deleteAccount(): Promise<void> {
+  // delete_account() is a SECURITY DEFINER Postgres function that wipes all
+  // user rows across tables and then removes the auth.users record so the
+  // user can never sign in again.
+  const { error } = await supabase.rpc('delete_account');
+  if (error) throw error;
+  await supabase.auth.signOut();
+}
+
 // ── Vehicles ──────────────────────────────────────────────────────────────────
 
 export interface VehicleInput {

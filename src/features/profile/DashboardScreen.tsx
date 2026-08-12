@@ -352,9 +352,10 @@ export function DashboardScreen() {
   const C = useThemeColors();
   const s = React.useMemo(() => makeDashStyles(C), [C]);
 
-  const profile    = useStore(st => st.profile);
-  const signOut    = useStore(st => st.signOut);
-  const sessions   = useStore(st => st.chargingSessions);
+  const profile       = useStore(st => st.profile);
+  const signOut       = useStore(st => st.signOut);
+  const deleteAccount = useStore(st => st.deleteAccount);
+  const sessions      = useStore(st => st.chargingSessions);
   const vehicle    = useStore(st => st.vehicle);
   const fleet               = useStore(st => st.fleet);
   const batteryPct          = useStore(st => st.batteryPct);
@@ -364,8 +365,9 @@ export function DashboardScreen() {
   const setVehicle          = useStore(st => st.setVehicle);
   const updateFleetVehicle  = useStore(st => st.updateFleetVehicle);
 
-  const [vehicleModalVisible, setVehicleModalVisible] = useState(false);
-  const [fleetEditTarget,     setFleetEditTarget]     = useState<EVVehicle | null>(null);
+  const [vehicleModalVisible,  setVehicleModalVisible]  = useState(false);
+  const [fleetEditTarget,      setFleetEditTarget]      = useState<EVVehicle | null>(null);
+  const [isDeletingAccount,    setIsDeletingAccount]    = useState(false);
 
   // Derived from store — keeps Profile tab in sync with whatever vehicle is active
   const activeFleetIdx = React.useMemo(() => {
@@ -394,6 +396,42 @@ export function DashboardScreen() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign out', style: 'destructive', onPress: () => signOut() },
     ]);
+  }
+
+  function handleDeleteAccount() {
+    Alert.alert(
+      'Delete account',
+      'This will permanently delete your account and all your data. You will not be able to sign in again.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            Alert.alert(
+              'Are you sure?',
+              'This action cannot be undone. All your vehicles, charging history, and forum activity will be erased.',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Delete my account',
+                  style: 'destructive',
+                  onPress: async () => {
+                    setIsDeletingAccount(true);
+                    try {
+                      await deleteAccount();
+                    } catch {
+                      setIsDeletingAccount(false);
+                      Alert.alert('Error', 'Could not delete your account. Please try again or contact support.');
+                    }
+                  },
+                },
+              ],
+            );
+          },
+        },
+      ],
+    );
   }
 
   return (
@@ -497,6 +535,22 @@ export function DashboardScreen() {
               <Text style={s.settingsLabel}>Contact Us</Text>
             </View>
             <MaterialCommunityIcons name="chevron-right" size={18} color={C.textMuted} />
+          </TouchableOpacity>
+          <View style={s.settingsDivider} />
+          <TouchableOpacity
+            style={s.settingsRow}
+            onPress={handleDeleteAccount}
+            activeOpacity={0.7}
+            disabled={isDeletingAccount}
+          >
+            <View style={s.settingsRowLeft}>
+              {isDeletingAccount
+                ? <ActivityIndicator size="small" color={C.red} />
+                : <MaterialCommunityIcons name="delete-outline" size={16} color={C.red} />}
+              <Text style={[s.settingsLabel, { color: C.red }]}>
+                {isDeletingAccount ? 'Deleting account…' : 'Delete Account'}
+              </Text>
+            </View>
           </TouchableOpacity>
         </View>
 
