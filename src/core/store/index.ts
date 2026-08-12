@@ -211,7 +211,7 @@ export const useStore = create<PlugOutState>((set, get) => ({
       '@plugout/driver_profile_v1',
       '@plugout_profile',
     ]);
-    set({ batteryPct: 80, vehicleBatteries: {} });
+    set({ batteryPct: 80, vehicleBatteries: {}, themePref: 'light' });
   },
 
   // ── Vehicle ─────────────────────────────────────────────────────────────────
