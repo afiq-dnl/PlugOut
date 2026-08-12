@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
   TouchableOpacity, Alert, Modal, TextInput,
-  KeyboardAvoidingView, Platform, ActivityIndicator, Switch,
+  KeyboardAvoidingView, Platform, ActivityIndicator, Switch, Linking,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -486,6 +486,18 @@ export function DashboardScreen() {
               ios_backgroundColor={C.border}
             />
           </View>
+          <View style={s.settingsDivider} />
+          <TouchableOpacity
+            style={s.settingsRow}
+            onPress={() => Linking.openURL('https://www.plugout.app/contact')}
+            activeOpacity={0.7}
+          >
+            <View style={s.settingsRowLeft}>
+              <MaterialCommunityIcons name="headset" size={16} color={C.textSub} />
+              <Text style={s.settingsLabel}>Contact Us</Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={18} color={C.textMuted} />
+          </TouchableOpacity>
         </View>
 
         {/* Lifetime stats */}
@@ -580,6 +592,7 @@ function makeDashStyles(C: ColorSet) {
     settingsRow:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14 },
     settingsRowLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     settingsLabel:   { fontSize: 14, fontWeight: '600', color: C.text },
+    settingsDivider: { height: 1, backgroundColor: C.border, marginHorizontal: -16 },
 
     statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 28 },
     statCard:      { width: '47%', borderRadius: 14, padding: 16, borderWidth: 1 },
