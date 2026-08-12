@@ -699,7 +699,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       {!isNavigating && (
         <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
             <SafeAreaView
-              style={[s.searchPanel, { bottom: keyboardOffset > 0 ? keyboardOffset : TAB_BAR_HEIGHT }]}
+              style={[s.searchPanel, { bottom: keyboardOffset > 0 ? keyboardOffset : 0 }]}
               edges={[]}
             >
               {/* column-reverse: first child = visual bottom (closest to thumb) */}
