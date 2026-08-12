@@ -12,7 +12,7 @@ const NAV_TABS: { key: AppTab; icon: React.ComponentProps<typeof MaterialCommuni
 
 import {
   View, Text, StyleSheet, TouchableOpacity, TextInput,
-  ActivityIndicator, ScrollView, Keyboard, Platform, Alert, Modal,
+  ActivityIndicator, ScrollView, Keyboard, Platform, Alert,
 } from 'react-native';
 import { useKeepAwake } from 'expo-keep-awake';
 import Mapbox, { Camera } from '@rnmapbox/maps';
@@ -695,12 +695,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
         </View>
       )}
 
-      </View>{/* ── end mapContainer ─────────────────────────────────────────────── */}
-
-      {/* ── Search panel: Modal so it renders above Mapbox's native layer ──────── */}
+      {/* ── Search panel: absolute overlay — siblings of MapView render above it, no Modal needed ── */}
       {!isNavigating && (
-        <Modal visible={true} transparent={true} animationType="none" statusBarTranslucent={true} onRequestClose={() => {}}>
-          <View style={{ flex: 1 }} pointerEvents="box-none">
+        <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
             <SafeAreaView
               style={[s.searchPanel, { bottom: keyboardOffset > 0 ? keyboardOffset : TAB_BAR_HEIGHT }]}
               edges={[]}
@@ -790,7 +787,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
               )}
             </SafeAreaView>
 
-            {/* Tab bar rendered inside Modal so it's in the same UIWindow */}
+            {/* Tab bar rendered here — same view hierarchy as map, gestures pass through correctly */}
             <View style={s.inlineTabBar}>
               {NAV_TABS.map(tab => {
                 const active = activeTab === tab.key;
@@ -804,15 +801,12 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                 );
               })}
             </View>
-          </View>
-        </Modal>
+        </View>
       )}
 
-      {/* ── Route summary panel: Modal so it renders in a separate UIWindow,     */}
-      {/* bypassing Mapbox's native gesture recognizers entirely.                 */}
+      {/* ── Route summary panel ─────────────────────────────────────────────── */}
       {!isNavigating && (loading || analysis || routeLine.length > 1) && (
-        <Modal visible={true} transparent={true} animationType="none" statusBarTranslucent={true} onRequestClose={() => {}}>
-          <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">
+        <View style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end' }]} pointerEvents="box-none">
           <View style={s.bottomPanel}>
           {loading ? (
             <View style={s.loadingRow}>
@@ -906,9 +900,10 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             </TouchableOpacity>
           ) : null}
           </View>
-          </View>
-        </Modal>
+        </View>
       )}
+
+      </View>{/* ── end mapContainer ─────────────────────────────────────────────── */}
 
       {/* ── Priority 3: Charger info sheet ───────────────────────────────────── */}
       {selectedCharger && (
