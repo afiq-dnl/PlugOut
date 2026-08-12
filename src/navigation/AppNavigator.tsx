@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, PanResponder, Image } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
 import * as Linking from 'expo-linking';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { HomeScreen } from '../features/home/HomeScreen';
 import { NavigationScreen } from '../features/navigation/NavigationScreen';
 import { ServiceScreen } from '../features/service/ServiceScreen';
-import { CommunityScreen } from '../features/community/CommunityScreen';
+import { ForumScreen } from '../features/forum/ForumScreen';
 import { DashboardScreen } from '../features/profile/DashboardScreen';
 import { AuthScreen } from '../features/auth/AuthScreen';
 import { ResetPasswordScreen } from '../features/auth/ResetPasswordScreen';
@@ -151,7 +151,11 @@ export function AppNavigator() {
       case 'Home':       return <HomeScreen onNavigate={navigateTo} />;
       case 'Navigation': return <NavigationScreen switchTab={switchTab} activeTab={activeTab} />;
       case 'Service':    return <ServiceScreen onNavigateToProfile={() => navigateTo('Profile')} />;
-      case 'Community':  return <CommunityScreen />;
+      case 'Community':  return (
+        <SafeAreaView style={{ flex: 1, backgroundColor: '#0a0c14' }} edges={['top']}>
+          <ForumScreen />
+        </SafeAreaView>
+      );
       case 'Profile':    return <DashboardScreen />;
     }
   }
