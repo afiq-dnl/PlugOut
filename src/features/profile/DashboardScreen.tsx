@@ -489,7 +489,7 @@ export function DashboardScreen() {
           <View style={s.settingsDivider} />
           <TouchableOpacity
             style={s.settingsRow}
-            onPress={() => Linking.openURL('https://www.plugout.app/contact')}
+            onPress={() => Linking.openURL('https://plugout.app')}
             activeOpacity={0.7}
           >
             <View style={s.settingsRowLeft}>
