@@ -23,9 +23,10 @@ interface VehicleModalProps {
   visible: boolean;
   onClose: () => void;
   onSave?: (vehicle: EVVehicle, pct: number) => void;
+  initialBatteryPct?: number;
 }
 
-function VehicleModal({ visible, onClose, onSave }: VehicleModalProps) {
+function VehicleModal({ visible, onClose, onSave, initialBatteryPct }: VehicleModalProps) {
   const C = useThemeColors();
   const m = React.useMemo(() => makeModalStyles(C), [C]);
 
@@ -37,13 +38,13 @@ function VehicleModal({ visible, onClose, onSave }: VehicleModalProps) {
   const [spec,    setSpec]    = useState<EVModelSpec | null>(null);
   const [year,    setYear]    = useState('');
   const [color,   setColor]   = useState('');
-  const [pctStr,  setPctStr]  = useState('80');
+  const [pctStr,  setPctStr]  = useState(String(initialBatteryPct ?? 80));
   const [conns,   setConns]   = useState<ConnectorType[]>(['CCS']);
   const [saving,  setSaving]  = useState(false);
 
   function reset() {
     setStep('brand'); setBrand(null); setSpec(null);
-    setYear(''); setColor(''); setPctStr('80'); setConns(['CCS']);
+    setYear(''); setColor(''); setPctStr(String(initialBatteryPct ?? 80)); setConns(['CCS']);
   }
 
   function handleClose() { reset(); onClose(); }
@@ -361,6 +362,7 @@ export function DashboardScreen() {
   const fleet               = useStore(st => st.fleet);
   const batteryPct          = useStore(st => st.batteryPct);
   const vehicleBatteries    = useStore(st => st.vehicleBatteries);
+  const setVehicleBattery   = useStore(st => st.setVehicleBattery);
   const themePref           = useStore(st => st.themePref);
   const setThemePref        = useStore(st => st.setThemePref);
   const setVehicle          = useStore(st => st.setVehicle);
@@ -636,8 +638,12 @@ export function DashboardScreen() {
       <VehicleModal
         visible={vehicleModalVisible || fleetEditTarget !== null}
         onClose={() => { setVehicleModalVisible(false); setFleetEditTarget(null); }}
-        onSave={fleetEditTarget ? (vehicle, _pct) => {
+        initialBatteryPct={fleetEditTarget
+          ? (vehicleBatteries[`${fleetEditTarget.make}:${fleetEditTarget.model}`] ?? batteryPct)
+          : batteryPct}
+        onSave={fleetEditTarget ? (vehicle, pct) => {
           updateFleetVehicle(fleetEditTarget.id, { ...vehicle, id: fleetEditTarget.id });
+          setVehicleBattery(`${vehicle.make}:${vehicle.model}`, pct);
           setFleetEditTarget(null);
         } : undefined}
       />
