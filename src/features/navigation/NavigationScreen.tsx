@@ -695,8 +695,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
         </View>
       )}
 
-      {/* ── Search panel: absolute overlay — siblings of MapView render above it, no Modal needed ── */}
-      {!isNavigating && (
+      {/* ── Search panel: hidden when route is active (route summary takes over) ── */}
+      {!isNavigating && !loading && !analysis && routeLine.length < 2 && (
         <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
             <SafeAreaView
               style={[s.searchPanel, { bottom: keyboardOffset > 0 ? keyboardOffset : 0 }]}
@@ -794,6 +794,12 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       {!isNavigating && (loading || analysis || routeLine.length > 1) && (
         <View style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end' }]} pointerEvents="box-none">
           <View style={s.bottomPanel}>
+            <View style={s.routeHeader}>
+              <Text style={s.routeDestLabel} numberOfLines={1}>{destination?.label ?? 'Route'}</Text>
+              <TouchableOpacity onPress={() => { setDestination(null); setDestText(''); setAnalysis(null); setRouteLine([]); }} hitSlop={8}>
+                <MaterialCommunityIcons name="close" size={18} color={C.textMuted} />
+              </TouchableOpacity>
+            </View>
           {loading ? (
             <View style={s.loadingRow}>
               <ActivityIndicator color={C.green} />
@@ -1057,6 +1063,8 @@ function makeStyles(C: ColorSet) {
 
     bottomPanel: { backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: 1, borderColor: C.border, padding: 16, paddingBottom: Platform.OS === 'ios' ? 30 : 16 },
 
+    routeHeader:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+    routeDestLabel:  { flex: 1, fontSize: 14, fontWeight: '600', color: C.text, marginRight: 8 },
     loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16, justifyContent: 'center' },
     loadingTxt: { fontSize: 14, color: C.textSub },
 
