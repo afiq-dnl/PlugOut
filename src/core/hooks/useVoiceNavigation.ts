@@ -14,9 +14,37 @@ interface Opts {
   destinationLabel: string;
 }
 
+// Priority order: Premium neural → Enhanced → system default
+const VOICE_PRIORITY = [
+  'com.apple.voice.premium.en-US.Nicky',
+  'com.apple.voice.premium.en-US.Evan',
+  'com.apple.voice.enhanced.en-US.Samantha',
+  'com.apple.voice.enhanced.en-US.Nicky',
+];
+
+let selectedVoice: string | undefined;
+
+async function resolveVoice(): Promise<void> {
+  try {
+    const available = await Speech.getAvailableVoicesAsync();
+    const ids = new Set(available.map((v) => v.identifier));
+    selectedVoice = VOICE_PRIORITY.find((id) => ids.has(id));
+  } catch {
+    selectedVoice = undefined;
+  }
+}
+
+// Resolve once on first import
+resolveVoice();
+
 function speak(text: string) {
   Speech.stop();
-  Speech.speak(text, { language: 'en' });
+  Speech.speak(text, {
+    language: 'en-US',
+    voice: selectedVoice,
+    pitch: 0.95,  // slightly lower — less robotic
+    rate: 0.88,   // slightly slower — more deliberate
+  });
 }
 
 export function useVoiceNavigation({
@@ -28,31 +56,34 @@ export function useVoiceNavigation({
   isMuted,
   destinationLabel,
 }: Opts) {
-  const isMutedRef   = useRef(isMuted);
-  const stepsRef     = useRef(routeSteps);
-  const stepIdxRef   = useRef(currentStepIdx);
-  const approachRef  = useRef(-1); // last step idx for which 300m approach was announced
+  const isMutedRef  = useRef(isMuted);
+  const stepsRef    = useRef(routeSteps);
+  const stepIdxRef  = useRef(currentStepIdx);
+  const approachRef = useRef(-1);
 
   useEffect(() => { isMutedRef.current = isMuted; }, [isMuted]);
   useEffect(() => { stepsRef.current = routeSteps; }, [routeSteps]);
   useEffect(() => { stepIdxRef.current = currentStepIdx; }, [currentStepIdx]);
 
-  // Navigation start / stop
+  // Re-resolve voice whenever navigation starts in case user downloaded a
+  // better voice since the app launched
   useEffect(() => {
     if (!isNavigating) {
       Speech.stop();
       approachRef.current = -1;
       return;
     }
-    if (isMutedRef.current) return;
-    const step = stepsRef.current[0];
-    if (step && step.maneuverType !== 'arrive') {
-      speak(`Starting navigation. ${step.instruction}`);
-    }
-    approachRef.current = -1;
+    resolveVoice().then(() => {
+      if (isMutedRef.current) return;
+      const step = stepsRef.current[0];
+      if (step && step.maneuverType !== 'arrive') {
+        speak(`Starting navigation. ${step.instruction}`);
+      }
+      approachRef.current = -1;
+    });
   }, [isNavigating]);
 
-  // Step advance (fires when currentStepIdx changes — skip idx 0, handled above)
+  // Step advance
   useEffect(() => {
     if (!isNavigating || currentStepIdx === 0) return;
     if (isMutedRef.current) return;
@@ -63,7 +94,7 @@ export function useVoiceNavigation({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentStepIdx]);
 
-  // 300 m approach announcement — runs every GPS update
+  // 300 m approach announcement
   useEffect(() => {
     if (!isNavigating || !userLocation || isMutedRef.current) return;
     const idx  = stepIdxRef.current;
@@ -73,16 +104,21 @@ export function useVoiceNavigation({
     if (distM < 350 && distM > 60 && approachRef.current !== idx) {
       approachRef.current = idx;
       const rounded = Math.round(distM / 50) * 50;
-      speak(`In ${rounded} meters, ${step.instruction}`);
+      speak(`In ${rounded} metres, ${step.instruction}`);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userLocation]);
 
-  // Rerouting announcement
+  // Rerouting
   useEffect(() => {
     if (!isNavigating || !isRerouting || isMutedRef.current) return;
     Speech.stop();
-    Speech.speak('Rerouting, please wait', { language: 'en' });
+    Speech.speak('Rerouting, please wait', {
+      language: 'en-US',
+      voice: selectedVoice,
+      pitch: 0.95,
+      rate: 0.88,
+    });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRerouting]);
 }
