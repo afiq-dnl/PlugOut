@@ -1,36 +1,34 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import * as Location from 'expo-location';
 import { useStore } from '../store';
 
 export function useLocation() {
   const setUserLocation = useStore((s) => s.setUserLocation);
-  const cancelledRef = useRef(false);
 
   useEffect(() => {
-    cancelledRef.current = false;
-    let timer: ReturnType<typeof setTimeout>;
+    let subscriber: Location.LocationSubscription | null = null;
 
-    const poll = async () => {
-      if (cancelledRef.current) return;
-      try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status !== 'granted' || cancelledRef.current) return;
-        const loc = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-        });
-        if (!cancelledRef.current) {
-          setUserLocation({ latitude: loc.coords.latitude, longitude: loc.coords.longitude });
-        }
-      } catch { /* permission denied or context gone — silently ignore */ }
-      if (!cancelledRef.current) {
-        timer = setTimeout(poll, 10_000);
-      }
-    };
+    (async () => {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') return;
 
-    poll();
+      subscriber = await Location.watchPositionAsync(
+        {
+          accuracy: Location.Accuracy.BestForNavigation,
+          timeInterval: 1000,      // at most every 1 second
+          distanceInterval: 3,     // or every 3 metres moved
+        },
+        (loc) => {
+          setUserLocation({
+            latitude: loc.coords.latitude,
+            longitude: loc.coords.longitude,
+          });
+        },
+      );
+    })();
+
     return () => {
-      cancelledRef.current = true;
-      clearTimeout(timer);
+      subscriber?.remove();
     };
   }, []);
 }
