@@ -1,8 +1,33 @@
 import { useEffect, useRef } from 'react';
 import * as Speech from 'expo-speech';
+import { Audio, InterruptionModeIOS, InterruptionModeAndroid } from 'expo-av';
 import type { RouteStep } from '../services/routeService';
 import type { Coordinates } from '../types';
 import { haversineKm } from '../utils';
+
+async function duckAudio() {
+  try {
+    await Audio.setAudioModeAsync({
+      playsInSilentModeIOS: true,
+      staysActiveInBackground: true,
+      interruptionModeIOS: InterruptionModeIOS.DuckOthers,
+      shouldDuckAndroid: true,
+      interruptionModeAndroid: InterruptionModeAndroid.DuckOthers,
+    });
+  } catch { /* ignore — non-fatal */ }
+}
+
+async function restoreAudio() {
+  try {
+    await Audio.setAudioModeAsync({
+      playsInSilentModeIOS: false,
+      staysActiveInBackground: false,
+      interruptionModeIOS: InterruptionModeIOS.MixWithOthers,
+      shouldDuckAndroid: false,
+      interruptionModeAndroid: InterruptionModeAndroid.DoNotMix,
+    });
+  } catch { /* ignore — non-fatal */ }
+}
 
 interface Opts {
   routeSteps: RouteStep[];
@@ -38,12 +63,17 @@ async function resolveVoice(): Promise<void> {
 resolveVoice();
 
 function speak(text: string) {
-  Speech.stop();
-  Speech.speak(text, {
-    language: 'en-US',
-    voice: selectedVoice,
-    pitch: 0.95,  // slightly lower — less robotic
-    rate: 0.88,   // slightly slower — more deliberate
+  duckAudio().then(() => {
+    Speech.stop();
+    Speech.speak(text, {
+      language: 'en-US',
+      voice: selectedVoice,
+      pitch: 0.95,
+      rate: 0.88,
+      onDone:    () => restoreAudio(),
+      onStopped: () => restoreAudio(),
+      onError:   () => restoreAudio(),
+    });
   });
 }
 
@@ -112,13 +142,7 @@ export function useVoiceNavigation({
   // Rerouting
   useEffect(() => {
     if (!isNavigating || !isRerouting || isMutedRef.current) return;
-    Speech.stop();
-    Speech.speak('Rerouting, please wait', {
-      language: 'en-US',
-      voice: selectedVoice,
-      pitch: 0.95,
-      rate: 0.88,
-    });
+    speak('Rerouting, please wait');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRerouting]);
 }
