@@ -3,21 +3,21 @@ import { Coordinates, EVVehicle, EVCharger, PlannedTrip, TripStop } from '../typ
 import { haversineKm } from '../utils';
 import { CONFIG } from '../config';
 
-const MAPBOX_DIRECTIONS_BASE = CONFIG.API.MAPBOX_DIRECTIONS_BASE;
-const MAPBOX_TOKEN = CONFIG.API.MAPBOX_TOKEN;
+const GOOGLE_DIRECTIONS_BASE = CONFIG.API.GOOGLE_DIRECTIONS_BASE;
+const GOOGLE_KEY = CONFIG.API.GOOGLE_DIRECTIONS_KEY;
 
 export interface RouteStep {
   instruction: string;           // human-readable, e.g. "Turn left onto Jalan Ampang"
-  streetName: string;            // raw street name from OSM data
+  streetName: string;            // raw street name from step data
   distance: number;              // metres to the NEXT maneuver
   duration: number;              // seconds for this step
-  maneuverType: string;          // OSRM type: 'turn' | 'depart' | 'arrive' | 'merge' | etc.
+  maneuverType: string;          // 'turn' | 'depart' | 'arrive' | 'merge' | 'continue' | etc.
   maneuverModifier?: string;     // 'left' | 'right' | 'slight left' | 'uturn' | etc.
   maneuverLocation: Coordinates; // where the maneuver happens
   exitNumber?: number;           // for roundabouts
   lanes?: { valid: boolean; indications: string[] }[]; // lane guidance
-  ref?: string;                  // road reference, e.g. "E6" or "Federal Route 2"
-  destinations?: string;         // sign text, e.g. "KLCC;Ampang"
+  ref?: string;                  // road reference
+  destinations?: string;         // sign text
 }
 
 export interface RouteResult {
@@ -27,133 +27,129 @@ export interface RouteResult {
   steps: RouteStep[];
 }
 
-// ── Ordinal suffix helper ──────────────────────────────────────────────────────
-function ordinal(n: number): string {
-  const s = ['th', 'st', 'nd', 'rd'];
-  const v = n % 100;
-  return n + (s[(v - 20) % 10] ?? s[v] ?? s[0]);
-}
+// ── Google encoded polyline decoder (precision 1e-5) ─────────────────────────
+function decodePolyline(encoded: string): Coordinates[] {
+  const coords: Coordinates[] = [];
+  let index = 0;
+  let lat = 0;
+  let lng = 0;
 
-// ── Cardinal direction from bearing ──────────────────────────────────────────
-function bearingToCardinal(bearing: number): string {
-  const dirs = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
-  return dirs[Math.round(((bearing % 360) + 360) % 360 / 45) % 8];
-}
+  while (index < encoded.length) {
+    let shift = 0;
+    let result = 0;
+    let byte: number;
+    do {
+      byte = encoded.charCodeAt(index++) - 63;
+      result |= (byte & 0x1f) << shift;
+      shift += 5;
+    } while (byte >= 0x20);
+    lat += result & 1 ? ~(result >> 1) : result >> 1;
 
-// ── Human-readable instruction from OSRM step ────────────────────────────────
-function buildInstruction(step: any): string {
-  const type: string      = step.maneuver?.type ?? '';
-  const modifier: string  = step.maneuver?.modifier ?? '';
-  const name: string      = step.name ?? '';
-  const ref: string       = step.ref ?? '';
-  const dest: string      = step.destinations ?? '';
+    shift = 0;
+    result = 0;
+    do {
+      byte = encoded.charCodeAt(index++) - 63;
+      result |= (byte & 0x1f) << shift;
+      shift += 5;
+    } while (byte >= 0x20);
+    lng += result & 1 ? ~(result >> 1) : result >> 1;
 
-  // Build "onto X" suffix — prefer street name, fall back to ref, then sign text
-  const roadLabel = name || ref || dest.split(';')[0] || '';
-  const onto  = roadLabel ? ` onto ${roadLabel}` : '';
-  const refTag = ref && name ? ` (${ref})` : '';
-  const on    = roadLabel ? ` on ${roadLabel}` : '';
-
-  switch (type) {
-    case 'depart': {
-      const dir = bearingToCardinal(step.maneuver?.bearing_after ?? 0);
-      return `Head ${dir}${on}${refTag}`;
-    }
-    case 'arrive':
-      return modifier === 'left'  ? 'Destination is on the left'
-           : modifier === 'right' ? 'Destination is on the right'
-           : 'You have arrived at your destination';
-
-    case 'turn':
-    case 'end of road':
-      switch (modifier) {
-        case 'left':         return `Turn left${onto}${refTag}`;
-        case 'right':        return `Turn right${onto}${refTag}`;
-        case 'slight left':  return `Keep left${onto}${refTag}`;
-        case 'slight right': return `Keep right${onto}${refTag}`;
-        case 'sharp left':   return `Turn sharp left${onto}${refTag}`;
-        case 'sharp right':  return `Turn sharp right${onto}${refTag}`;
-        case 'uturn':        return 'Make a U-turn';
-        default:             return `Continue straight${onto}${refTag}`;
-      }
-
-    case 'new name':
-    case 'continue':
-      return `Continue${onto}${refTag}`;
-
-    case 'merge':
-      return modifier?.includes('left')  ? `Merge left${onto}${refTag}`
-           : modifier?.includes('right') ? `Merge right${onto}${refTag}`
-           : `Merge${onto}${refTag}`;
-
-    case 'on ramp':
-      return modifier?.includes('left')  ? `Take the ramp on the left${onto}${refTag}`
-           : modifier?.includes('right') ? `Take the ramp on the right${onto}${refTag}`
-           : `Take the ramp${onto}${refTag}`;
-
-    case 'off ramp': {
-      const toward = dest.split(';')[0] || roadLabel;
-      return toward ? `Take the exit toward ${toward}${refTag}` : `Take the exit${refTag}`;
-    }
-
-    case 'fork':
-      return modifier?.includes('left')  ? `Keep left at the fork${onto}${refTag}`
-           : modifier?.includes('right') ? `Keep right at the fork${onto}${refTag}`
-           : `At the fork${onto}${refTag}`;
-
-    case 'use lane':
-      return `Use the lane${onto}${refTag}`;
-
-    case 'roundabout':
-    case 'rotary': {
-      const exit = step.maneuver?.exit;
-      return exit
-        ? `At the roundabout, take the ${ordinal(exit)} exit${onto}${refTag}`
-        : `Enter the roundabout${onto}${refTag}`;
-    }
-
-    case 'roundabout turn':
-      return `At the roundabout${onto}${refTag}`;
-
-    case 'exit roundabout':
-    case 'exit rotary':
-      return `Exit the roundabout${onto}${refTag}`;
-
-    case 'notification':
-    default:
-      return roadLabel ? `Continue on ${roadLabel}${refTag}` : 'Continue straight';
+    coords.push({ latitude: lat / 1e5, longitude: lng / 1e5 });
   }
+  return coords;
 }
 
-// ── Parse OSRM legs → RouteStep[] ────────────────────────────────────────────
-function parseSteps(legs: any[]): RouteStep[] {
+// ── Strip HTML tags from Google's html_instructions ───────────────────────────
+function stripHtml(html: string): string {
+  return html
+    .replace(/<div[^>]*>/gi, ', ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// ── Map Google maneuver string → { maneuverType, maneuverModifier } ───────────
+function parseManeuver(googleManeuver?: string): { maneuverType: string; maneuverModifier?: string } {
+  if (!googleManeuver) return { maneuverType: 'continue' };
+
+  const map: Record<string, { maneuverType: string; maneuverModifier?: string }> = {
+    'turn-left':         { maneuverType: 'turn',     maneuverModifier: 'left' },
+    'turn-right':        { maneuverType: 'turn',     maneuverModifier: 'right' },
+    'turn-slight-left':  { maneuverType: 'turn',     maneuverModifier: 'slight left' },
+    'turn-slight-right': { maneuverType: 'turn',     maneuverModifier: 'slight right' },
+    'turn-sharp-left':   { maneuverType: 'turn',     maneuverModifier: 'sharp left' },
+    'turn-sharp-right':  { maneuverType: 'turn',     maneuverModifier: 'sharp right' },
+    'uturn-left':        { maneuverType: 'turn',     maneuverModifier: 'uturn' },
+    'uturn-right':       { maneuverType: 'turn',     maneuverModifier: 'uturn' },
+    'ramp-left':         { maneuverType: 'on ramp',  maneuverModifier: 'left' },
+    'ramp-right':        { maneuverType: 'on ramp',  maneuverModifier: 'right' },
+    'keep-left':         { maneuverType: 'fork',     maneuverModifier: 'slight left' },
+    'keep-right':        { maneuverType: 'fork',     maneuverModifier: 'slight right' },
+    'merge':             { maneuverType: 'merge' },
+    'ferry':             { maneuverType: 'notification' },
+    'ferry-train':       { maneuverType: 'notification' },
+    'roundabout-left':   { maneuverType: 'roundabout', maneuverModifier: 'left' },
+    'roundabout-right':  { maneuverType: 'roundabout', maneuverModifier: 'right' },
+    'straight':          { maneuverType: 'continue' },
+  };
+
+  return map[googleManeuver] ?? { maneuverType: 'continue' };
+}
+
+// ── Parse Google Directions legs → RouteStep[] ───────────────────────────────
+function parseGoogleSteps(legs: any[]): RouteStep[] {
   const steps: RouteStep[] = [];
 
-  for (const leg of legs) {
-    for (const step of (leg.steps ?? [])) {
-      const [lon, lat] = step.maneuver?.location ?? [0, 0];
+  for (let legIdx = 0; legIdx < legs.length; legIdx++) {
+    const leg = legs[legIdx];
 
-      // Extract lane info from first intersection
-      const firstIntersection = step.intersections?.[0];
-      const lanes = firstIntersection?.lanes?.map((l: any) => ({
-        valid: l.valid ?? false,
-        indications: l.indications ?? [],
-      }));
+    for (let stepIdx = 0; stepIdx < (leg.steps ?? []).length; stepIdx++) {
+      const step = leg.steps[stepIdx];
+      const instruction = stripHtml(step.html_instructions ?? '');
+
+      let maneuverType: string;
+      let maneuverModifier: string | undefined;
+
+      if (!step.maneuver && legIdx === 0 && stepIdx === 0) {
+        maneuverType = 'depart';
+      } else if (step.maneuver) {
+        const parsed = parseManeuver(step.maneuver);
+        maneuverType = parsed.maneuverType;
+        maneuverModifier = parsed.maneuverModifier;
+      } else {
+        maneuverType = 'continue';
+      }
 
       steps.push({
-        instruction:      buildInstruction(step),
-        streetName:       step.name ?? step.ref ?? '',
-        distance:         step.distance ?? 0,
-        duration:         step.duration ?? 0,
-        maneuverType:     step.maneuver?.type ?? 'continue',
-        maneuverModifier: step.maneuver?.modifier,
-        maneuverLocation: { latitude: lat, longitude: lon },
-        exitNumber:       step.maneuver?.exit,
-        lanes:            lanes?.length > 0 ? lanes : undefined,
-        ref:              step.ref,
-        destinations:     step.destinations,
+        instruction,
+        streetName: instruction,
+        distance: step.distance?.value ?? 0,
+        duration: step.duration?.value ?? 0,
+        maneuverType,
+        maneuverModifier,
+        maneuverLocation: {
+          latitude: step.start_location.lat,
+          longitude: step.start_location.lng,
+        },
       });
     }
+  }
+
+  // Arrive step at destination
+  const lastLeg = legs[legs.length - 1];
+  if (lastLeg) {
+    steps.push({
+      instruction: 'You have arrived at your destination',
+      streetName: '',
+      distance: 0,
+      duration: 0,
+      maneuverType: 'arrive',
+      maneuverLocation: {
+        latitude: lastLeg.end_location.lat,
+        longitude: lastLeg.end_location.lng,
+      },
+    });
   }
 
   return steps;
@@ -164,35 +160,43 @@ export async function getRoute(
   destination: Coordinates,
   waypoints: Coordinates[] = []
 ): Promise<RouteResult> {
-  const points = [origin, ...waypoints, destination]
-    .map((c) => `${c.longitude},${c.latitude}`)
-    .join(';');
+  const params: Record<string, string> = {
+    origin:        `${origin.latitude},${origin.longitude}`,
+    destination:   `${destination.latitude},${destination.longitude}`,
+    departure_time: 'now',
+    traffic_model:  'best_guess',
+    key:            GOOGLE_KEY,
+  };
 
-  const res = await axios.get(`${MAPBOX_DIRECTIONS_BASE}/${points}`, {
-    params: {
-      overview: 'full',
-      geometries: 'geojson',
-      steps: true,
-      access_token: MAPBOX_TOKEN,
-    },
-  });
+  if (waypoints.length > 0) {
+    params.waypoints = waypoints.map((w) => `${w.latitude},${w.longitude}`).join('|');
+  }
+
+  const res = await axios.get(GOOGLE_DIRECTIONS_BASE, { params });
+
+  if (res.data.status !== 'OK' || !res.data.routes?.length) {
+    throw new Error(`Google Directions API: ${res.data.status}`);
+  }
 
   const route = res.data.routes[0];
-  const coords: Coordinates[] = route.geometry.coordinates.map(([lng, lat]: number[]) => ({
-    latitude: lat,
-    longitude: lng,
-  }));
+  const legs: any[] = route.legs;
+
+  // Sum across all legs; prefer duration_in_traffic for accurate ETA
+  const totalDistanceM  = legs.reduce((s, l) => s + (l.distance?.value ?? 0), 0);
+  const totalDurationSec = legs.reduce(
+    (s, l) => s + (l.duration_in_traffic?.value ?? l.duration?.value ?? 0),
+    0,
+  );
 
   return {
-    distanceKm: route.distance / 1000,
-    durationMin: Math.round(route.duration / 60),
-    geometry: coords,
-    steps: parseSteps(route.legs ?? []),
+    distanceKm: totalDistanceM / 1000,
+    durationMin: Math.round(totalDurationSec / 60),
+    geometry: decodePolyline(route.overview_polyline.points),
+    steps: parseGoogleSteps(legs),
   };
 }
 
 export function estimateRangeKm(vehicle: EVVehicle, batteryPct: number): number {
-  // Adjust for real-world conditions (85% of rated range is typical)
   const usableRange = vehicle.rangeKm * 0.85;
   return (batteryPct / 100) * usableRange;
 }
@@ -231,11 +235,9 @@ export async function planTrip(
   let remainingBattery = currentBatteryPct;
   let coveredKm = 0;
 
-  // Simple greedy stop planner: if destination exceeds range, insert a stop
   if (directRoute.distanceKm > rangeKm * 0.9) {
-    const targetStopKm = rangeKm * 0.8; // aim to stop at 20% buffer
+    const targetStopKm = rangeKm * 0.8;
 
-    // Find a charger roughly at the target distance along the route
     const midPoint = directRoute.geometry[Math.floor(directRoute.geometry.length / 2)];
     const compatible = nearbyChargers
       .filter((c) =>
@@ -257,7 +259,7 @@ export async function planTrip(
         .sort((a, b) => b.powerKw - a.powerKw)[0];
 
       const arrivalBattery = batteryAfterDrive(vehicle, targetStopKm, remainingBattery);
-      const departureBattery = 80; // charge to 80% for speed
+      const departureBattery = 80;
       const chargeMin = chargingTimeMin(
         vehicle,
         arrivalBattery,
@@ -289,4 +291,3 @@ export async function planTrip(
     totalChargingMin,
   };
 }
-

@@ -2,11 +2,12 @@
 // For multi-region support, override the PRICING/EMISSIONS sections per locale.
 export const CONFIG = {
   API: {
-    OCM_KEY:               process.env.EXPO_PUBLIC_OCM_API_KEY ?? '',
-    OCM_BASE:              'https://api.openchargemap.io/v3',
-    MAPBOX_DIRECTIONS_BASE: 'https://api.mapbox.com/directions/v5/mapbox/driving-traffic',
-    MAPBOX_TOKEN:          process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? '',
-    OVERPASS:              'https://overpass-api.de/api/interpreter',
+    OCM_KEY:                   process.env.EXPO_PUBLIC_OCM_API_KEY ?? '',
+    OCM_BASE:                  'https://api.openchargemap.io/v3',
+    MAPBOX_TOKEN:              process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? '',
+    GOOGLE_DIRECTIONS_KEY:     process.env.EXPO_PUBLIC_GOOGLE_DIRECTIONS_KEY ?? '',
+    GOOGLE_DIRECTIONS_BASE:    'https://maps.googleapis.com/maps/api/directions/json',
+    OVERPASS:                  'https://overpass-api.de/api/interpreter',
   },
 
   SEARCH: {
