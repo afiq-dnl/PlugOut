@@ -251,10 +251,10 @@ export function AnalyticsScreen() {
         {(stats.effScore || stats.batteryHealth) ? (
           <View style={s.ringRow}>
             {stats.effScore != null && (
-              <ScoreRing score={stats.effScore} label="Efficiency" color="#3b82f6" formula={`rated ÷ actual\n× 100`} />
+              <ScoreRing score={stats.effScore} label="Efficiency" color={C.blue} formula={`rated ÷ actual\n× 100`} />
             )}
             {stats.batteryHealth != null && (
-              <ScoreRing score={stats.batteryHealth} label="Batt. Health" color="#f59e0b" formula={`100 − (age\n× 2%/yr) est.`} />
+              <ScoreRing score={stats.batteryHealth} label="Batt. Health" color={C.yellow} formula={`100 − (age\n× 2%/yr) est.`} />
             )}
             {!stats.effScore && !stats.batteryHealth && (
               <Text style={[s.noScoreHint, { color: C.textMuted }]}>Select vehicle + log trip distances to unlock scores</Text>
@@ -278,7 +278,7 @@ export function AnalyticsScreen() {
               <Text style={[s.infoLabel, { color: C.textSub }]}>Actual consumption</Text>
               <Text style={[s.infoFormula, { color: C.textMuted }]}>Σ kWh charged ÷ Σ km driven (logged sessions only)</Text>
             </View>
-            <Text style={[s.infoValue, { color: '#3b82f6' }]}>
+            <Text style={[s.infoValue, { color: C.blue }]}>
               {(stats.actualKwhPerKm * 100).toFixed(2)} kWh/100km
             </Text>
           </View>
@@ -289,10 +289,10 @@ export function AnalyticsScreen() {
                 <Text style={[s.infoValue, { color: C.text }]}>{(stats.ratedKwhPerKm * 100).toFixed(2)} kWh/100km</Text>
               </View>
               <Bar value={stats.ratedKwhPerKm} max={Math.max(stats.actualKwhPerKm, stats.ratedKwhPerKm)} color="#22c55e" C={C} />
-              <Bar value={stats.actualKwhPerKm} max={Math.max(stats.actualKwhPerKm, stats.ratedKwhPerKm)} color="#3b82f6" C={C} />
+              <Bar value={stats.actualKwhPerKm} max={Math.max(stats.actualKwhPerKm, stats.ratedKwhPerKm)} color={C.blue} C={C} />
               <View style={s.legendRow}>
                 <View style={s.legendItem}><View style={[s.legendDot, { backgroundColor: '#22c55e' }]} /><Text style={[s.legendLabel, { color: C.textMuted }]}>Rated</Text></View>
-                <View style={s.legendItem}><View style={[s.legendDot, { backgroundColor: '#3b82f6' }]} /><Text style={[s.legendLabel, { color: C.textMuted }]}>Actual (your driving)</Text></View>
+                <View style={s.legendItem}><View style={[s.legendDot, { backgroundColor: C.blue }]} /><Text style={[s.legendLabel, { color: C.textMuted }]}>Actual (your driving)</Text></View>
               </View>
               <FormulaBox lines={[
                 `Efficiency score = rated ÷ actual × 100`,
@@ -313,7 +313,7 @@ export function AnalyticsScreen() {
 
       <View style={s.cardRow}>
         <StatCard icon="battery-charging" label="Total Charged" value={stats.totalKwh.toFixed(1)} unit="kWh"
-          formula={`Σ of all ${stats.sessionCount} sessions`} color="#60a5fa" />
+          formula={`Σ of all ${stats.sessionCount} sessions`} color={C.blue} />
         <StatCard icon="credit-card" label="Avg Cost/kWh"
           value={stats.avgCostPerKwh ? `RM ${stats.avgCostPerKwh.toFixed(3)}` : '—'} unit=""
           formula={stats.avgCostPerKwh ? `RM ${stats.totalCost.toFixed(2)} ÷ ${stats.totalKwh.toFixed(1)} kWh` : 'No cost data yet'}
@@ -373,14 +373,14 @@ export function AnalyticsScreen() {
             <View style={s.savingsTop}>
               <View>
                 <Text style={[s.savingsLabel, { color: C.textMuted }]}>You saved</Text>
-                <Text style={[s.savingsAmount, { color: stats.savings >= 0 ? '#22c55e' : '#ef4444' }]}>
+                <Text style={[s.savingsAmount, { color: stats.savings >= 0 ? '#22c55e' : C.red }]}>
                   {stats.savings >= 0 ? '+' : ''}RM {Math.abs(stats.savings).toFixed(2)}
                 </Text>
               </View>
               {stats.savingsPct != null && (
-                <View style={[s.savingsBadge, { backgroundColor: stats.savings >= 0 ? '#22c55e22' : '#ef444422' }]}>
-                  <MaterialCommunityIcons name={stats.savings >= 0 ? 'trending-up' : 'trending-down'} size={16} color={stats.savings >= 0 ? '#22c55e' : '#ef4444'} />
-                  <Text style={[s.savingsBadgeText, { color: stats.savings >= 0 ? '#22c55e' : '#ef4444' }]}>
+                <View style={[s.savingsBadge, { backgroundColor: stats.savings >= 0 ? '#22c55e22' : C.red + '22' }]}>
+                  <MaterialCommunityIcons name={stats.savings >= 0 ? 'trending-up' : 'trending-down'} size={16} color={stats.savings >= 0 ? '#22c55e' : C.red} />
+                  <Text style={[s.savingsBadgeText, { color: stats.savings >= 0 ? '#22c55e' : C.red }]}>
                     {stats.savingsPct}% cheaper
                   </Text>
                 </View>
@@ -395,8 +395,8 @@ export function AnalyticsScreen() {
 
             <View style={s.costCompare}>
               {[
-                { label: 'EV', val: stats.totalCost, color: '#3b82f6' },
-                { label: 'ICE', val: stats.iceCost, color: '#f59e0b' },
+                { label: 'EV', val: stats.totalCost, color: C.blue },
+                { label: 'ICE', val: stats.iceCost, color: C.yellow },
               ].map(({ label, val, color }) => (
                 <View key={label} style={s.costBar}>
                   <Text style={[s.costBarLabel, { color: C.textSub }]}>{label}</Text>
@@ -448,10 +448,10 @@ export function AnalyticsScreen() {
                 <Text style={[s.infoFormula, { color: C.textMuted }]}>{`100% − (${stats.vehicleAgeYears} yr × ${BATTERY_DEGRADATION_PCT_PER_YEAR}%/yr)`}</Text>
                 <Text style={[s.infoFormula, { color: C.textMuted }]}>Source: Geotab fleet study, 6,300 EVs (2021)</Text>
               </View>
-              <Text style={[s.infoValue, { color: '#f59e0b', fontSize: 22 }]}>{stats.batteryHealth}%</Text>
+              <Text style={[s.infoValue, { color: C.yellow, fontSize: 22 }]}>{stats.batteryHealth}%</Text>
             </View>
             <Bar value={stats.batteryHealth} max={100}
-              color={stats.batteryHealth > 90 ? '#22c55e' : stats.batteryHealth > 80 ? '#f59e0b' : '#ef4444'} C={C} />
+              color={stats.batteryHealth > 90 ? '#22c55e' : stats.batteryHealth > 80 ? C.yellow : C.red} C={C} />
           </View>
         </>
       )}
