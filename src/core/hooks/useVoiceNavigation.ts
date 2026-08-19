@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as Speech from 'expo-speech';
+import { Audio, InterruptionModeIOS, InterruptionModeAndroid } from 'expo-av';
 import type { RouteStep } from '../services/routeService';
 import type { Coordinates } from '../types';
 import { haversineKm } from '../utils';
@@ -37,14 +38,39 @@ async function resolveVoice(): Promise<void> {
 // Resolve once on first import
 resolveVoice();
 
-function speak(text: string) {
+async function duckAndSpeak(text: string) {
+  try {
+    await Audio.setAudioModeAsync({
+      allowsRecordingIOS: false,
+      interruptionModeIOS: InterruptionModeIOS.DuckOthers,
+      playsInSilentModeIOS: true,
+      interruptionModeAndroid: InterruptionModeAndroid.DuckOthers,
+      shouldDuckAndroid: true,
+    });
+  } catch {}
+
   Speech.stop();
   Speech.speak(text, {
     language: 'en-US',
     voice: selectedVoice,
     pitch: 0.95,
     rate: 0.88,
+    onDone: restoreAudio,
+    onStopped: restoreAudio,
+    onError: restoreAudio,
   });
+}
+
+async function restoreAudio() {
+  try {
+    await Audio.setAudioModeAsync({
+      allowsRecordingIOS: false,
+      interruptionModeIOS: InterruptionModeIOS.MixWithOthers,
+      playsInSilentModeIOS: false,
+      interruptionModeAndroid: InterruptionModeAndroid.DoNotMix,
+      shouldDuckAndroid: false,
+    });
+  } catch {}
 }
 
 export function useVoiceNavigation({
@@ -77,7 +103,7 @@ export function useVoiceNavigation({
       if (isMutedRef.current) return;
       const step = stepsRef.current[0];
       if (step && step.maneuverType !== 'arrive') {
-        speak(`Starting navigation. ${step.instruction}`);
+        duckAndSpeak(`Starting navigation. ${step.instruction}`);
       }
       approachRef.current = -1;
     });
@@ -90,7 +116,7 @@ export function useVoiceNavigation({
     const step = stepsRef.current[currentStepIdx];
     if (!step) return;
     approachRef.current = -1;
-    speak(step.instruction);
+    duckAndSpeak(step.instruction);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentStepIdx]);
 
@@ -104,7 +130,7 @@ export function useVoiceNavigation({
     if (distM < 350 && distM > 60 && approachRef.current !== idx) {
       approachRef.current = idx;
       const rounded = Math.round(distM / 50) * 50;
-      speak(`In ${rounded} metres, ${step.instruction}`);
+      duckAndSpeak(`In ${rounded} metres, ${step.instruction}`);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userLocation]);
@@ -112,7 +138,7 @@ export function useVoiceNavigation({
   // Rerouting
   useEffect(() => {
     if (!isNavigating || !isRerouting || isMutedRef.current) return;
-    speak('Rerouting, please wait');
+    duckAndSpeak('Rerouting, please wait');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRerouting]);
 }
