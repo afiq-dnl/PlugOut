@@ -161,14 +161,14 @@ function SOSContent() {
   return (
     <>
       <SectionLabel label="Emergency Numbers" />
-      <ModalRow icon="phone-call" color={C.red}    title="Police / Ambulance"        sub="999 · Available 24/7"               action={() => dial('999')}          actionLabel="Call" />
-      <ModalRow icon="phone-call" color={C.red}    title="Bomba (Fire & Rescue)"     sub="994 · Available 24/7"               action={() => dial('994')}          actionLabel="Call" />
-      <ModalRow icon="phone-call" color={C.yellow} title="PLUS Ronda (Highway)"      sub="1800-88-0000 · Toll-free"           action={() => dial('1800880000')}   actionLabel="Call" />
+      <ModalRow icon="phone" color={C.red}    title="Police / Ambulance"        sub="999 · Available 24/7"               action={() => dial('999')}          actionLabel="Call" />
+      <ModalRow icon="phone" color={C.red}    title="Bomba (Fire & Rescue)"     sub="994 · Available 24/7"               action={() => dial('994')}          actionLabel="Call" />
+      <ModalRow icon="phone" color={C.yellow} title="PLUS Ronda (Highway)"      sub="1800-88-0000 · Toll-free"           action={() => dial('1800880000')}   actionLabel="Call" />
 
       <SectionLabel label="Breakdown Assist" />
-      <ModalRow icon="tool"       color={C.blue}   title="AAM Breakdown Assist"      sub="1300-22-8040"                        action={() => dial('1300228040')}   actionLabel="Call" />
-      <ModalRow icon="tool"       color={C.blue}   title="Allianz Road Rangers"      sub="1300-29-5500"                        action={() => dial('1300295500')}   actionLabel="Call" />
-      <ModalRow icon="zap"        color={C.accent}  title="Tesla Roadside Assist"     sub="1800-88-8818 · Tesla owners only"   action={() => dial('1800888818')}   actionLabel="Call" />
+      <ModalRow icon="tools"       color={C.blue}   title="AAM Breakdown Assist"      sub="1300-22-8040"                        action={() => dial('1300228040')}   actionLabel="Call" />
+      <ModalRow icon="tools"       color={C.blue}   title="Allianz Road Rangers"      sub="1300-29-5500"                        action={() => dial('1300295500')}   actionLabel="Call" />
+      <ModalRow icon="lightning-bolt"        color={C.accent}  title="Tesla Roadside Assist"     sub="1800-88-8818 · Tesla owners only"   action={() => dial('1800888818')}   actionLabel="Call" />
     </>
   );
 }
@@ -178,19 +178,19 @@ function WorkshopContent() {
   return (
     <>
       <SectionLabel label="Tesla" />
-      <ModalRow icon="tool" color={C.red}    title="Tesla Service Center KL"   sub="Jalan Ampang, Kuala Lumpur"       action={() => dial('1800888818')} actionLabel="Call" />
+      <ModalRow icon="tools" color={C.red}    title="Tesla Service Center KL"   sub="Jalan Ampang, Kuala Lumpur"       action={() => dial('1800888818')} actionLabel="Call" />
 
       <SectionLabel label="National Brands" />
-      <ModalRow icon="tool" color={C.blue}   title="Proton eAutomate"          sub="Multiple locations nationwide"    action={() => dial('1800888338')} actionLabel="Call" />
-      <ModalRow icon="tool" color={C.blue}   title="Perodua EV Service"        sub="Authorised dealers nationwide"    action={() => dial('1800888398')} actionLabel="Call" />
+      <ModalRow icon="tools" color={C.blue}   title="Proton eAutomate"          sub="Multiple locations nationwide"    action={() => dial('1800888338')} actionLabel="Call" />
+      <ModalRow icon="tools" color={C.blue}   title="Perodua EV Service"        sub="Authorised dealers nationwide"    action={() => dial('1800888398')} actionLabel="Call" />
 
       <SectionLabel label="Chinese Brands" />
-      <ModalRow icon="tool" color={C.yellow} title="BYD Authorised Service"    sub="Check dealership for location"    action={() => dial('1800220100')} actionLabel="Call" />
-      <ModalRow icon="tool" color={C.yellow} title="Chery / Omoda Service"     sub="Authorised dealers in Klang Valley" action={() => dial('1800882099')} actionLabel="Call" />
+      <ModalRow icon="tools" color={C.yellow} title="BYD Authorised Service"    sub="Check dealership for location"    action={() => dial('1800220100')} actionLabel="Call" />
+      <ModalRow icon="tools" color={C.yellow} title="Chery / Omoda Service"     sub="Authorised dealers in Klang Valley" action={() => dial('1800882099')} actionLabel="Call" />
 
       <SectionLabel label="European Brands" />
-      <ModalRow icon="tool" color={C.textSub} title="Cycle & Carriage (EQ)"   sub="Mercedes-EQ Service, PJ & KL"    action={() => dial('0378030888')} actionLabel="Call" />
-      <ModalRow icon="tool" color={C.textSub} title="Sime Darby (BMW / Volvo)" sub="Showrooms across Malaysia"       action={() => dial('1800880011')} actionLabel="Call" />
+      <ModalRow icon="tools" color={C.textSub} title="Cycle & Carriage (EQ)"   sub="Mercedes-EQ Service, PJ & KL"    action={() => dial('0378030888')} actionLabel="Call" />
+      <ModalRow icon="tools" color={C.textSub} title="Sime Darby (BMW / Volvo)" sub="Showrooms across Malaysia"       action={() => dial('1800880011')} actionLabel="Call" />
     </>
   );
 }
@@ -251,12 +251,12 @@ function RoadTaxContent() {
       ))}
 
       <SectionLabel label="Renewal Channels" />
-      <ModalRow icon="globe"      color={C.blue}    title="MyEG Online Portal"      sub="myeg.com.my — fastest option"         />
-      <ModalRow icon="map-pin"    color={C.yellow}  title="Pos Malaysia Counter"    sub="Bring IC + insurance + grant"         />
-      <ModalRow icon="map-pin"    color={C.textSub} title="JPJ Office"              sub="Walk-in, Mon–Fri 8am–5pm"             />
+      <ModalRow icon="web"      color={C.blue}    title="MyEG Online Portal"      sub="myeg.com.my — fastest option"         />
+      <ModalRow icon="map-marker"    color={C.yellow}  title="Pos Malaysia Counter"    sub="Bring IC + insurance + grant"         />
+      <ModalRow icon="map-marker"    color={C.textSub} title="JPJ Office"              sub="Walk-in, Mon–Fri 8am–5pm"             />
 
       <SectionLabel label="JPJ Enquiry" />
-      <ModalRow icon="phone-call" color={C.accent}   title="JPJ Hotline"             sub="1800-88-2255"                         action={() => dial('1800882255')} actionLabel="Call" />
+      <ModalRow icon="phone" color={C.accent}   title="JPJ Hotline"             sub="1800-88-2255"                         action={() => dial('1800882255')} actionLabel="Call" />
     </>
   );
 }

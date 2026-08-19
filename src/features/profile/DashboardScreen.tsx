@@ -193,7 +193,7 @@ function VehicleModal({ visible, onClose, onSave, initialBatteryPct }: VehicleMo
                   <ModalField icon="calendar" placeholder="Year" value={year} onChange={setYear} keyboardType="number-pad" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <ModalField icon="droplet" placeholder="Color (optional)" value={color} onChange={setColor} />
+                  <ModalField icon="water" placeholder="Color (optional)" value={color} onChange={setColor} />
                 </View>
               </View>
 
