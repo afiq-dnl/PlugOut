@@ -166,7 +166,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       const route = await getRoute(userLocation, destination.coordinates, waypoints);
       if (route?.geometry) setRouteLine(route.geometry);
       if (route?.steps) { setRouteSteps(route.steps); setCurrentStepIdx(0); }
-    } catch {} finally { setIsRerouting(false); }
+    } catch (err: any) {
+      console.error('[PlugOut] reroute failed:', err?.message ?? err);
+    } finally { setIsRerouting(false); }
   };
 
   function isInMalaysia(loc: Coordinates): boolean {
@@ -222,7 +224,10 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     setCurrentStepIdx(0);
     setChargeStopIncluded(false);
 
-    const routePromise = getRoute(origin, destination.coordinates).catch(() => null);
+    const routePromise = getRoute(origin, destination.coordinates).catch((err) => {
+      console.error('[PlugOut] getRoute failed:', err?.message ?? err);
+      return null;
+    });
     const analysisPromise = vehicle
       ? analyzeRoute(origin, destination.coordinates, vehicle, batteryPct, nearbyChargers)
       : Promise.resolve(null);

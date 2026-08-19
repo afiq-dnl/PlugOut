@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { Platform } from 'react-native';
 import { Coordinates, EVVehicle, EVCharger, PlannedTrip, TripStop } from '../types';
 import { haversineKm } from '../utils';
 import { CONFIG } from '../config';
@@ -172,10 +173,19 @@ export async function getRoute(
     params.waypoints = waypoints.map((w) => `${w.latitude},${w.longitude}`).join('|');
   }
 
-  const res = await axios.get(GOOGLE_DIRECTIONS_BASE, { params });
+  // Google Maps Platform requires the bundle/package identifier header when
+  // the API key has iOS/Android app restrictions.
+  const platformHeaders: Record<string, string> = Platform.OS === 'ios'
+    ? { 'X-Ios-Bundle-Identifier': 'my.wzbgroup.plugout' }
+    : {};
+
+  const res = await axios.get(GOOGLE_DIRECTIONS_BASE, { params, headers: platformHeaders });
 
   if (res.data.status !== 'OK' || !res.data.routes?.length) {
-    throw new Error(`Google Directions API: ${res.data.status}`);
+    const msg = res.data.error_message
+      ? `${res.data.status}: ${res.data.error_message}`
+      : res.data.status;
+    throw new Error(`Google Directions API: ${msg}`);
   }
 
   const route = res.data.routes[0];
