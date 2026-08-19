@@ -85,7 +85,7 @@ function makeThreadStyles(C: ColorSet) {
 
 // ─── EmptyState ───────────────────────────────────────────────────────────────
 
-function EmptyState({ icon, msg }: { icon: 'forum'; msg: string }) {
+function EmptyState({ icon, msg }: { icon: React.ComponentProps<typeof MaterialCommunityIcons>['name']; msg: string }) {
   const C = useThemeColors();
   return (
     <View style={{ alignItems: 'center', paddingVertical: 48, gap: 12 }}>
@@ -171,7 +171,7 @@ export function CommunityScreen() {
       quality: 0.8,
     });
     if (!result.canceled && result.assets[0]) {
-      setMedia(prev => [...prev, { uri: result.assets[0].uri, type: 'video' }].slice(0, 4));
+      setMedia(prev => [...prev, { uri: result.assets[0].uri, type: 'video' as const }].slice(0, 4));
     }
   }
 
@@ -206,7 +206,7 @@ export function CommunityScreen() {
 
   const topThread   = threads[0] ?? null;
   const allThreads  = threads;
-  const discThreads = threads.filter(t => !t.isStatusReport && t.category !== 'local_updates');
+  const discThreads = threads.filter(t => t.category !== 'local_updates');
 
   return (
     <SafeAreaView style={s.safe} edges={['top']}>
@@ -326,7 +326,7 @@ export function CommunityScreen() {
         {activeTab === 'All' && (
           <>
             {allThreads.length === 0 && !loadError && (
-              <EmptyState icon="message-circle" msg="No discussions yet. Be the first to start one!" />
+              <EmptyState icon="message-outline" msg="No discussions yet. Be the first to start one!" />
             )}
             {topThread && (
               <View style={s.section}>
@@ -353,7 +353,7 @@ export function CommunityScreen() {
             <Text style={s.sectionTitle}>{discThreads.length} Discussions</Text>
             {discThreads.length === 0 ? (
               <EmptyState
-                icon="message-circle"
+                icon="message-outline"
                 msg={loadError && isConnected === false
                   ? 'Discussions unavailable offline.'
                   : 'No discussions yet. Start one!'}
