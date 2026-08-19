@@ -12,6 +12,9 @@ import { ConnectorType, EVVehicle } from '../../core/types';
 import { uuidv4 } from '../../core/utils';
 import { MALAYSIAN_EVS, EVBrand, EVModelSpec } from '../../core/data/malaysianEVs';
 import { CONFIG } from '../../core/config';
+import { AnalyticsScreen } from '../analytics/AnalyticsScreen';
+import { T, FontFamily } from '../../theme/typography';
+import { S, R } from '../../theme/spacing';
 import type { ColorSet } from '../../theme/themes';
 
 // ─── Vehicle picker modal ─────────────────────────────────────────────────────
@@ -349,6 +352,8 @@ function FleetVehicleCard({
 
 // ─── Dashboard screen ─────────────────────────────────────────────────────────
 
+type ProfileTab = 'profile' | 'analytics';
+
 export function DashboardScreen() {
   const C = useThemeColors();
   const s = React.useMemo(() => makeDashStyles(C), [C]);
@@ -371,6 +376,12 @@ export function DashboardScreen() {
   const [vehicleModalVisible,  setVehicleModalVisible]  = useState(false);
   const [fleetEditTarget,      setFleetEditTarget]      = useState<EVVehicle | null>(null);
   const [isDeletingAccount,    setIsDeletingAccount]    = useState(false);
+  const [profileTab,           setProfileTab]           = useState<ProfileTab>('profile');
+
+  const PROFILE_TABS: { key: ProfileTab; label: string }[] = [
+    { key: 'profile',   label: 'Profile' },
+    { key: 'analytics', label: 'Analytics' },
+  ];
 
   // Derived from store — keeps Profile tab in sync with whatever vehicle is active
   const activeFleetIdx = React.useMemo(() => {
@@ -456,8 +467,33 @@ export function DashboardScreen() {
     );
   }
 
+  const SubTabBar = (
+    <View style={s.subTabBar}>
+      {PROFILE_TABS.map(t => (
+        <TouchableOpacity
+          key={t.key}
+          style={[s.subTab, profileTab === t.key && s.subTabActive]}
+          onPress={() => setProfileTab(t.key)}
+          activeOpacity={0.8}
+        >
+          <Text style={[s.subTabTxt, profileTab === t.key && s.subTabTxtActive]}>{t.label}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+
+  if (profileTab === 'analytics') {
+    return (
+      <SafeAreaView style={s.safe} edges={['top']}>
+        {SubTabBar}
+        <AnalyticsScreen />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={s.safe} edges={['top']}>
+      {SubTabBar}
       <ScrollView style={s.scroll} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
 
         {/* Profile card */}
@@ -657,7 +693,13 @@ function makeDashStyles(C: ColorSet) {
   return StyleSheet.create({
     safe:    { flex: 1, backgroundColor: C.bg },
     scroll:  { flex: 1 },
-    content: { padding: 16, paddingBottom: 48 },
+    content: { padding: S.lg, paddingBottom: S['5xl'] },
+
+    subTabBar:       { flexDirection: 'row', paddingHorizontal: S.lg, paddingVertical: S.sm, gap: S.sm, borderBottomWidth: 1, borderBottomColor: C.border, backgroundColor: C.bg },
+    subTab:          { paddingVertical: S.sm - 1, paddingHorizontal: S.lg, borderRadius: R.full, borderWidth: 1, borderColor: C.border },
+    subTabActive:    { backgroundColor: C.accent, borderColor: C.accent },
+    subTabTxt:       { ...T.label, color: C.textSub },
+    subTabTxtActive: { color: C.onAccent },
 
     profileCard:   { backgroundColor: C.card, borderRadius: 16, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 12, borderWidth: 1, borderColor: C.border },
     avatar:        { width: 52, height: 52, borderRadius: 26, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },

@@ -239,7 +239,7 @@ const markerS = StyleSheet.create({
 // ─── Main screen ──────────────────────────────────────────────────────────────
 
 interface TyreShopsScreenProps {
-  onNavigateToMap: (coords: { latitude: number; longitude: number }, label: string) => void;
+  onNavigateToMap?: (coords: { latitude: number; longitude: number }, label: string) => void;
 }
 
 export function TyreShopsScreen({ onNavigateToMap }: TyreShopsScreenProps) {
@@ -252,7 +252,7 @@ export function TyreShopsScreen({ onNavigateToMap }: TyreShopsScreenProps) {
 
   const handleDirections = useCallback((shop: TyreShop) => {
     setPendingNavTarget({ label: shop.name, coordinates: shop.coordinates });
-    onNavigateToMap(shop.coordinates, shop.name);
+    onNavigateToMap?.(shop.coordinates, shop.name);
   }, [setPendingNavTarget, onNavigateToMap]);
 
   const [selectedId, setSelectedId]   = useState<string | null>(null);

@@ -8,6 +8,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../../core/store';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
 import { getCarImageUrl, getBrandColor } from '../../core/utils/carImages';
+import { TyreShopsScreen } from '../tyre_shops/TyreShopsScreen';
+import { T, FontFamily } from '../../theme/typography';
+import { S, R } from '../../theme/spacing';
 import { CONFIG } from '../../core/config';
 import type { ColorSet } from '../../theme/themes';
 
@@ -338,6 +341,8 @@ function ServiceBottomSheet({
 
 interface Props { onNavigateToProfile: () => void }
 
+type ServiceTab = 'service' | 'tyre_shops';
+
 export function ServiceScreen({ onNavigateToProfile }: Props) {
   const C = useThemeColors();
   const s = React.useMemo(() => makeScreenStyles(C), [C]);
@@ -346,7 +351,8 @@ export function ServiceScreen({ onNavigateToProfile }: Props) {
   const batteryPct = useStore(s => s.batteryPct);
   const sessions   = useStore(s => s.chargingSessions);
 
-  const [activeModal, setActiveModal] = useState<ServiceType | null>(null);
+  const [activeModal,   setActiveModal]   = useState<ServiceType | null>(null);
+  const [serviceTab,    setServiceTab]    = useState<ServiceTab>('service');
 
   // TILES defined here to access dynamic C
   const TILES = [
@@ -370,8 +376,45 @@ export function ServiceScreen({ onNavigateToProfile }: Props) {
     }
   }
 
+  const SERVICE_TABS: { key: ServiceTab; label: string }[] = [
+    { key: 'service',    label: 'Service Centre' },
+    { key: 'tyre_shops', label: 'Tyre Shops' },
+  ];
+
+  if (serviceTab === 'tyre_shops') {
+    return (
+      <SafeAreaView style={s.safe} edges={['top']}>
+        <View style={s.subTabBar}>
+          {SERVICE_TABS.map(t => (
+            <TouchableOpacity
+              key={t.key}
+              style={[s.subTab, serviceTab === t.key && s.subTabActive]}
+              onPress={() => setServiceTab(t.key)}
+              activeOpacity={0.8}
+            >
+              <Text style={[s.subTabTxt, serviceTab === t.key && s.subTabTxtActive]}>{t.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        <TyreShopsScreen />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={s.safe} edges={['top']}>
+      <View style={s.subTabBar}>
+        {SERVICE_TABS.map(t => (
+          <TouchableOpacity
+            key={t.key}
+            style={[s.subTab, serviceTab === t.key && s.subTabActive]}
+            onPress={() => setServiceTab(t.key)}
+            activeOpacity={0.8}
+          >
+            <Text style={[s.subTabTxt, serviceTab === t.key && s.subTabTxtActive]}>{t.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
       <ScrollView style={s.scroll} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         <Text style={s.header}>Service Centre</Text>
         <Text style={s.sub}>Keep your EV in top condition</Text>
@@ -479,44 +522,50 @@ function makeScreenStyles(C: ColorSet) {
   return StyleSheet.create({
     safe:    { flex: 1, backgroundColor: C.bg },
     scroll:  { flex: 1 },
-    content: { padding: 16 },
+    content: { padding: S.lg },
 
-    header: { fontSize: 26, fontWeight: '800', color: C.text, marginBottom: 4 },
-    sub:    { fontSize: 14, color: C.textMuted, marginBottom: 20 },
+    subTabBar: { flexDirection: 'row', paddingHorizontal: S.lg, paddingVertical: S.sm, gap: S.sm, borderBottomWidth: 1, borderBottomColor: C.border, backgroundColor: C.bg },
+    subTab:       { paddingVertical: S.sm - 1, paddingHorizontal: S.lg, borderRadius: R.full, borderWidth: 1, borderColor: C.border },
+    subTabActive: { backgroundColor: C.accent, borderColor: C.accent },
+    subTabTxt:    { ...T.label, color: C.textSub },
+    subTabTxtActive: { color: C.onAccent },
 
-    heroCard:      { backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.border, padding: 16, marginBottom: 20 },
-    heroTop:       { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
-    heroImg:       { width: 72, height: 52, borderRadius: 10, overflow: 'hidden' },
-    heroMake:      { fontSize: 17, fontWeight: '800', color: C.text },
-    heroYear:      { fontSize: 13, color: C.textMuted, marginTop: 2 },
-    statusPill:    { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.accentDim, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 },
+    header: { ...T.displaySm, color: C.text, marginBottom: S.xs },
+    sub:    { ...T.bodyMd, color: C.textMuted, marginBottom: S.xl },
+
+    heroCard:      { backgroundColor: C.card, borderRadius: R.xl, borderWidth: 1, borderColor: C.border, padding: S.lg, marginBottom: S.xl },
+    heroTop:       { flexDirection: 'row', alignItems: 'center', gap: S.md, marginBottom: S.md },
+    heroImg:       { width: 72, height: 52, borderRadius: R.md, overflow: 'hidden' },
+    heroMake:      { ...T.titleMd, color: C.text },
+    heroYear:      { ...T.caption, color: C.textMuted, marginTop: 2 },
+    statusPill:    { flexDirection: 'row', alignItems: 'center', gap: S.xs, backgroundColor: C.accentDim, borderRadius: R.full, paddingHorizontal: S.md, paddingVertical: S.xs },
     statusDot:     { width: 7, height: 7, borderRadius: 3.5, backgroundColor: C.accent },
-    statusTxt:     { fontSize: 12, fontWeight: '700', color: C.accent },
-    heroDivider:   { height: 1, backgroundColor: C.border, marginBottom: 14 },
+    statusTxt:     { ...T.caption, fontFamily: FontFamily.poppinsMedium, color: C.accent },
+    heroDivider:   { height: 1, backgroundColor: C.border, marginBottom: S.md },
     heroStats:     { flexDirection: 'row' },
     heroStat:      { flex: 1, alignItems: 'center' },
-    heroStatVal:   { fontSize: 17, fontWeight: '800', color: C.text, marginBottom: 2 },
-    heroStatLabel: { fontSize: 11, color: C.textMuted },
+    heroStatVal:   { ...T.titleMd, color: C.text, marginBottom: 2 },
+    heroStatLabel: { ...T.caption, color: C.textMuted },
     heroStatDiv:   { width: 1, backgroundColor: C.border },
 
-    noVehicleCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 16, marginBottom: 20 },
-    noVehicleTxt:  { flex: 1, fontSize: 13, color: C.textSub },
+    noVehicleCard: { flexDirection: 'row', alignItems: 'center', gap: S.md, backgroundColor: C.card, borderRadius: R.lg, borderWidth: 1, borderColor: C.border, padding: S.lg, marginBottom: S.xl },
+    noVehicleTxt:  { flex: 1, ...T.bodySm, color: C.textSub },
 
-    section:      { marginBottom: 20 },
-    sectionTitle: { fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 4 },
-    sectionNote:  { fontSize: 12, color: C.textMuted, marginBottom: 12 },
-    healthCard:   { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 16 },
+    section:      { marginBottom: S.xl },
+    sectionTitle: { ...T.titleSm, color: C.text, marginBottom: S.xs },
+    sectionNote:  { ...T.caption, color: C.textMuted, marginBottom: S.md },
+    healthCard:   { backgroundColor: C.card, borderRadius: R.lg, borderWidth: 1, borderColor: C.border, padding: S.lg },
 
-    grid:      { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-    tile:      { width: '47%', backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14 },
-    tileIcon:  { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
-    tileLabel: { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 3 },
-    tileSub:   { fontSize: 12, color: C.textMuted },
+    grid:      { flexDirection: 'row', flexWrap: 'wrap', gap: S.md - 2 },
+    tile:      { width: '47%', backgroundColor: C.card, borderRadius: R.lg, borderWidth: 1, borderColor: C.border, padding: S.md },
+    tileIcon:  { width: 44, height: 44, borderRadius: R.md, alignItems: 'center', justifyContent: 'center', marginBottom: S.md },
+    tileLabel: { ...T.titleSm, color: C.text, marginBottom: S.xs },
+    tileSub:   { ...T.caption, color: C.textMuted },
 
-    reminderCard:   { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 16 },
-    reminderTitle:  { fontSize: 14, fontWeight: '700', color: C.text },
-    reminderSub:    { fontSize: 12, color: C.textMuted, marginTop: 2 },
-    reminderBtn:    { backgroundColor: C.yellow + '22', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
-    reminderBtnTxt: { fontSize: 13, fontWeight: '700', color: C.yellow },
+    reminderCard:   { flexDirection: 'row', alignItems: 'center', gap: S.md, backgroundColor: C.card, borderRadius: R.lg, borderWidth: 1, borderColor: C.border, padding: S.lg },
+    reminderTitle:  { ...T.titleSm, color: C.text },
+    reminderSub:    { ...T.caption, color: C.textMuted, marginTop: 2 },
+    reminderBtn:    { backgroundColor: C.yellow + '22', borderRadius: R.md, paddingHorizontal: S.md, paddingVertical: S.sm },
+    reminderBtnTxt: { ...T.label, color: C.yellow },
   });
 }

@@ -17,6 +17,8 @@ import { useNearbyChargers } from '../core/hooks/useNearbyChargers';
 import { useThemeColors } from '../core/hooks/useThemeColors';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { useNetworkStatus } from '../core/hooks/useNetworkStatus';
+import { T, FontFamily } from '../theme/typography';
+import { S, R } from '../theme/spacing';
 import type { ColorSet } from '../theme/themes';
 
 export type AppTab = 'Home' | 'Navigation' | 'Service' | 'Community' | 'Profile';
@@ -210,9 +212,9 @@ function makeStyles(C: ColorSet) {
     root:    { flex: 1, backgroundColor: C.bg },
     content: { flex: 1 },
 
-    splash:      { flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', gap: 12 },
-    splashIcon:  { width: 90, height: 90, borderRadius: 24, overflow: 'hidden' },
-    splashTitle: { fontSize: 28, fontWeight: '800', color: C.text },
+    splash:      { flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', gap: S.md },
+    splashIcon:  { width: 90, height: 90, borderRadius: R.xl, overflow: 'hidden' },
+    splashTitle: { ...T.displayMd, color: C.text },
 
     tabBar: {
       flexDirection: 'row',
@@ -220,20 +222,20 @@ function makeStyles(C: ColorSet) {
       borderTopWidth: 1,
       borderTopColor: C.border,
       paddingBottom: 24,
-      paddingTop: 8,
+      paddingTop: S.sm,
     },
     backBtn: {
       position: 'absolute',
-      left: 16,
+      left: S.lg,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
+      gap: S.xs,
       backgroundColor: C.card,
       borderWidth: 1,
       borderColor: C.border,
-      borderRadius: 20,
-      paddingHorizontal: 12,
-      paddingVertical: 6,
+      borderRadius: R.full,
+      paddingHorizontal: S.md,
+      paddingVertical: S.sm - 2,
       zIndex: 100,
       shadowColor: '#000',
       shadowOffset: { width: 0, height: 2 },
@@ -241,12 +243,12 @@ function makeStyles(C: ColorSet) {
       shadowRadius: 4,
       elevation: 4,
     },
-    backBtnText: { fontSize: 13, fontWeight: '600', color: C.text },
+    backBtnText: { ...T.label, color: C.text },
 
-    tabItem:    { flex: 1, alignItems: 'center', gap: 4 },
-    tabIconWrap:{ width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+    tabItem:           { flex: 1, alignItems: 'center', gap: S.xs },
+    tabIconWrap:       { width: 36, height: 36, borderRadius: R.md, alignItems: 'center', justifyContent: 'center' },
     tabIconWrapActive: { backgroundColor: C.accentDim },
-    tabLabel:   { fontSize: 10, fontWeight: '600', color: C.textMuted },
-    tabLabelActive: { color: C.accent },
+    tabLabel:          { ...T.caption, color: C.textMuted },
+    tabLabelActive:    { color: C.accent },
   });
 }
