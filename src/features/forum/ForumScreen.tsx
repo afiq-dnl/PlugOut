@@ -83,7 +83,7 @@ function makeThreadCardStyles(C: ColorSet) {
   return StyleSheet.create({
     card:        { backgroundColor: C.card, borderRadius: 16, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: C.border, gap: 8 },
     pinRow:      { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    pinText:     { fontSize: 10, color: '#f59e0b', fontWeight: '600' },
+    pinText:     { fontSize: 10, color: C.yellow, fontWeight: '600' },
     header:      { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
     chargerBadge:{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#22c55e18', borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2, borderWidth: 1, borderColor: '#22c55e30', maxWidth: 160 },
     chargerText: { fontSize: 9, color: '#22c55e', fontWeight: '600' },
@@ -155,9 +155,9 @@ function makeComposerStyles(C: ColorSet) {
     wrap:               { backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.border, padding: 12, gap: 8 },
     statusToggleRow:    { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
     statusToggle:       { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
-    statusToggleOn:     { backgroundColor: '#f59e0b18', borderColor: '#f59e0b40' },
+    statusToggleOn:     { backgroundColor: C.yellow + '18', borderColor: C.yellow + '40' },
     statusToggleText:   { fontSize: 11, color: C.textMuted, fontWeight: '600' },
-    statusToggleTextOn: { color: '#f59e0b' },
+    statusToggleTextOn: { color: C.yellow },
     statusBtns:         { flexDirection: 'row', gap: 6 },
     statusBtn:          { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
     statusBtnText:      { fontSize: 10, color: C.textMuted, fontWeight: '600' },
@@ -258,7 +258,7 @@ function ThreadCard({ thread, userId, onPress, onUpvote }: {
     <TouchableOpacity style={tc.card} onPress={onPress} activeOpacity={0.85}>
       {thread.isPinned && (
         <View style={tc.pinRow}>
-          <MaterialCommunityIcons name="bookmark" size={10} color="#f59e0b" />
+          <MaterialCommunityIcons name="bookmark" size={10} color={C.yellow} />
           <Text style={tc.pinText}>Pinned</Text>
         </View>
       )}
@@ -590,7 +590,7 @@ function ReplyComposer({ onSubmit, hasCharger }: { onSubmit: (text: string, isSt
             style={[comp.statusToggle, isStatus && comp.statusToggleOn]}
             onPress={() => setIsStatus((v) => !v)}
           >
-            <MaterialCommunityIcons name="lightning-bolt" size={11} color={isStatus ? '#f59e0b' : C.textMuted} />
+            <MaterialCommunityIcons name="lightning-bolt" size={11} color={isStatus ? C.yellow : C.textMuted} />
             <Text style={[comp.statusToggleText, isStatus && comp.statusToggleTextOn]}>
               Status report
             </Text>
