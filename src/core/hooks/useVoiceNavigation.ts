@@ -55,9 +55,9 @@ async function duckAndSpeak(text: string) {
     voice: selectedVoice,
     pitch: 0.95,
     rate: 0.88,
-    onDone: restoreAudio,
-    onStopped: restoreAudio,
-    onError: restoreAudio,
+    onDone:    () => { void restoreAudio(); },
+    onStopped: () => { void restoreAudio(); },
+    onError:   () => { void restoreAudio(); },
   });
 }
 
