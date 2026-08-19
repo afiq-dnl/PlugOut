@@ -477,6 +477,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
         setRouteAvgSpeedKmh(route.distanceKm / route.durationMin * 60);
     } catch {
       setChargeStopIncluded(!next);
+      Alert.alert('Cannot add stop', 'Unable to route through this charger location. It may be in a restricted area.');
     } finally {
       setStopRouteLoading(false);
     }
@@ -486,12 +487,15 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     const coords = isNavigating && remainingRoute.length >= 2 ? remainingRoute : routeLine;
     if (coords.length < 2) return null;
     return {
-      type: 'Feature' as const,
-      properties: {},
-      geometry: {
-        type: 'LineString' as const,
-        coordinates: coords.map(c => [c.longitude, c.latitude]),
-      },
+      type: 'FeatureCollection' as const,
+      features: [{
+        type: 'Feature' as const,
+        properties: {},
+        geometry: {
+          type: 'LineString' as const,
+          coordinates: coords.map(c => [c.longitude, c.latitude]),
+        },
+      }],
     };
   }, [routeLine, remainingRoute, isNavigating]);
 
@@ -632,7 +636,11 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
         )}
 
         {routeGeoJSON && (
-          <Mapbox.ShapeSource id="routeSource" shape={routeGeoJSON}>
+          <Mapbox.ShapeSource
+            id="routeSource"
+            key={isNavigating ? 'route-nav' : 'route-plan'}
+            shape={routeGeoJSON}
+          >
             <Mapbox.LineLayer
               id="routeCasing"
               style={{ lineColor: '#000000', lineWidth: 10, lineCap: 'round', lineJoin: 'round', lineOpacity: 0.35 }}
