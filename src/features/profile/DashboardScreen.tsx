@@ -146,7 +146,7 @@ function VehicleModal({ visible, onClose, onSave, initialBatteryPct }: VehicleMo
                   <Text style={m.modelMeta}>{mdl.year} · {mdl.batteryKwh} kWh · {mdl.rangeKm} km range</Text>
                 </View>
                 <View style={m.modelBadge}>
-                  <MaterialCommunityIcons name="lightning-bolt" size={11} color={C.green} />
+                  <MaterialCommunityIcons name="lightning-bolt" size={11} color={C.accent} />
                   <Text style={m.modelBadgeTxt}>{mdl.maxChargeKw} kW</Text>
                 </View>
                 <MaterialCommunityIcons name="chevron-right" size={16} color={C.textMuted} style={{ marginLeft: 8 }} />
@@ -263,8 +263,8 @@ function makeModalStyles(C: ColorSet) {
     modelRow:   { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14 },
     modelName:  { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 3 },
     modelMeta:  { fontSize: 12, color: C.textMuted },
-    modelBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: C.greenDim, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
-    modelBadgeTxt:{ fontSize: 11, fontWeight: '700', color: C.green },
+    modelBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: C.accentDim, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
+    modelBadgeTxt:{ fontSize: 11, fontWeight: '700', color: C.accent },
 
     detailsContent: { padding: 16, gap: 12 },
     summaryChip:    { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 10 },
@@ -285,10 +285,10 @@ function makeModalStyles(C: ColorSet) {
     input:      { flex: 1, fontSize: 14, color: C.text },
     chips:      { flexDirection: 'row', gap: 8 },
     chip:       { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
-    chipActive: { backgroundColor: C.green, borderColor: C.green },
+    chipActive: { backgroundColor: C.accent, borderColor: C.accent },
     chipTxt:    { fontSize: 13, fontWeight: '600', color: C.textSub },
     chipTxtActive: { color: C.onAccent },
-    saveBtn:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.green, borderRadius: 12, height: 50, marginTop: 8 },
+    saveBtn:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.accent, borderRadius: 12, height: 50, marginTop: 8 },
     saveBtnTxt: { fontSize: 15, fontWeight: '700', color: C.onAccent },
   });
 }
@@ -309,7 +309,7 @@ function FleetVehicleCard({
     <View style={styles.fleetCard}>
       <View style={styles.fleetCardRow}>
         <View style={styles.vehicleIconBox}>
-          <MaterialCommunityIcons name="car-electric" size={18} color={C.green} />
+          <MaterialCommunityIcons name="car-electric" size={18} color={C.accent} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.vehicleLabel}>{v.make} {v.model}</Text>
@@ -322,7 +322,7 @@ function FleetVehicleCard({
 
       <View style={styles.fleetSpecsRow}>
         <View style={styles.fleetSpec}>
-          <MaterialCommunityIcons name="lightning-bolt" size={13} color={C.green} />
+          <MaterialCommunityIcons name="lightning-bolt" size={13} color={C.accent} />
           <Text style={styles.fleetSpecTxt}>{v.maxChargeRateKw} kW max</Text>
         </View>
         <View style={styles.fleetSpec}>
@@ -339,7 +339,7 @@ function FleetVehicleCard({
         <View style={styles.fleetBatteryRow}>
           <Text style={styles.fleetBatteryLabel}>{batteryPct}% · ~{Math.round(v.rangeKm * batteryPct / 100)} km remaining</Text>
           <View style={styles.batteryBar}>
-            <View style={[styles.batteryFill, { width: `${batteryPct}%` as any, backgroundColor: batteryPct > 20 ? C.green : C.red }]} />
+            <View style={[styles.batteryFill, { width: `${batteryPct}%` as any, backgroundColor: batteryPct > 20 ? C.accent : C.red }]} />
           </View>
         </View>
       )}
@@ -509,14 +509,14 @@ export function DashboardScreen() {
         ) : vehicle ? (
           <View style={s.vehicleCard}>
             <View style={s.vehicleIconBox}>
-              <MaterialCommunityIcons name="battery-charging" size={18} color={C.green} />
+              <MaterialCommunityIcons name="battery-charging" size={18} color={C.accent} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={s.vehicleLabel}>{vehicle.make} {vehicle.model}</Text>
               <Text style={s.vehicleSub}>{singleVehicleBatt}% · ~{Math.round(vehicle.rangeKm * singleVehicleBatt / 100)} km range</Text>
             </View>
             <View style={s.batteryBar}>
-              <View style={[s.batteryFill, { width: `${singleVehicleBatt}%` as any, backgroundColor: singleVehicleBatt > 20 ? C.green : C.red }]} />
+              <View style={[s.batteryFill, { width: `${singleVehicleBatt}%` as any, backgroundColor: singleVehicleBatt > 20 ? C.accent : C.red }]} />
             </View>
             <TouchableOpacity style={s.editVehicleBtn} onPress={() => setVehicleModalVisible(true)}>
               <MaterialCommunityIcons name="pencil" size={14} color={C.textMuted} />
@@ -524,7 +524,7 @@ export function DashboardScreen() {
           </View>
         ) : (
           <TouchableOpacity style={s.noVehicleCard} onPress={() => setVehicleModalVisible(true)} activeOpacity={0.75}>
-            <MaterialCommunityIcons name="plus-circle" size={18} color={C.green} />
+            <MaterialCommunityIcons name="plus-circle" size={18} color={C.accent} />
             <Text style={s.noVehicleText}>Add your vehicle</Text>
             <MaterialCommunityIcons name="chevron-right" size={16} color={C.textMuted} style={{ marginLeft: 'auto' }} />
           </TouchableOpacity>
@@ -541,7 +541,7 @@ export function DashboardScreen() {
             <Switch
               value={themePref === 'dark'}
               onValueChange={v => setThemePref(v ? 'dark' : 'light')}
-              trackColor={{ false: C.border, true: C.green }}
+              trackColor={{ false: C.border, true: C.accent }}
               thumbColor="#fff"
               ios_backgroundColor={C.border}
             />
@@ -592,7 +592,7 @@ export function DashboardScreen() {
         <Text style={s.sectionTitle}>Lifetime Stats</Text>
         <View style={s.statsGrid}>
           {[
-            { icon: 'lightning-bolt',   label: undefined,   color: C.green,   val: sessions.length > 0 ? totalKwh.toFixed(1)          : '—', unit: 'kWh charged' },
+            { icon: 'lightning-bolt',   label: undefined,   color: C.accent,   val: sessions.length > 0 ? totalKwh.toFixed(1)          : '—', unit: 'kWh charged' },
             { icon: undefined, label: 'RM',      color: C.blue,    val: sessions.length > 0 ? `RM ${totalCost.toFixed(2)}`  : '—', unit: 'total spent' },
             { icon: 'clock', label: undefined,   color: C.yellow,  val: sessions.length > 0 ? String(sessions.length)       : '—', unit: 'sessions' },
             { icon: 'leaf',  label: undefined,   color: C.textSub, val: sessions.length > 0 ? `${co2Saved.toFixed(1)} kg`   : '—', unit: 'CO₂ saved' },
@@ -619,7 +619,7 @@ export function DashboardScreen() {
           sessions.map(sess => (
             <View key={sess.id} style={s.sessionCard}>
               <View style={s.sessionLeft}>
-                <View style={s.sessionIcon}><MaterialCommunityIcons name="lightning-bolt" size={14} color={C.green} /></View>
+                <View style={s.sessionIcon}><MaterialCommunityIcons name="lightning-bolt" size={14} color={C.accent} /></View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.sessionName} numberOfLines={1}>{sess.chargerName}</Text>
                   <Text style={s.sessionDetail}>
@@ -660,7 +660,7 @@ function makeDashStyles(C: ColorSet) {
     content: { padding: 16, paddingBottom: 48 },
 
     profileCard:   { backgroundColor: C.card, borderRadius: 16, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 12, borderWidth: 1, borderColor: C.border },
-    avatar:        { width: 52, height: 52, borderRadius: 26, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' },
+    avatar:        { width: 52, height: 52, borderRadius: 26, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
     avatarText:    { fontSize: 18, fontWeight: '800', color: C.onAccent },
     profileName:   { fontSize: 16, fontWeight: '700', color: C.text, marginBottom: 2 },
     profileEmail:  { fontSize: 12, color: C.textMuted, marginBottom: 2 },
@@ -668,14 +668,14 @@ function makeDashStyles(C: ColorSet) {
     signOutBtn:    { width: 36, height: 36, borderRadius: 10, backgroundColor: C.red + '15', borderWidth: 1, borderColor: C.red + '25', alignItems: 'center', justifyContent: 'center' },
 
     vehicleCard:    { backgroundColor: C.card, borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 24, borderWidth: 1, borderColor: C.border },
-    vehicleIconBox: { width: 38, height: 38, borderRadius: 10, backgroundColor: C.greenDim, alignItems: 'center', justifyContent: 'center' },
+    vehicleIconBox: { width: 38, height: 38, borderRadius: 10, backgroundColor: C.accentDim, alignItems: 'center', justifyContent: 'center' },
     vehicleLabel:   { fontSize: 14, fontWeight: '600', color: C.text, marginBottom: 2 },
     vehicleSub:     { fontSize: 11, color: C.textMuted },
     batteryBar:     { width: 60, height: 8, borderRadius: 4, backgroundColor: C.surface, overflow: 'hidden' },
     batteryFill:    { height: '100%', borderRadius: 4 },
     editVehicleBtn: { width: 32, height: 32, borderRadius: 8, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
 
-    noVehicleCard:  { backgroundColor: C.card, borderRadius: 14, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 24, borderWidth: 1, borderColor: C.greenMuted },
+    noVehicleCard:  { backgroundColor: C.card, borderRadius: 14, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 24, borderWidth: 1, borderColor: C.accentMuted },
     noVehicleText:  { fontSize: 14, fontWeight: '600', color: C.text },
 
     sectionTitle: { fontSize: 11, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 12 },
@@ -698,17 +698,17 @@ function makeDashStyles(C: ColorSet) {
 
     sessionCard:   { backgroundColor: C.card, borderRadius: 12, padding: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, borderWidth: 1, borderColor: C.border },
     sessionLeft:   { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, marginRight: 8 },
-    sessionIcon:   { width: 34, height: 34, borderRadius: 9, backgroundColor: C.greenDim, alignItems: 'center', justifyContent: 'center' },
+    sessionIcon:   { width: 34, height: 34, borderRadius: 9, backgroundColor: C.accentDim, alignItems: 'center', justifyContent: 'center' },
     sessionName:   { fontSize: 13, fontWeight: '600', color: C.text, marginBottom: 2 },
     sessionDetail: { fontSize: 11, color: C.textMuted },
-    sessionCost:   { fontSize: 14, fontWeight: '700', color: C.green },
+    sessionCost:   { fontSize: 14, fontWeight: '700', color: C.accent },
 
     // Fleet sub-tabs
     fleetSection:      { marginBottom: 24 },
     fleetTabRow:       { marginBottom: 10 },
     fleetTabRowContent:{ flexDirection: 'row', gap: 8, paddingBottom: 2 },
     fleetTab:          { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
-    fleetTabActive:    { backgroundColor: C.green, borderColor: C.green },
+    fleetTabActive:    { backgroundColor: C.accent, borderColor: C.accent },
     fleetTabTxt:       { fontSize: 13, fontWeight: '600', color: C.textSub },
     fleetTabTxtActive: { color: C.onAccent },
 

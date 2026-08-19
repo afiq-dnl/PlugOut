@@ -329,7 +329,7 @@ export function AuthScreen() {
       <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <View style={a.logoWrap}>
-            <View style={a.logoIcon}><MaterialCommunityIcons name="car-electric" size={32} color={C.green} /></View>
+            <View style={a.logoIcon}><MaterialCommunityIcons name="car-electric" size={32} color={C.accent} /></View>
             <Text style={a.logoTitle}>Your EV Fleet</Text>
             <Text style={a.logoSub}>Let's set up your electric vehicle profile</Text>
           </View>
@@ -375,7 +375,7 @@ export function AuthScreen() {
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <BackRow onPress={goBackInEv} label={evCurrentIdx === 0 ? 'Back' : `Vehicle ${evCurrentIdx} of ${evCount}`} />
           <View style={a.logoWrap}>
-            <View style={a.logoIcon}><MaterialCommunityIcons name="car-electric" size={32} color={C.green} /></View>
+            <View style={a.logoIcon}><MaterialCommunityIcons name="car-electric" size={32} color={C.accent} /></View>
             <Text style={a.logoTitle}>Select EV Brand</Text>
             <Text style={a.logoSub}>Vehicle {evCurrentIdx + 1} of {evCount}</Text>
           </View>
@@ -430,7 +430,7 @@ export function AuthScreen() {
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <BackRow onPress={goBackInEv} />
           <View style={a.logoWrap}>
-            <View style={a.logoIcon}><MaterialCommunityIcons name="car-electric" size={32} color={C.green} /></View>
+            <View style={a.logoIcon}><MaterialCommunityIcons name="car-electric" size={32} color={C.accent} /></View>
             <Text style={a.logoTitle}>Your EV Fleet</Text>
             <Text style={a.logoSub}>{evSelections.length} vehicle{evSelections.length !== 1 ? 's' : ''} selected</Text>
           </View>
@@ -439,7 +439,7 @@ export function AuthScreen() {
             <Text style={a.cardSub}>These will be saved to your profile</Text>
             {evSelections.map((ev, i) => {
               const batt = onboardingBatteries[i] ?? 80;
-              const battColor = batt > 20 ? C.green : C.red;
+              const battColor = batt > 20 ? C.accent : C.red;
               return (
                 <View key={i} style={a.evCarCard}>
                   <View style={a.evCarTop}>
@@ -450,7 +450,7 @@ export function AuthScreen() {
                       <Text style={a.evCarName}>{ev.make} {ev.model}</Text>
                       <Text style={a.evCarMeta}>{ev.spec.batteryKwh} kWh · {ev.spec.rangeKm} km range · {ev.spec.maxChargeKw} kW</Text>
                     </View>
-                    <MaterialCommunityIcons name="check-circle" size={16} color={C.green} />
+                    <MaterialCommunityIcons name="check-circle" size={16} color={C.accent} />
                   </View>
                   <View style={a.evBattRow}>
                     <MaterialCommunityIcons name="battery-charging" size={14} color={battColor} />
@@ -502,7 +502,7 @@ export function AuthScreen() {
             {resetSent ? (
               <>
                 <View style={a.iconCircle}>
-                  <MaterialCommunityIcons name="email-check" size={28} color={C.green} />
+                  <MaterialCommunityIcons name="email-check" size={28} color={C.accent} />
                 </View>
                 <Text style={a.cardTitle}>Check your email</Text>
                 <Text style={a.cardSub}>
@@ -690,7 +690,7 @@ export function AuthScreen() {
             onPress={() => { setMode('login'); setError(''); }}
             activeOpacity={0.85}
           >
-            <MaterialCommunityIcons name="login" size={18} color={C.green} />
+            <MaterialCommunityIcons name="login" size={18} color={C.accent} />
             <Text style={a.outlineBtnTxt}>Sign In</Text>
           </TouchableOpacity>
         </View>
@@ -747,15 +747,15 @@ function makeStyles(C: ColorSet) {
     // ── Buttons ───────────────────────────────────────────────────────────
     primaryBtn: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-      gap: 8, backgroundColor: C.green, borderRadius: 14, height: 52, marginTop: 4,
+      gap: 8, backgroundColor: C.accent, borderRadius: 14, height: 52, marginTop: 4,
     },
     primaryBtnTxt: { fontSize: 15, fontWeight: '700', color: C.onAccent },
     outlineBtn: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
       gap: 8, borderRadius: 14, height: 52,
-      borderWidth: 1.5, borderColor: C.green,
+      borderWidth: 1.5, borderColor: C.accent,
     },
-    outlineBtnTxt: { fontSize: 15, fontWeight: '700', color: C.green },
+    outlineBtnTxt: { fontSize: 15, fontWeight: '700', color: C.accent },
     btnDisabled: { opacity: 0.5 },
 
     // ── Inputs ────────────────────────────────────────────────────────────
@@ -771,8 +771,8 @@ function makeStyles(C: ColorSet) {
     otpRow:       { flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingVertical: 4 },
     otpHidden:    { position: 'absolute', opacity: 0, width: 0, height: 0 },
     otpBox:       { flex: 1, height: 56, borderRadius: 12, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
-    otpBoxCursor: { borderColor: C.green, backgroundColor: C.greenDim },
-    otpBoxFilled: { borderColor: C.green + '80' },
+    otpBoxCursor: { borderColor: C.accent, backgroundColor: C.accentDim },
+    otpBoxFilled: { borderColor: C.accent + '80' },
     otpChar:      { fontSize: 22, fontWeight: '800', color: C.text },
 
     sentTo: { fontSize: 13, color: C.textMuted },
@@ -781,12 +781,12 @@ function makeStyles(C: ColorSet) {
     backRow:    { flexDirection: 'row', alignItems: 'center', gap: 6 },
     backTxt:    { fontSize: 14, color: C.textMuted },
     forgotLink: { alignSelf: 'flex-end', marginTop: -4 },
-    forgotTxt:  { fontSize: 12, color: C.green, fontWeight: '600' },
-    linkTxt:    { textAlign: 'center', fontSize: 13, color: C.green, fontWeight: '600', paddingTop: 4 },
+    forgotTxt:  { fontSize: 12, color: C.accent, fontWeight: '600' },
+    linkTxt:    { textAlign: 'center', fontSize: 13, color: C.accent, fontWeight: '600', paddingTop: 4 },
     footer:     { fontSize: 11, color: C.textMuted, textAlign: 'center' },
     iconCircle: {
       width: 56, height: 56, borderRadius: 16,
-      backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted,
+      backgroundColor: C.accentDim, borderWidth: 1, borderColor: C.accentMuted,
       alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 4,
     },
 

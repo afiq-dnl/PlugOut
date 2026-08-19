@@ -44,7 +44,7 @@ export function ResetPasswordScreen({ onDone }: Props) {
       <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
 
         <View style={s.logoWrap}>
-          <View style={s.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.green} /></View>
+          <View style={s.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.accent} /></View>
           <Text style={s.logoTitle}>PlugOut</Text>
           <Text style={s.logoSub}>Malaysia's EV companion</Text>
         </View>
@@ -53,7 +53,7 @@ export function ResetPasswordScreen({ onDone }: Props) {
           {done ? (
             <>
               <View style={s.successIcon}>
-                <MaterialCommunityIcons name="check-circle" size={28} color={C.green} />
+                <MaterialCommunityIcons name="check-circle" size={28} color={C.accent} />
               </View>
               <Text style={s.cardTitle}>Password updated</Text>
               <Text style={s.cardSub}>Your password has been changed. You can now sign in with your new password.</Text>
@@ -135,7 +135,7 @@ function makeStyles(C: ColorSet) {
     scroll: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 24 },
 
     logoWrap:  { alignItems: 'center', gap: 8 },
-    logoIcon:  { width: 72, height: 72, borderRadius: 22, backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted, alignItems: 'center', justifyContent: 'center' },
+    logoIcon:  { width: 72, height: 72, borderRadius: 22, backgroundColor: C.accentDim, borderWidth: 1, borderColor: C.accentMuted, alignItems: 'center', justifyContent: 'center' },
     logoTitle: { fontSize: 26, fontWeight: '800', color: C.text },
     logoSub:   { fontSize: 14, color: C.textMuted, textAlign: 'center' },
 
@@ -149,10 +149,10 @@ function makeStyles(C: ColorSet) {
     errorBox:  { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.red + '18', borderRadius: 8, padding: 10, borderWidth: 1, borderColor: C.red + '30' },
     errorText: { fontSize: 12, color: C.red, flex: 1 },
 
-    submitBtn:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.green, borderRadius: 12, height: 50, marginTop: 4 },
+    submitBtn:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.accent, borderRadius: 12, height: 50, marginTop: 4 },
     submitBtnDisabled: { opacity: 0.6 },
     submitBtnText:     { fontSize: 15, fontWeight: '700', color: C.onAccent },
 
-    successIcon: { width: 56, height: 56, borderRadius: 16, backgroundColor: C.greenDim, borderWidth: 1, borderColor: C.greenMuted, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 4 },
+    successIcon: { width: 56, height: 56, borderRadius: 16, backgroundColor: C.accentDim, borderWidth: 1, borderColor: C.accentMuted, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 4 },
   });
 }

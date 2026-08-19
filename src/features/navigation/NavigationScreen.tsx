@@ -84,7 +84,7 @@ const bi = StyleSheet.create({
 
 function BatteryIndicator({ pct }: { pct: number }) {
   const C = useThemeColors();
-  const color = pct > 50 ? C.green : pct > 20 ? C.yellow : C.red;
+  const color = pct > 50 ? C.accent : pct > 20 ? C.yellow : C.red;
   return (
     <View style={bi.wrap}>
       <View style={bi.body}>
@@ -715,7 +715,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                   <View style={s.dot} />
                   <Text style={s.originText} numberOfLines={1}>{customOrigin?.label ?? 'My Location'}</Text>
                   <TouchableOpacity style={s.swapBtn} onPress={handleSwap} disabled={!destination}>
-                    <MaterialCommunityIcons name="refresh" size={14} color={destination ? C.green : C.textSub} />
+                    <MaterialCommunityIcons name="refresh" size={14} color={destination ? C.accent : C.textSub} />
                   </TouchableOpacity>
                 </View>
                 <View style={s.inputDivider} />
@@ -736,7 +736,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                       blurTimeoutRef.current = setTimeout(() => setSearchFocused(false), 200);
                     }}
                   />
-                  {destLoading && <ActivityIndicator size="small" color={C.green} />}
+                  {destLoading && <ActivityIndicator size="small" color={C.accent} />}
                   {destText.length > 0 && !destLoading && (
                     <TouchableOpacity onPress={() => { setDestText(''); setDestination(null); setCustomOrigin(null); setDestResults([]); }}>
                       <MaterialCommunityIcons name="close" size={14} color={C.textMuted} />
@@ -767,7 +767,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                       style={[s.dropItem, i < destResults.length - 1 && s.dropDivider]}
                       onPress={() => handleSelect(r)}
                     >
-                      <MaterialCommunityIcons name="map-marker" size={13} color={C.green} />
+                      <MaterialCommunityIcons name="map-marker" size={13} color={C.accent} />
                       <Text style={s.dropText} numberOfLines={1}>{r.label}</Text>
                     </TouchableOpacity>
                   ))}
@@ -807,7 +807,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             </View>
           {loading ? (
             <View style={s.loadingRow}>
-              <ActivityIndicator color={C.green} />
+              <ActivityIndicator color={C.accent} />
               <Text style={s.loadingTxt}>Calculating route…</Text>
             </View>
           ) : analysis ? (
@@ -832,7 +832,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
               <View style={s.stepsWrap}>
                 <View style={s.step}>
                   <View style={s.stepLeft}>
-                    <View style={[s.stepDot, { backgroundColor: C.green }]} />
+                    <View style={[s.stepDot, { backgroundColor: C.accent }]} />
                     <View style={s.stepLine} />
                   </View>
                   <View style={s.stepBody}>
@@ -994,14 +994,14 @@ function makeStyles(C: ColorSet) {
     inlineTabBar:     { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', backgroundColor: C.card, borderTopWidth: 1, borderTopColor: C.border, paddingBottom: 24, paddingTop: 8 },
     tabItem:          { flex: 1, alignItems: 'center', gap: 4 },
     tabIconWrap:      { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-    tabIconWrapActive:{ backgroundColor: C.greenDim },
+    tabIconWrapActive:{ backgroundColor: C.accentDim },
     tabLabel:         { fontSize: 10, fontWeight: '600', color: C.textMuted },
-    tabLabelActive:   { color: C.green },
+    tabLabelActive:   { color: C.accent },
 
     inputCard:    { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
     inputRow:     { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
     inputDivider: { height: 1, backgroundColor: C.border, marginLeft: 36 },
-    dot:          { width: 10, height: 10, borderRadius: 5, backgroundColor: C.green },
+    dot:          { width: 10, height: 10, borderRadius: 5, backgroundColor: C.accent },
     originText:   { flex: 1, fontSize: 14, color: C.textSub },
     destInput:    { flex: 1, fontSize: 14, color: C.text },
     swapBtn:      { padding: 4 },
@@ -1025,7 +1025,7 @@ function makeStyles(C: ColorSet) {
     filtersScroll:  { flexGrow: 0 },
     filtersContent: { gap: 8 },
     chip:         { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
-    chipActive:   { backgroundColor: C.green, borderColor: C.green },
+    chipActive:   { backgroundColor: C.accent, borderColor: C.accent },
     chipTxt:      { fontSize: 13, fontWeight: '600', color: C.textSub },
     chipTxtActive:{ color: C.onAccent },
 
@@ -1089,14 +1089,14 @@ function makeStyles(C: ColorSet) {
     stepSub:   { fontSize: 11, color: C.textMuted },
 
     chargeTime:       { fontSize: 12, fontWeight: '700', color: C.text },
-    chargeAdded:      { fontSize: 11, color: C.green },
+    chargeAdded:      { fontSize: 11, color: C.accent },
     stopPrice:        { fontSize: 11, color: C.yellow, marginTop: 2 },
     addStopBtn:       { borderWidth: 1, borderColor: C.yellow, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, minWidth: 72, alignItems: 'center' },
     addStopBtnActive: { backgroundColor: C.yellow, borderColor: C.yellow },
     addStopTxt:       { fontSize: 11, fontWeight: '700', color: C.yellow },
     addStopTxtActive: { color: '#000' },
 
-    startBtn:    { backgroundColor: C.green, borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
+    startBtn:    { backgroundColor: C.accent, borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
     startBtnTxt: { fontSize: 16, fontWeight: '800', color: C.onAccent },
 
     maneuverBanner:    { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 20, backgroundColor: 'rgba(15,17,30,0.95)' },
@@ -1154,7 +1154,7 @@ function makeStyles(C: ColorSet) {
     sheetBtnRow:    { flexDirection: 'row', gap: 10, marginTop: 18 },
     sheetCloseBtn:  { flex: 1, paddingVertical: 13, borderRadius: 14, borderWidth: 1, borderColor: C.border, alignItems: 'center' },
     sheetCloseTxt:  { fontSize: 15, fontWeight: '700', color: C.text },
-    sheetNavBtn:    { flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 13, borderRadius: 14, backgroundColor: C.green },
+    sheetNavBtn:    { flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 13, borderRadius: 14, backgroundColor: C.accent },
     sheetNavTxt:    { fontSize: 15, fontWeight: '800', color: '#000' },
   });
 }

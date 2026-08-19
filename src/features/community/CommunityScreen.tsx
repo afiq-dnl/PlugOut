@@ -53,7 +53,7 @@ function ThreadCard({ t }: { t: ForumThread }) {
       <Text style={tc.preview} numberOfLines={2}>{t.content}</Text>
       <View style={tc.footer}>
         <View style={tc.stat}>
-          <MaterialCommunityIcons name="arrow-up" size={12} color={C.green} />
+          <MaterialCommunityIcons name="arrow-up" size={12} color={C.accent} />
           <Text style={tc.statTxt}>{t.upvotes}</Text>
         </View>
         <View style={tc.stat}>
@@ -69,8 +69,8 @@ function makeThreadStyles(C: ColorSet) {
   return StyleSheet.create({
     card:       { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14, marginBottom: 10 },
     top:        { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
-    avatar:     { width: 34, height: 34, borderRadius: 17, backgroundColor: C.green + '22', alignItems: 'center', justifyContent: 'center' },
-    avatarTxt:  { fontSize: 14, fontWeight: '700', color: C.green },
+    avatar:     { width: 34, height: 34, borderRadius: 17, backgroundColor: C.accent + '22', alignItems: 'center', justifyContent: 'center' },
+    avatarTxt:  { fontSize: 14, fontWeight: '700', color: C.accent },
     author:     { fontSize: 13, fontWeight: '700', color: C.text },
     time:       { fontSize: 11, color: C.textMuted, marginTop: 1 },
     vehiclePill:{ backgroundColor: C.blue + '22', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
@@ -225,7 +225,7 @@ export function CommunityScreen() {
             <Text style={cm.title}>New Post</Text>
             <TouchableOpacity onPress={handlePost} disabled={posting || !postTitle.trim() || !postBody.trim()}>
               {posting
-                ? <ActivityIndicator color={C.green} />
+                ? <ActivityIndicator color={C.accent} />
                 : <Text style={[cm.post, (!postTitle.trim() || !postBody.trim()) && { opacity: 0.4 }]}>Post</Text>
               }
             </TouchableOpacity>
@@ -274,10 +274,10 @@ export function CommunityScreen() {
             {/* Media toolbar */}
             <View style={cm.toolbar}>
               <TouchableOpacity style={cm.toolBtn} onPress={pickImages} disabled={media.length >= 4}>
-                <MaterialCommunityIcons name="image" size={20} color={media.length >= 4 ? C.textMuted : C.green} />
+                <MaterialCommunityIcons name="image" size={20} color={media.length >= 4 ? C.textMuted : C.accent} />
               </TouchableOpacity>
               <TouchableOpacity style={cm.toolBtn} onPress={pickVideo} disabled={media.length >= 4}>
-                <MaterialCommunityIcons name="video" size={20} color={media.length >= 4 ? C.textMuted : C.green} />
+                <MaterialCommunityIcons name="video" size={20} color={media.length >= 4 ? C.textMuted : C.accent} />
               </TouchableOpacity>
             </View>
 
@@ -389,7 +389,7 @@ function makeScreenStyles(C: ColorSet) {
     tabsScroll:   { flexShrink: 0, maxHeight: 48 },
     tabsContent:  { paddingHorizontal: 16, gap: 8, alignItems: 'center' },
     tab:          { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
-    tabActive:    { backgroundColor: C.green, borderColor: C.green },
+    tabActive:    { backgroundColor: C.accent, borderColor: C.accent },
     tabTxt:       { fontSize: 13, fontWeight: '600', color: C.textSub },
     tabTxtActive: { color: C.onAccent },
 
@@ -399,7 +399,7 @@ function makeScreenStyles(C: ColorSet) {
     section:     { marginBottom: 20 },
     sectionRow:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
     sectionTitle:{ fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 12 },
-    seeAll:      { fontSize: 13, color: C.green, fontWeight: '600' },
+    seeAll:      { fontSize: 13, color: C.accent, fontWeight: '600' },
 
     offlineBox:  { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.yellow + '18', borderRadius: 10, borderWidth: 1, borderColor: C.yellow + '40', padding: 12, marginBottom: 8 },
     offlineTxt:  { flex: 1, fontSize: 13, color: C.yellow, lineHeight: 18 },
@@ -410,7 +410,7 @@ function makeScreenStyles(C: ColorSet) {
       width: 58,
       height: 58,
       borderRadius: 29,
-      backgroundColor: C.green,
+      backgroundColor: C.accent,
       alignItems: 'center',
       justifyContent: 'center',
       shadowColor: '#000',
@@ -428,7 +428,7 @@ function makeComposeStyles(C: ColorSet) {
     header:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderBottomWidth: 1, borderBottomColor: C.border },
     cancel:     { fontSize: 15, color: C.textSub },
     title:      { fontSize: 16, fontWeight: '700', color: C.text },
-    post:       { fontSize: 15, fontWeight: '700', color: C.green },
+    post:       { fontSize: 15, fontWeight: '700', color: C.accent },
     scroll:     { flex: 1 },
     content:    { padding: 16 },
     titleInput: { fontSize: 17, fontWeight: '600', color: C.text, borderBottomWidth: 1, borderBottomColor: C.border, paddingVertical: 12, marginBottom: 12 },
@@ -447,7 +447,7 @@ function makeComposeStyles(C: ColorSet) {
     catLabel:   { fontSize: 12, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 },
     catRow:     { gap: 8, paddingBottom: 8 },
     catChip:    { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
-    catChipActive:{ backgroundColor: C.green, borderColor: C.green },
+    catChipActive:{ backgroundColor: C.accent, borderColor: C.accent },
     catTxt:     { fontSize: 13, fontWeight: '600', color: C.textSub },
     catTxtActive: { color: C.onAccent },
   });

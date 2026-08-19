@@ -132,11 +132,11 @@ function makeModalStyles(C: ColorSet) {
     infoBox:      { backgroundColor: C.surface, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14, marginBottom: 8 },
     infoTitle:    { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 6 },
     infoLine:     { fontSize: 13, color: C.textSub, lineHeight: 20 },
-    badge:        { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.greenDim, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 8, alignSelf: 'flex-start' },
-    badgeTxt:     { fontSize: 12, fontWeight: '700', color: C.green },
+    badge:        { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.accentDim, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 8, alignSelf: 'flex-start' },
+    badgeTxt:     { fontSize: 12, fontWeight: '700', color: C.accent },
     stepRow:      { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 10 },
-    stepNum:      { width: 24, height: 24, borderRadius: 12, backgroundColor: C.green + '22', alignItems: 'center', justifyContent: 'center' },
-    stepNumTxt:   { fontSize: 12, fontWeight: '800', color: C.green },
+    stepNum:      { width: 24, height: 24, borderRadius: 12, backgroundColor: C.accent + '22', alignItems: 'center', justifyContent: 'center' },
+    stepNumTxt:   { fontSize: 12, fontWeight: '800', color: C.accent },
     stepTxt:      { flex: 1, fontSize: 13, color: C.textSub, lineHeight: 20 },
   });
 }
@@ -165,7 +165,7 @@ function SOSContent() {
       <SectionLabel label="Breakdown Assist" />
       <ModalRow icon="tool"       color={C.blue}   title="AAM Breakdown Assist"      sub="1300-22-8040"                        action={() => dial('1300228040')}   actionLabel="Call" />
       <ModalRow icon="tool"       color={C.blue}   title="Allianz Road Rangers"      sub="1300-29-5500"                        action={() => dial('1300295500')}   actionLabel="Call" />
-      <ModalRow icon="zap"        color={C.green}  title="Tesla Roadside Assist"     sub="1800-88-8818 · Tesla owners only"   action={() => dial('1800888818')}   actionLabel="Call" />
+      <ModalRow icon="zap"        color={C.accent}  title="Tesla Roadside Assist"     sub="1800-88-8818 · Tesla owners only"   action={() => dial('1800888818')}   actionLabel="Call" />
     </>
   );
 }
@@ -199,7 +199,7 @@ function TyreContent({ vehicleMake }: { vehicleMake?: string }) {
   return (
     <>
       <View style={m.badge}>
-        <MaterialCommunityIcons name="information" size={12} color={C.green} />
+        <MaterialCommunityIcons name="information" size={12} color={C.accent} />
         <Text style={m.badgeTxt}>EV tyres carry extra load — check pressure weekly</Text>
       </View>
 
@@ -235,7 +235,7 @@ function RoadTaxContent() {
   return (
     <>
       <View style={m.badge}>
-        <MaterialCommunityIcons name="tag" size={12} color={C.green} />
+        <MaterialCommunityIcons name="tag" size={12} color={C.accent} />
         <Text style={m.badgeTxt}>EV road tax exemption currently applies — verify latest at JPJ</Text>
       </View>
 
@@ -253,7 +253,7 @@ function RoadTaxContent() {
       <ModalRow icon="map-pin"    color={C.textSub} title="JPJ Office"              sub="Walk-in, Mon–Fri 8am–5pm"             />
 
       <SectionLabel label="JPJ Enquiry" />
-      <ModalRow icon="phone-call" color={C.green}   title="JPJ Hotline"             sub="1800-88-2255"                         action={() => dial('1800882255')} actionLabel="Call" />
+      <ModalRow icon="phone-call" color={C.accent}   title="JPJ Hotline"             sub="1800-88-2255"                         action={() => dial('1800882255')} actionLabel="Call" />
     </>
   );
 }
@@ -264,12 +264,12 @@ function InsuranceContent() {
   return (
     <>
       <View style={m.badge}>
-        <MaterialCommunityIcons name="shield" size={12} color={C.green} />
+        <MaterialCommunityIcons name="shield" size={12} color={C.accent} />
         <Text style={m.badgeTxt}>EV plans cover battery, charging & road assist</Text>
       </View>
 
       <SectionLabel label="Recommended Insurers" />
-      <ModalRow icon="shield" color={C.green}   title="Allianz Motor EV"         sub="Battery cover + road assist included" action={() => dial('1300225555')} actionLabel="Call" />
+      <ModalRow icon="shield" color={C.accent}   title="Allianz Motor EV"         sub="Battery cover + road assist included" action={() => dial('1300225555')} actionLabel="Call" />
       <ModalRow icon="shield" color={C.blue}    title="AIG EV Connect"           sub="EV-specific comprehensive plan"       action={() => dial('1800882011')} actionLabel="Call" />
       <ModalRow icon="shield" color={C.yellow}  title="Takaful Malaysia"         sub="Syariah-compliant motor takaful"      action={() => dial('1300888228')} actionLabel="Call" />
       <ModalRow icon="shield" color={C.textSub} title="Etiqa Insurance"          sub="Flexi EV plans via app"               action={() => dial('1300131300')} actionLabel="Call" />
@@ -353,15 +353,15 @@ export function ServiceScreen({ onNavigateToProfile }: Props) {
     { icon: 'circle-outline'         as const, label: 'Tyre Services',    sub: 'Find EV-rated tyres',  color: C.blue    },
     { icon: 'tools'           as const, label: 'Workshop',         sub: 'Nearby EV workshops',  color: C.yellow  },
     { icon: 'alert' as const, label: 'SOS',              sub: 'Emergency roadside',   color: C.red     },
-    { icon: 'shield'         as const, label: 'Insurance',        sub: 'EV-specific plans',    color: C.green   },
+    { icon: 'shield'         as const, label: 'Insurance',        sub: 'EV-specific plans',    color: C.accent   },
     { icon: 'file-document'      as const, label: 'Road Tax',         sub: 'Renew & check status', color: C.textSub },
-    { icon: 'lightning-bolt'            as const, label: 'Charging History', sub: 'Your sessions',        color: C.green   },
+    { icon: 'lightning-bolt'            as const, label: 'Charging History', sub: 'Your sessions',        color: C.accent   },
   ];
 
   const totalKwh    = sessions.reduce((sum, s) => sum + s.kwhAdded, 0);
   const co2Offset   = Math.round(totalKwh * CONFIG.EMISSIONS.MY_GRID_CO2_KG_PER_KWH);
   const statusLabel = batteryPct >= 60 ? 'Good' : batteryPct >= 30 ? 'Fair' : 'Low';
-  const statusColor = batteryPct >= 60 ? C.green : batteryPct >= 30 ? C.yellow : C.red;
+  const statusColor = batteryPct >= 60 ? C.accent : batteryPct >= 30 ? C.yellow : C.red;
 
   function handleTile(label: string) {
     if (label === 'Charging History') { onNavigateToProfile(); return; }
@@ -421,7 +421,7 @@ export function ServiceScreen({ onNavigateToProfile }: Props) {
             <Text style={s.sectionTitle}>Vehicle Health</Text>
             <Text style={s.sectionNote}>Derived from your charging sessions</Text>
             <View style={s.healthCard}>
-              <HealthBar label="Battery Level"    value={Math.round(batteryPct)} unit="%"        color={C.green}  />
+              <HealthBar label="Battery Level"    value={Math.round(batteryPct)} unit="%"        color={C.accent}  />
               <HealthBar label="Sessions Logged"  value={sessions.length}        unit="sessions"  color={C.blue}   barPct={Math.min(sessions.length / 10 * 100, 100)} />
               <HealthBar label="CO₂ Offset"       value={co2Offset}              unit="kg"        color={C.yellow} barPct={Math.min(co2Offset / 50 * 100, 100)} />
             </View>
@@ -489,9 +489,9 @@ function makeScreenStyles(C: ColorSet) {
     heroImg:       { width: 72, height: 52, borderRadius: 10, overflow: 'hidden' },
     heroMake:      { fontSize: 17, fontWeight: '800', color: C.text },
     heroYear:      { fontSize: 13, color: C.textMuted, marginTop: 2 },
-    statusPill:    { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.greenDim, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 },
-    statusDot:     { width: 7, height: 7, borderRadius: 3.5, backgroundColor: C.green },
-    statusTxt:     { fontSize: 12, fontWeight: '700', color: C.green },
+    statusPill:    { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.accentDim, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 },
+    statusDot:     { width: 7, height: 7, borderRadius: 3.5, backgroundColor: C.accent },
+    statusTxt:     { fontSize: 12, fontWeight: '700', color: C.accent },
     heroDivider:   { height: 1, backgroundColor: C.border, marginBottom: 14 },
     heroStats:     { flexDirection: 'row' },
     heroStat:      { flex: 1, alignItems: 'center' },

@@ -135,7 +135,7 @@ export function AppNavigator() {
           resizeMode="cover"
         />
         <Text style={s.splashTitle}>PlugOut</Text>
-        <ActivityIndicator color={C.green} style={{ marginTop: 32 }} />
+        <ActivityIndicator color={C.accent} style={{ marginTop: 32 }} />
       </View>
     );
   }
@@ -191,7 +191,7 @@ export function AppNavigator() {
                 <MaterialCommunityIcons
                   name={tab.icon}
                   size={20}
-                  color={active ? C.green : C.textMuted}
+                  color={active ? C.accent : C.textMuted}
                 />
               </View>
               <Text style={[s.tabLabel, active && s.tabLabelActive]}>
@@ -245,8 +245,8 @@ function makeStyles(C: ColorSet) {
 
     tabItem:    { flex: 1, alignItems: 'center', gap: 4 },
     tabIconWrap:{ width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-    tabIconWrapActive: { backgroundColor: C.greenDim },
+    tabIconWrapActive: { backgroundColor: C.accentDim },
     tabLabel:   { fontSize: 10, fontWeight: '600', color: C.textMuted },
-    tabLabelActive: { color: C.green },
+    tabLabelActive: { color: C.accent },
   });
 }

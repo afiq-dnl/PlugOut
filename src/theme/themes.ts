@@ -1,55 +1,65 @@
 export type ColorSet = {
-  bg:         string;
-  surface:    string;
-  card:       string;
-  card2:      string;
-  border:     string;
-  green:      string;  // primary accent (blue on plugout.app)
-  greenDim:   string;
-  greenMuted: string;
-  text:       string;
-  textSub:    string;
-  textMuted:  string;
-  red:        string;
-  yellow:     string;
-  blue:       string;  // secondary accent (deeper blue)
-  onAccent:   string;
+  bg:           string;
+  surface:      string;
+  card:         string;
+  card2:        string;
+  border:       string;
+  accent:       string;  // primary brand accent — #C1FF72 lime green
+  accentDim:    string;  // accent at ~10% opacity (active tab bg pill)
+  accentMuted:  string;  // accent at ~18% opacity (faint tint bg)
+  deepSpark:    string;  // accent at ~5% opacity (page-level tint)
+  charcoal:     string;  // near-black surface / elevated bg
+  mistGrey:     string;  // mid-grey for icons, dividers
+  slateGrey:    string;  // darker mid-grey
+  text:         string;
+  textSub:      string;
+  textMuted:    string;
+  red:          string;
+  yellow:       string;
+  blue:         string;  // informational accent (links, info chips)
+  onAccent:     string;  // text/icon colour on top of accent bg
 };
 
-// Matches plugout.app light palette exactly
-export const LIGHT: ColorSet = {
-  bg:         '#F7F9FC',   // --surface
-  surface:    '#EAEDF5',   // --bg-alt
-  card:       '#FFFFFF',   // --bg
-  card2:      '#F7F9FC',   // --surface
-  border:     '#DDE2EE',   // --surface-border
-  green:      '#1E82E0',   // --accent (primary blue)
-  greenDim:   '#1E82E014',
-  greenMuted: '#1E82E030',
-  text:       '#1C1D22',   // --text
-  textSub:    '#3D4568',
-  textMuted:  '#777A88',   // --text-dim
-  red:        '#EF4444',
-  yellow:     '#F59E0B',
-  blue:       '#1C38EA',   // --accent-2
-  onAccent:   '#FFFFFF',
-};
-
-// Dark navy palette — matches the phone mockup on plugout.app
 export const DARK: ColorSet = {
-  bg:         '#0D1327',   // dark navy (phone mockup bg)
-  surface:    '#131C38',
-  card:       '#182040',
-  card2:      '#1E2950',
-  border:     '#1E3060',
-  green:      '#1E82E0',   // --accent (primary blue)
-  greenDim:   '#1E82E01A',
-  greenMuted: '#1E82E030',
-  text:       '#EEF2FF',
-  textSub:    '#8FA3CC',
-  textMuted:  '#3A5080',
-  red:        '#EF4444',
-  yellow:     '#F59E0B',
-  blue:       '#1C38EA',   // --accent-2
-  onAccent:   '#FFFFFF',
+  bg:          '#0A0A0A',
+  surface:     '#111111',
+  card:        '#1A1A1A',
+  card2:       '#222222',
+  border:      '#2C2C2C',
+  accent:      '#C1FF72',
+  accentDim:   '#C1FF721A',
+  accentMuted: '#C1FF7230',
+  deepSpark:   '#C1FF720D',
+  charcoal:    '#333333',
+  mistGrey:    '#8A8A8A',
+  slateGrey:   '#555555',
+  text:        '#FFFFFF',
+  textSub:     '#B0B0B0',
+  textMuted:   '#666666',
+  red:         '#EF4444',
+  yellow:      '#F59E0B',
+  blue:        '#1E82E0',
+  onAccent:    '#000000',
+};
+
+export const LIGHT: ColorSet = {
+  bg:          '#FFFFFF',
+  surface:     '#F5F5F5',
+  card:        '#FFFFFF',
+  card2:       '#F8F8F8',
+  border:      '#E5E5E5',
+  accent:      '#C1FF72',
+  accentDim:   '#C1FF7230',
+  accentMuted: '#C1FF7218',
+  deepSpark:   '#C1FF720D',
+  charcoal:    '#1A1A1A',
+  mistGrey:    '#8A8A8A',
+  slateGrey:   '#555555',
+  text:        '#0A0A0A',
+  textSub:     '#444444',
+  textMuted:   '#888888',
+  red:         '#EF4444',
+  yellow:      '#F59E0B',
+  blue:        '#1E82E0',
+  onAccent:    '#000000',
 };

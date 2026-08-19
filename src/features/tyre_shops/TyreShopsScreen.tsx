@@ -40,7 +40,7 @@ function FilterChip({ label, active, onPress }: { label: string; active: boolean
       style={[
         chip.wrap,
         { backgroundColor: C.surface, borderColor: C.border },
-        active && { backgroundColor: C.green, borderColor: C.green },
+        active && { backgroundColor: C.accent, borderColor: C.accent },
       ]}
       onPress={onPress}
       activeOpacity={0.75}

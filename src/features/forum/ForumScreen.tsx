@@ -57,10 +57,10 @@ function makeAtomStyles(C: ColorSet) {
     repTag:           { backgroundColor: C.border, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 },
     repTagText:       { fontSize: 9, color: C.textMuted, fontWeight: '600' },
     upvote:           { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.surface, borderRadius: 8, borderWidth: 1, borderColor: C.border, paddingHorizontal: 10, paddingVertical: 6 },
-    upvoteVoted:      { backgroundColor: C.green + '18', borderColor: C.green + '40' },
+    upvoteVoted:      { backgroundColor: C.accent + '18', borderColor: C.accent + '40' },
     upvoteSmall:      { paddingHorizontal: 8, paddingVertical: 5 },
     upvoteCount:      { fontSize: 13, fontWeight: '700', color: C.textMuted },
-    upvoteCountVoted: { color: C.green },
+    upvoteCountVoted: { color: C.accent },
     upvoteCountSmall: { fontSize: 11 },
   });
 }
@@ -69,7 +69,7 @@ function makeSharedCardStyles(C: ColorSet) {
   return StyleSheet.create({
     authorRow:  { flexDirection: 'row', alignItems: 'center', gap: 8 },
     avatar:     { width: 28, height: 28, borderRadius: 14, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
-    avatarText: { fontSize: 12, fontWeight: '700', color: C.green },
+    avatarText: { fontSize: 12, fontWeight: '700', color: C.accent },
     authorName: { fontSize: 11, color: C.textSub, fontWeight: '600', marginBottom: 3 },
     tagRow:     { flexDirection: 'row', gap: 4, flexWrap: 'wrap' },
     statsRow:   { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -118,13 +118,13 @@ function makeComposeStyles(C: ColorSet) {
     cancelText:       { fontSize: 15, color: C.textMuted },
     navTitle:         { flex: 1, textAlign: 'center', fontSize: 15, fontWeight: '700', color: C.text },
     postBtn:          { backgroundColor: C.surface, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 7, borderWidth: 1, borderColor: C.border },
-    postBtnReady:     { backgroundColor: C.green, borderColor: C.green },
+    postBtnReady:     { backgroundColor: C.accent, borderColor: C.accent },
     postBtnText:      { fontSize: 14, fontWeight: '700', color: C.textMuted },
     postBtnTextReady: { color: '#fff' },
     body:             { padding: 16, paddingBottom: 32 },
     composeRow:       { flexDirection: 'row', gap: 12 },
     avatar:           { width: 38, height: 38, borderRadius: 19, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-    avatarText:       { fontSize: 15, fontWeight: '700', color: C.green },
+    avatarText:       { fontSize: 15, fontWeight: '700', color: C.accent },
     fields:           { flex: 1, gap: 12 },
     catSelector:      { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 9 },
     catSelectorText:  { fontSize: 13, fontWeight: '700' },
@@ -146,7 +146,7 @@ function makeComposeStyles(C: ColorSet) {
     toolbarBtn:       { padding: 4 },
     toolbarDivider:   { flex: 1 },
     charCount:        { fontSize: 11, color: C.textMuted },
-    imageCount:       { fontSize: 11, color: C.green, fontWeight: '600' },
+    imageCount:       { fontSize: 11, color: C.accent, fontWeight: '600' },
   });
 }
 
@@ -163,7 +163,7 @@ function makeComposerStyles(C: ColorSet) {
     statusBtnText:      { fontSize: 10, color: C.textMuted, fontWeight: '600' },
     inputRow:           { flexDirection: 'row', gap: 10, alignItems: 'flex-end' },
     input:              { flex: 1, backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: C.text, maxHeight: 100 },
-    sendBtn:            { width: 42, height: 42, borderRadius: 12, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' },
+    sendBtn:            { width: 42, height: 42, borderRadius: 12, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
     sendBtnDisabled:    { backgroundColor: C.surface },
   });
 }
@@ -181,8 +181,8 @@ function makeDetailStyles(C: ColorSet) {
     opTitle:           { fontSize: 17, fontWeight: '800', color: C.text, lineHeight: 24 },
     opContent:         { fontSize: 14, color: C.textSub, lineHeight: 22 },
     opFooter:          { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 4 },
-    statusSummary:     { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.green + '10', borderRadius: 8, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: C.green + '20' },
-    statusSummaryText: { fontSize: 12, color: C.green },
+    statusSummary:     { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.accent + '10', borderRadius: 8, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: C.accent + '20' },
+    statusSummaryText: { fontSize: 12, color: C.accent },
     repliesHeader:     { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
     repliesCount:      { fontSize: 11, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 0.8 },
     noReplies:         { alignItems: 'center', paddingVertical: 32, gap: 10 },
@@ -206,7 +206,7 @@ function makeListStyles(C: ColorSet) {
     empty:       { alignItems: 'center', paddingVertical: 60, gap: 10 },
     emptyTitle:  { fontSize: 15, fontWeight: '700', color: C.textMuted },
     emptyHint:   { fontSize: 12, color: C.textMuted, textAlign: 'center' },
-    fab:         { position: 'absolute', bottom: 16, right: 20, width: 58, height: 58, borderRadius: 29, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center', shadowColor: C.green, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.5, shadowRadius: 12, elevation: 10 },
+    fab:         { position: 'absolute', bottom: 16, right: 20, width: 58, height: 58, borderRadius: 29, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', shadowColor: C.accent, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.5, shadowRadius: 12, elevation: 10 },
   });
 }
 
@@ -239,7 +239,7 @@ function UpvoteButton({ count, voted, onPress, small }: { count: number; voted: 
   const atom = React.useMemo(() => makeAtomStyles(C), [C]);
   return (
     <TouchableOpacity style={[atom.upvote, voted && atom.upvoteVoted, small && atom.upvoteSmall]} onPress={onPress} activeOpacity={0.75}>
-      <MaterialCommunityIcons name="arrow-up" size={small ? 12 : 14} color={voted ? C.green : C.textMuted} />
+      <MaterialCommunityIcons name="arrow-up" size={small ? 12 : 14} color={voted ? C.accent : C.textMuted} />
       <Text style={[atom.upvoteCount, voted && atom.upvoteCountVoted, small && atom.upvoteCountSmall]}>{count}</Text>
     </TouchableOpacity>
   );
@@ -553,10 +553,10 @@ function ComposeScreen({ onClose, onSubmit }: {
 
         <View style={cs.toolbar}>
           <TouchableOpacity style={cs.toolbarBtn} onPress={pickImages} disabled={mediaCount >= 4} activeOpacity={0.75}>
-            <MaterialCommunityIcons name="image" size={20} color={mediaCount >= 4 ? C.textMuted : C.green} />
+            <MaterialCommunityIcons name="image" size={20} color={mediaCount >= 4 ? C.textMuted : C.accent} />
           </TouchableOpacity>
           <TouchableOpacity style={cs.toolbarBtn} onPress={pickVideo} disabled={mediaCount >= 4} activeOpacity={0.75}>
-            <MaterialCommunityIcons name="video" size={20} color={mediaCount >= 4 ? C.textMuted : C.green} />
+            <MaterialCommunityIcons name="video" size={20} color={mediaCount >= 4 ? C.textMuted : C.accent} />
           </TouchableOpacity>
           <View style={cs.toolbarDivider} />
           <Text style={cs.charCount}>{content.length > 0 ? `${content.length}/2000` : ''}</Text>
@@ -721,7 +721,7 @@ function ThreadDetailView({ threadId, userId, authorName, reputationTags, vehicl
 
       <View style={{ flex: 1, paddingBottom: keyboardHeight }}>
         {loading ? (
-          <View style={dv.loadingWrap}><ActivityIndicator color={C.green} size="large" /></View>
+          <View style={dv.loadingWrap}><ActivityIndicator color={C.accent} size="large" /></View>
         ) : !thread ? (
           <View style={dv.loadingWrap}><Text style={{ color: C.textMuted }}>Thread not found</Text></View>
         ) : (
@@ -757,7 +757,7 @@ function ThreadDetailView({ threadId, userId, authorName, reputationTags, vehicl
 
               {thread.category === 'local_updates' && replies.some((r) => r.isStatusReport) && (
                 <View style={dv.statusSummary}>
-                  <MaterialCommunityIcons name="lightning-bolt" size={12} color={C.green} />
+                  <MaterialCommunityIcons name="lightning-bolt" size={12} color={C.accent} />
                   <Text style={dv.statusSummaryText}>
                     {replies.filter((r) => r.isStatusReport).length} community status report{replies.filter((r) => r.isStatusReport).length !== 1 ? 's' : ''} below
                   </Text>
@@ -868,7 +868,7 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
       </View>
 
       {loading ? (
-        <View style={lv.loadingWrap}><ActivityIndicator color={C.green} /></View>
+        <View style={lv.loadingWrap}><ActivityIndicator color={C.accent} /></View>
       ) : (
         <ScrollView
           style={{ flex: 1 }}
@@ -876,7 +876,7 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
           showsVerticalScrollIndicator={false}
         >
           <View style={lv.statsBar}>
-            <View style={lv.stat}><MaterialCommunityIcons name="account-group" size={12} color={C.green} /><Text style={lv.statText}>{threads.length} threads</Text></View>
+            <View style={lv.stat}><MaterialCommunityIcons name="account-group" size={12} color={C.accent} /><Text style={lv.statText}>{threads.length} threads</Text></View>
             <View style={lv.statDivider} />
             <View style={lv.stat}><MaterialCommunityIcons name="lightning-bolt" size={12} color="#22c55e" /><Text style={lv.statText}>Malaysian EV Community</Text></View>
             <View style={lv.statDivider} />

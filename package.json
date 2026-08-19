@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "@expo-google-fonts/inter": "^0.4.2",
+    "@expo-google-fonts/poppins": "^0.4.1",
     "@expo/cli": "^56.1.16",
     "@expo/ngrok": "^4.1.0",
     "@expo/vector-icons": "^15.0.2",

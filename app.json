@@ -6,11 +6,11 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "my.wzbgroup.plugout",
-      "buildNumber": "6",
+      "buildNumber": "7",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "PlugOut needs your location to show nearby chargers and plan routes.",
         "NSLocationAlwaysUsageDescription": "PlugOut uses your location to track your trip and notify you of nearby chargers.",

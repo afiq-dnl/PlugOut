@@ -115,7 +115,7 @@ export function HomeScreen({ onNavigate }: Props) {
   const isSmartRange = vehicle !== null && driverProfile.tripsRecorded > 0;
 
   const QUICK: { label: string; icon: string; color: string; onPress: () => void }[] = [
-    { label: 'Find Charger', icon: 'lightning-bolt',          color: C.green,   onPress: () => onNavigate('Navigation') },
+    { label: 'Find Charger', icon: 'lightning-bolt',          color: C.accent,   onPress: () => onNavigate('Navigation') },
     { label: 'Plan Route',   icon: 'navigation-variant',   color: C.blue,    onPress: () => onNavigate('Navigation') },
     { label: 'Emergency',    icon: 'alert-circle', color: C.red,     onPress: () => Alert.alert('Emergency Contacts', 'Police: 999\nFire / Ambulance: 994\nPLUS Hotline: 1-800-88-0000', [{ text: 'Call 999', onPress: () => Linking.openURL('tel:999') }, { text: 'Close', style: 'cancel' }]) },
     { label: 'Book Service', icon: 'tools',         color: C.yellow,  onPress: () => onNavigate('Service') },
@@ -159,7 +159,7 @@ export function HomeScreen({ onNavigate }: Props) {
               <View style={s.bar}>
                 <View style={[s.barFill, {
                   width: `${effectiveBatteryPct}%` as any,
-                  backgroundColor: effectiveBatteryPct > 20 ? C.green : C.red,
+                  backgroundColor: effectiveBatteryPct > 20 ? C.accent : C.red,
                 }]} />
               </View>
               <View style={s.rangeRow}>
@@ -171,7 +171,7 @@ export function HomeScreen({ onNavigate }: Props) {
             {/* Stats footer with icons */}
             <View style={s.vehicleFooter}>
               {[
-                { label: 'Last charged',  icon: 'lightning-bolt' as const, color: C.green,     val: vehicle.lastChargedAt  ? new Date(vehicle.lastChargedAt).toLocaleString('en-MY',  { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—' },
+                { label: 'Last charged',  icon: 'lightning-bolt' as const, color: C.accent,     val: vehicle.lastChargedAt  ? new Date(vehicle.lastChargedAt).toLocaleString('en-MY',  { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—' },
                 { label: 'Last serviced', icon: 'wrench'         as const, color: C.textMuted, val: vehicle.lastServicedAt ? new Date(vehicle.lastServicedAt).toLocaleDateString('en-MY', { day: 'numeric', month: 'long', year: 'numeric' }) : '—' },
                 { label: 'Next service',  icon: 'calendar'       as const, color: C.textMuted, val: vehicle.nextServiceKm  ? `${vehicle.nextServiceKm.toLocaleString()}km` : '—' },
               ].map((item) => (
@@ -214,7 +214,7 @@ export function HomeScreen({ onNavigate }: Props) {
             <Text style={s.sectionTitle}>Nearby Chargers</Text>
             <TouchableOpacity onPress={() => onNavigate('Navigation')} style={s.viewAllRow}>
               <Text style={s.viewAll}>View Map</Text>
-              <MaterialCommunityIcons name="chevron-right" size={13} color={C.green} />
+              <MaterialCommunityIcons name="chevron-right" size={13} color={C.accent} />
             </TouchableOpacity>
           </View>
           {nearbyChargers.length === 0 ? (
@@ -242,7 +242,7 @@ export function HomeScreen({ onNavigate }: Props) {
               const distKm     = userLocation ? haversineKm(userLocation, c.coordinates) : null;
               const distLabel  = distKm != null ? (distKm < 1 ? `${Math.round(distKm * 1000)} m away` : `${distKm.toFixed(1)} km away`) : null;
               const avail  = availCount > 0;
-              const color  = avail ? C.green : c.status === 'offline' ? C.textMuted : C.red;
+              const color  = avail ? C.accent : c.status === 'offline' ? C.textMuted : C.red;
               const status = avail ? `${availCount}/${totalCount} free` : c.status === 'offline' ? 'Offline' : 'Full';
               return (
                 <TouchableOpacity
@@ -260,8 +260,8 @@ export function HomeScreen({ onNavigate }: Props) {
                       <Text style={s.chargerMeta}>{typeLabel}</Text>
                       {distLabel && (
                         <View style={s.distPill}>
-                          <MaterialCommunityIcons name="map-marker" size={10} color={C.green} />
-                          <Text style={[s.distTxt, { color: C.green }]}>{distLabel}</Text>
+                          <MaterialCommunityIcons name="map-marker" size={10} color={C.accent} />
+                          <Text style={[s.distTxt, { color: C.accent }]}>{distLabel}</Text>
                         </View>
                       )}
                     </View>
@@ -281,11 +281,11 @@ export function HomeScreen({ onNavigate }: Props) {
             <Text style={s.sectionTitle}>EV News</Text>
             <TouchableOpacity style={s.viewAllRow} onPress={() => Linking.openURL('https://news.google.com/search?q=EV+Malaysia+electric+car').catch(() => {})}>
               <Text style={s.viewAll}>View All</Text>
-              <MaterialCommunityIcons name="chevron-right" size={13} color={C.green} />
+              <MaterialCommunityIcons name="chevron-right" size={13} color={C.accent} />
             </TouchableOpacity>
           </View>
           {newsLoading ? (
-            <ActivityIndicator color={C.green} style={{ paddingVertical: 24 }} />
+            <ActivityIndicator color={C.accent} style={{ paddingVertical: 24 }} />
           ) : news.length === 0 ? (
             <View style={s.newsEmpty}>
               <MaterialCommunityIcons name="wifi-off" size={20} color={C.textMuted} />
@@ -320,7 +320,7 @@ export function HomeScreen({ onNavigate }: Props) {
             <Text style={s.sectionTitle}>Community Feed</Text>
             <TouchableOpacity onPress={() => onNavigate('Community')} style={s.viewAllRow}>
               <Text style={s.viewAll}>View All</Text>
-              <MaterialCommunityIcons name="chevron-right" size={13} color={C.green} />
+              <MaterialCommunityIcons name="chevron-right" size={13} color={C.accent} />
             </TouchableOpacity>
           </View>
           {threads.map((t, i) => (
@@ -402,7 +402,7 @@ function makeStyles(C: ColorSet) {
     sectionRow:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
     sectionTitle:{ fontSize: 15, fontWeight: '700', color: C.text },
     viewAllRow:  { flexDirection: 'row', alignItems: 'center', gap: 2 },
-    viewAll:     { fontSize: 13, color: C.green, fontWeight: '600' },
+    viewAll:     { fontSize: 13, color: C.accent, fontWeight: '600' },
 
     chargerRow:     { backgroundColor: C.card, borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: C.border },
     chargerIconWrap:{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
@@ -421,7 +421,7 @@ function makeStyles(C: ColorSet) {
     newsMeta:  { fontSize: 11, color: C.textMuted },
 
     feedCard:      { backgroundColor: C.card, borderRadius: 14, padding: 12, flexDirection: 'row', gap: 10, borderWidth: 1, borderColor: C.border },
-    feedAvatar:    { width: 38, height: 38, borderRadius: 19, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' },
+    feedAvatar:    { width: 38, height: 38, borderRadius: 19, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
     feedAvatarTxt: { fontSize: 15, fontWeight: '800', color: C.onAccent },
     feedTop:       { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
     feedAuthor:    { fontSize: 13, fontWeight: '700', color: C.text },
