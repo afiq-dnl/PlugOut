@@ -9,6 +9,8 @@ import { searchPlaces, GeoResult } from '../../core/services/geocodingService';
 import { DEFAULT_REGION } from '../../core/constants';
 import { haversineKm } from '../../core/utils';
 import { CONFIG } from '../../core/config';
+import { useThemeColors } from '../../core/hooks/useThemeColors';
+import type { ColorSet } from '../../theme/themes';
 
 // ─── Charger network pricing (RM/kWh, Malaysia 2025) ─────────────────────────
 const NETWORKS = [
@@ -67,9 +69,12 @@ const PRESET_CHARGER_LOCATIONS = [
 ];
 
 export function TripPlannerScreen() {
-  const vehicle    = useStore((s) => s.vehicle);
-  const batteryPct = useStore((s) => s.batteryPct);
-  const userLocation = useStore((s) => s.userLocation);
+  const C = useThemeColors();
+  const s = React.useMemo(() => makeStyles(C), [C]);
+
+  const vehicle      = useStore((st) => st.vehicle);
+  const batteryPct   = useStore((st) => st.batteryPct);
+  const userLocation = useStore((st) => st.userLocation);
 
   // ── Cost calculator state ──
   const [destText,    setDestText]    = useState('');
@@ -80,10 +85,10 @@ export function TripPlannerScreen() {
   const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ── Amenities state ──
-  const [selCharger,    setSelCharger]    = useState<typeof PRESET_CHARGER_LOCATIONS[0] | null>(null);
-  const [amenities,     setAmenities]     = useState<POI[]>([]);
-  const [amenLoading,   setAmenLoading]   = useState(false);
-  const [amenError,     setAmenError]     = useState(false);
+  const [selCharger,  setSelCharger]  = useState<typeof PRESET_CHARGER_LOCATIONS[0] | null>(null);
+  const [amenities,   setAmenities]   = useState<POI[]>([]);
+  const [amenLoading, setAmenLoading] = useState(false);
+  const [amenError,   setAmenError]   = useState(false);
 
   // ── Derived cost calc ──
   const origin = userLocation ?? { latitude: DEFAULT_REGION.latitude, longitude: DEFAULT_REGION.longitude };
@@ -133,79 +138,79 @@ export function TripPlannerScreen() {
   }
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView style={s.scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
 
       {/* ══ SECTION 1: COST CALCULATOR ══ */}
-      <View style={styles.sectionHeader}>
-        <View style={styles.sectionIconBox}>
-          <MaterialCommunityIcons name="currency-sign" size={15} color="#3b82f6" />
+      <View style={s.sectionHeader}>
+        <View style={s.sectionIconBox}>
+          <MaterialCommunityIcons name="currency-sign" size={15} color={C.blue} />
         </View>
-        <Text style={styles.sectionTitle}>Charging Cost Calculator</Text>
+        <Text style={s.sectionTitle}>Charging Cost Calculator</Text>
       </View>
 
       {/* Vehicle info */}
       {vehicle ? (
-        <View style={styles.vehicleRow}>
-          <MaterialCommunityIcons name="battery-charging" size={14} color="#3b82f6" />
-          <Text style={styles.vehicleText}>{vehicle.make} {vehicle.model} · {batteryPct}% battery</Text>
+        <View style={s.vehicleRow}>
+          <MaterialCommunityIcons name="battery-charging" size={14} color={C.blue} />
+          <Text style={s.vehicleText}>{vehicle.make} {vehicle.model} · {batteryPct}% battery</Text>
         </View>
       ) : (
-        <View style={styles.warnRow}>
-          <MaterialCommunityIcons name="alert-circle" size={14} color="#f59e0b" />
-          <Text style={styles.warnText}>Select your vehicle in the Vehicle tab for accurate results</Text>
+        <View style={s.warnRow}>
+          <MaterialCommunityIcons name="alert-circle" size={14} color={C.yellow} />
+          <Text style={s.warnText}>Select your vehicle in the Vehicle tab for accurate results</Text>
         </View>
       )}
 
       {/* Destination search */}
-      <View style={styles.searchBox}>
-        <MaterialCommunityIcons name="map-marker" size={14} color="#8b8fa8" />
+      <View style={s.searchBox}>
+        <MaterialCommunityIcons name="map-marker" size={14} color={C.textMuted} />
         <TextInput
-          style={styles.searchInput}
+          style={s.searchInput}
           placeholder="Where are you going?"
-          placeholderTextColor="#4b4f6a"
+          placeholderTextColor={C.textSub}
           value={destText}
           onChangeText={handleDestSearch}
         />
-        {destLoading && <ActivityIndicator size="small" color="#3b82f6" />}
+        {destLoading && <ActivityIndicator size="small" color={C.blue} />}
         {destText.length > 0 && !destLoading && (
           <TouchableOpacity onPress={() => { setDestText(''); setDestination(null); setDestResults([]); }}>
-            <MaterialCommunityIcons name="close" size={14} color="#8b8fa8" />
+            <MaterialCommunityIcons name="close" size={14} color={C.textMuted} />
           </TouchableOpacity>
         )}
       </View>
 
       {destResults.length > 0 && (
-        <View style={styles.dropdown}>
+        <View style={s.dropdown}>
           {destResults.map((r, i) => (
             <TouchableOpacity
               key={i}
-              style={[styles.dropdownItem, i < destResults.length - 1 && styles.dropdownDivider]}
+              style={[s.dropdownItem, i < destResults.length - 1 && s.dropdownDivider]}
               onPress={() => handleSelectDest(r)}
             >
-              <MaterialCommunityIcons name="map-marker" size={13} color="#3b82f6" />
-              <Text style={styles.dropdownText} numberOfLines={1}>{r.label}</Text>
+              <MaterialCommunityIcons name="map-marker" size={13} color={C.blue} />
+              <Text style={s.dropdownText} numberOfLines={1}>{r.label}</Text>
             </TouchableOpacity>
           ))}
         </View>
       )}
 
       {/* Charge type toggle */}
-      <View style={styles.toggleRow}>
-        <Text style={styles.toggleLabel}>Charger type</Text>
-        <View style={styles.toggle}>
+      <View style={s.toggleRow}>
+        <Text style={s.toggleLabel}>Charger type</Text>
+        <View style={s.toggle}>
           <TouchableOpacity
-            style={[styles.toggleBtn, chargeType === 'dc' && styles.toggleBtnActive]}
+            style={[s.toggleBtn, chargeType === 'dc' && s.toggleBtnActive]}
             onPress={() => setChargeType('dc')}
           >
-            <MaterialCommunityIcons name="lightning-bolt" size={12} color={chargeType === 'dc' ? '#fff' : '#8b8fa8'} />
-            <Text style={[styles.toggleBtnText, chargeType === 'dc' && styles.toggleBtnTextActive]}>DC Fast</Text>
+            <MaterialCommunityIcons name="lightning-bolt" size={12} color={chargeType === 'dc' ? '#fff' : C.textMuted} />
+            <Text style={[s.toggleBtnText, chargeType === 'dc' && s.toggleBtnTextActive]}>DC Fast</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.toggleBtn, chargeType === 'ac' && styles.toggleBtnActive]}
+            style={[s.toggleBtn, chargeType === 'ac' && s.toggleBtnActive]}
             onPress={() => setChargeType('ac')}
           >
-            <MaterialCommunityIcons name="battery-charging" size={12} color={chargeType === 'ac' ? '#fff' : '#8b8fa8'} />
-            <Text style={[styles.toggleBtnText, chargeType === 'ac' && styles.toggleBtnTextActive]}>AC</Text>
+            <MaterialCommunityIcons name="battery-charging" size={12} color={chargeType === 'ac' ? '#fff' : C.textMuted} />
+            <Text style={[s.toggleBtnText, chargeType === 'ac' && s.toggleBtnTextActive]}>AC</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -214,47 +219,47 @@ export function TripPlannerScreen() {
       {destination && (
         <>
           {/* Trip summary */}
-          <View style={styles.tripSummary}>
-            <View style={styles.tripStat}>
-              <Text style={styles.tripStatVal}>{Math.round(distKm)} km</Text>
-              <Text style={styles.tripStatLabel}>Est. distance</Text>
+          <View style={s.tripSummary}>
+            <View style={s.tripStat}>
+              <Text style={s.tripStatVal}>{Math.round(distKm)} km</Text>
+              <Text style={s.tripStatLabel}>Est. distance</Text>
             </View>
-            <View style={styles.tripDivider} />
-            <View style={styles.tripStat}>
-              <Text style={styles.tripStatVal}>{kwhNeeded > 0 ? kwhNeeded.toFixed(1) : '—'}</Text>
-              <Text style={styles.tripStatLabel}>kWh needed</Text>
+            <View style={s.tripDivider} />
+            <View style={s.tripStat}>
+              <Text style={s.tripStatVal}>{kwhNeeded > 0 ? kwhNeeded.toFixed(1) : '—'}</Text>
+              <Text style={s.tripStatLabel}>kWh needed</Text>
             </View>
-            <View style={styles.tripDivider} />
-            <View style={styles.tripStat}>
-              <Text style={[styles.tripStatVal, { color: '#f59e0b' }]}>RM {petrolCost.toFixed(2)}</Text>
-              <Text style={styles.tripStatLabel}>Petrol equiv.</Text>
+            <View style={s.tripDivider} />
+            <View style={s.tripStat}>
+              <Text style={[s.tripStatVal, { color: C.yellow }]}>RM {petrolCost.toFixed(2)}</Text>
+              <Text style={s.tripStatLabel}>Petrol equiv.</Text>
             </View>
           </View>
 
           {/* Network cost comparison */}
-          <Text style={styles.subLabel}>Cost by network</Text>
+          <Text style={s.subLabel}>Cost by network</Text>
           {NETWORKS.map((n) => {
             const rate = chargeType === 'dc' ? n.dcRate : n.acRate;
             const cost = kwhNeeded * rate;
             const saving = petrolCost - cost;
             return (
-              <View key={n.name} style={styles.networkRow}>
-                <View style={[styles.networkDot, { backgroundColor: n.color }]} />
-                <Text style={styles.networkName}>{n.name}</Text>
-                <Text style={styles.networkRate}>RM {rate.toFixed(2)}/kWh</Text>
-                <View style={styles.networkCostCol}>
-                  <Text style={styles.networkCost}>RM {cost.toFixed(2)}</Text>
+              <View key={n.name} style={s.networkRow}>
+                <View style={[s.networkDot, { backgroundColor: n.color }]} />
+                <Text style={s.networkName}>{n.name}</Text>
+                <Text style={s.networkRate}>RM {rate.toFixed(2)}/kWh</Text>
+                <View style={s.networkCostCol}>
+                  <Text style={s.networkCost}>RM {cost.toFixed(2)}</Text>
                   {saving > 0 && (
-                    <Text style={styles.networkSaving}>save RM {saving.toFixed(2)}</Text>
+                    <Text style={s.networkSaving}>save RM {saving.toFixed(2)}</Text>
                   )}
                 </View>
               </View>
             );
           })}
 
-          <View style={styles.petrolNote}>
-            <MaterialCommunityIcons name="information" size={12} color="#4b4f6a" />
-            <Text style={styles.petrolNoteText}>
+          <View style={s.petrolNote}>
+            <MaterialCommunityIcons name="information" size={12} color={C.textSub} />
+            <Text style={s.petrolNoteText}>
               Petrol estimate: {AVG_PETROL_L_PER_100KM}L/100km at RON95 RM{PETROL_PRICE_PER_L.toFixed(2)}/L · Network rates are estimates — verify in each network's app
             </Text>
           </View>
@@ -262,33 +267,33 @@ export function TripPlannerScreen() {
       )}
 
       {!destination && (
-        <View style={styles.emptyHint}>
-          <MaterialCommunityIcons name="magnify" size={28} color="#1e2235" style={{ marginBottom: 10 }} />
-          <Text style={styles.emptyHintText}>Enter a destination to see cost comparison</Text>
+        <View style={s.emptyHint}>
+          <MaterialCommunityIcons name="magnify" size={28} color={C.textMuted} style={{ marginBottom: 10 }} />
+          <Text style={s.emptyHintText}>Enter a destination to see cost comparison</Text>
         </View>
       )}
 
-      <View style={styles.divider} />
+      <View style={s.divider} />
 
       {/* ══ SECTION 2: WHILE YOU CHARGE ══ */}
-      <View style={styles.sectionHeader}>
-        <View style={styles.sectionIconBox}>
-          <MaterialCommunityIcons name="coffee" size={15} color="#3b82f6" />
+      <View style={s.sectionHeader}>
+        <View style={s.sectionIconBox}>
+          <MaterialCommunityIcons name="coffee" size={15} color={C.blue} />
         </View>
-        <Text style={styles.sectionTitle}>While You Charge</Text>
+        <Text style={s.sectionTitle}>While You Charge</Text>
       </View>
-      <Text style={styles.sectionDesc}>Pick a charging location to see what's nearby</Text>
+      <Text style={s.sectionDesc}>Pick a charging location to see what's nearby</Text>
 
       {/* Charger location list */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chargerScroll}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.chargerScroll}>
         {PRESET_CHARGER_LOCATIONS.map((loc) => (
           <TouchableOpacity
             key={loc.name}
-            style={[styles.chargerChip, selCharger?.name === loc.name && styles.chargerChipActive]}
+            style={[s.chargerChip, selCharger?.name === loc.name && s.chargerChipActive]}
             onPress={() => handleSelectChargerLocation(loc)}
           >
-            <MaterialCommunityIcons name="lightning-bolt" size={11} color={selCharger?.name === loc.name ? '#fff' : '#8b8fa8'} />
-            <Text style={[styles.chargerChipText, selCharger?.name === loc.name && styles.chargerChipTextActive]}>
+            <MaterialCommunityIcons name="lightning-bolt" size={11} color={selCharger?.name === loc.name ? '#fff' : C.textMuted} />
+            <Text style={[s.chargerChipText, selCharger?.name === loc.name && s.chargerChipTextActive]}>
               {loc.name}
             </Text>
           </TouchableOpacity>
@@ -297,23 +302,23 @@ export function TripPlannerScreen() {
 
       {/* Amenities */}
       {amenLoading && (
-        <View style={styles.centred}>
-          <ActivityIndicator color="#3b82f6" />
-          <Text style={styles.loadingText}>Finding nearby places…</Text>
+        <View style={s.centred}>
+          <ActivityIndicator color={C.blue} />
+          <Text style={s.loadingText}>Finding nearby places…</Text>
         </View>
       )}
 
       {!amenLoading && selCharger && amenities.length > 0 && (
         <>
-          <Text style={styles.subLabel}>Nearby · {selCharger.name}</Text>
+          <Text style={s.subLabel}>Nearby · {selCharger.name}</Text>
           {amenities.map((poi) => (
-            <View key={poi.id} style={styles.poiRow}>
-              <View style={styles.poiIcon}>
-                <MaterialCommunityIcons name={(AMENITY_ICONS[poi.type] ?? 'map-pin') as any} size={14} color="#3b82f6" />
+            <View key={poi.id} style={s.poiRow}>
+              <View style={s.poiIcon}>
+                <MaterialCommunityIcons name={(AMENITY_ICONS[poi.type] ?? 'map-marker') as any} size={14} color={C.blue} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.poiName}>{poi.name}</Text>
-                <Text style={styles.poiType}>{poi.type.replace(/_/g, ' ')}</Text>
+                <Text style={s.poiName}>{poi.name}</Text>
+                <Text style={s.poiType}>{poi.type.replace(/_/g, ' ')}</Text>
               </View>
             </View>
           ))}
@@ -321,16 +326,16 @@ export function TripPlannerScreen() {
       )}
 
       {!amenLoading && amenError && (
-        <View style={styles.emptyHint}>
-          <MaterialCommunityIcons name="map-marker" size={28} color="#1e2235" style={{ marginBottom: 10 }} />
-          <Text style={styles.emptyHintText}>No amenities found nearby</Text>
+        <View style={s.emptyHint}>
+          <MaterialCommunityIcons name="map-marker" size={28} color={C.textMuted} style={{ marginBottom: 10 }} />
+          <Text style={s.emptyHintText}>No amenities found nearby</Text>
         </View>
       )}
 
       {!selCharger && !amenLoading && (
-        <View style={styles.emptyHint}>
-          <MaterialCommunityIcons name="lightning-bolt" size={28} color="#1e2235" style={{ marginBottom: 10 }} />
-          <Text style={styles.emptyHintText}>Select a charging location above</Text>
+        <View style={s.emptyHint}>
+          <MaterialCommunityIcons name="lightning-bolt" size={28} color={C.textMuted} style={{ marginBottom: 10 }} />
+          <Text style={s.emptyHintText}>Select a charging location above</Text>
         </View>
       )}
 
@@ -339,109 +344,115 @@ export function TripPlannerScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: '#0f1117' },
-  content: { padding: 16, paddingBottom: 48 },
+function makeStyles(C: ColorSet) {
+  return StyleSheet.create({
+    scroll:   { flex: 1, backgroundColor: C.bg },
+    content:  { padding: 16, paddingBottom: 48 },
 
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
-  sectionIconBox: {
-    width: 32, height: 32, borderRadius: 9,
-    backgroundColor: '#3b82f618', alignItems: 'center', justifyContent: 'center',
-  },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: '#e8eaf0' },
-  sectionDesc: { fontSize: 12, color: '#8b8fa8', marginBottom: 14, marginTop: -8 },
+    sectionHeader:  { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
+    sectionIconBox: {
+      width: 32, height: 32, borderRadius: 9,
+      backgroundColor: C.blue + '18', alignItems: 'center', justifyContent: 'center',
+    },
+    sectionTitle: { fontSize: 16, fontWeight: '700', color: C.text },
+    sectionDesc:  { fontSize: 12, color: C.textMuted, marginBottom: 14, marginTop: -8 },
 
-  vehicleRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: '#3b82f610', borderRadius: 10, borderWidth: 1, borderColor: '#3b82f625',
-    paddingHorizontal: 12, paddingVertical: 9, marginBottom: 12,
-  },
-  vehicleText: { fontSize: 13, color: '#60a5fa', fontWeight: '600' },
-  warnRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: '#f59e0b10', borderRadius: 10, borderWidth: 1, borderColor: '#f59e0b25',
-    paddingHorizontal: 12, paddingVertical: 9, marginBottom: 12,
-  },
-  warnText: { fontSize: 12, color: '#fbbf24', flex: 1 },
+    vehicleRow: {
+      flexDirection: 'row', alignItems: 'center', gap: 8,
+      backgroundColor: C.blue + '10', borderRadius: 10, borderWidth: 1, borderColor: C.blue + '25',
+      paddingHorizontal: 12, paddingVertical: 9, marginBottom: 12,
+    },
+    vehicleText: { fontSize: 13, color: C.blue, fontWeight: '600' },
 
-  searchBox: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: '#1a1d2e', borderRadius: 12, borderWidth: 1, borderColor: '#1e2235',
-    paddingHorizontal: 14, paddingVertical: 12, marginBottom: 8,
-  },
-  searchInput: { flex: 1, color: '#e8eaf0', fontSize: 14 },
+    warnRow: {
+      flexDirection: 'row', alignItems: 'center', gap: 8,
+      backgroundColor: C.yellow + '10', borderRadius: 10, borderWidth: 1, borderColor: C.yellow + '25',
+      paddingHorizontal: 12, paddingVertical: 9, marginBottom: 12,
+    },
+    warnText: { fontSize: 12, color: C.yellow, flex: 1 },
 
-  dropdown: {
-    backgroundColor: '#1a1d2e', borderRadius: 12, borderWidth: 1, borderColor: '#1e2235',
-    marginBottom: 12, overflow: 'hidden',
-  },
-  dropdownItem: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13 },
-  dropdownDivider: { borderBottomWidth: 1, borderBottomColor: '#1e2235' },
-  dropdownText: { flex: 1, color: '#e8eaf0', fontSize: 13 },
+    searchBox: {
+      flexDirection: 'row', alignItems: 'center', gap: 10,
+      backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.border,
+      paddingHorizontal: 14, paddingVertical: 12, marginBottom: 8,
+    },
+    searchInput: { flex: 1, color: C.text, fontSize: 14 },
 
-  toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
-  toggleLabel: { fontSize: 13, color: '#8b8fa8' },
-  toggle: { flexDirection: 'row', backgroundColor: '#1a1d2e', borderRadius: 10, padding: 3, borderWidth: 1, borderColor: '#1e2235' },
-  toggleBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8 },
-  toggleBtnActive: { backgroundColor: '#3b82f6' },
-  toggleBtnText: { fontSize: 12, fontWeight: '600', color: '#8b8fa8' },
-  toggleBtnTextActive: { color: '#fff' },
+    dropdown: {
+      backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.border,
+      marginBottom: 12, overflow: 'hidden',
+    },
+    dropdownItem:    { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13 },
+    dropdownDivider: { borderBottomWidth: 1, borderBottomColor: C.border },
+    dropdownText:    { flex: 1, color: C.text, fontSize: 13 },
 
-  tripSummary: {
-    flexDirection: 'row', backgroundColor: '#1a1d2e', borderRadius: 14,
-    paddingVertical: 14, marginBottom: 16, borderWidth: 1, borderColor: '#1e2235',
-  },
-  tripStat: { flex: 1, alignItems: 'center' },
-  tripStatVal: { fontSize: 17, fontWeight: '800', color: '#e8eaf0', marginBottom: 3 },
-  tripStatLabel: { fontSize: 10, color: '#8b8fa8' },
-  tripDivider: { width: 1, backgroundColor: '#1e2235' },
+    toggleRow:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
+    toggleLabel: { fontSize: 13, color: C.textMuted },
+    toggle: {
+      flexDirection: 'row', backgroundColor: C.card, borderRadius: 10,
+      padding: 3, borderWidth: 1, borderColor: C.border,
+    },
+    toggleBtn:          { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8 },
+    toggleBtnActive:    { backgroundColor: C.blue },
+    toggleBtnText:      { fontSize: 12, fontWeight: '600', color: C.textMuted },
+    toggleBtnTextActive:{ color: '#fff' },
 
-  subLabel: { fontSize: 11, fontWeight: '700', color: '#4b4f6a', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10 },
+    tripSummary: {
+      flexDirection: 'row', backgroundColor: C.card, borderRadius: 14,
+      paddingVertical: 14, marginBottom: 16, borderWidth: 1, borderColor: C.border,
+    },
+    tripStat:      { flex: 1, alignItems: 'center' },
+    tripStatVal:   { fontSize: 17, fontWeight: '800', color: C.text, marginBottom: 3 },
+    tripStatLabel: { fontSize: 10, color: C.textMuted },
+    tripDivider:   { width: 1, backgroundColor: C.border },
 
-  networkRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: '#1a1d2e', borderRadius: 12, padding: 14,
-    marginBottom: 6, borderWidth: 1, borderColor: '#1e2235',
-  },
-  networkDot: { width: 8, height: 8, borderRadius: 4 },
-  networkName: { flex: 1, fontSize: 13, fontWeight: '600', color: '#e8eaf0' },
-  networkRate: { fontSize: 11, color: '#8b8fa8', marginRight: 8 },
-  networkCostCol: { alignItems: 'flex-end' },
-  networkCost: { fontSize: 14, fontWeight: '700', color: '#e8eaf0' },
-  networkSaving: { fontSize: 10, color: '#22c55e', marginTop: 1 },
+    subLabel: { fontSize: 11, fontWeight: '700', color: C.textSub, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10 },
 
-  petrolNote: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    marginTop: 10, marginBottom: 4,
-  },
-  petrolNoteText: { fontSize: 11, color: '#4b4f6a', flex: 1 },
+    networkRow: {
+      flexDirection: 'row', alignItems: 'center', gap: 10,
+      backgroundColor: C.card, borderRadius: 12, padding: 14,
+      marginBottom: 6, borderWidth: 1, borderColor: C.border,
+    },
+    networkDot:     { width: 8, height: 8, borderRadius: 4 },
+    networkName:    { flex: 1, fontSize: 13, fontWeight: '600', color: C.text },
+    networkRate:    { fontSize: 11, color: C.textMuted, marginRight: 8 },
+    networkCostCol: { alignItems: 'flex-end' },
+    networkCost:    { fontSize: 14, fontWeight: '700', color: C.text },
+    networkSaving:  { fontSize: 10, color: '#22c55e', marginTop: 1 },
 
-  divider: { height: 1, backgroundColor: '#1a1d2e', marginVertical: 24 },
+    petrolNote: {
+      flexDirection: 'row', alignItems: 'center', gap: 6,
+      marginTop: 10, marginBottom: 4,
+    },
+    petrolNoteText: { fontSize: 11, color: C.textSub, flex: 1 },
 
-  chargerScroll: { marginBottom: 16 },
-  chargerChip: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: '#1a1d2e', borderRadius: 20, borderWidth: 1, borderColor: '#1e2235',
-    paddingHorizontal: 14, paddingVertical: 8, marginRight: 8,
-  },
-  chargerChipActive: { backgroundColor: '#3b82f6', borderColor: '#3b82f6' },
-  chargerChipText: { fontSize: 12, color: '#8b8fa8', fontWeight: '600' },
-  chargerChipTextActive: { color: '#fff' },
+    divider: { height: 1, backgroundColor: C.border, marginVertical: 24 },
 
-  poiRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: '#1a1d2e', borderRadius: 12, padding: 13,
-    marginBottom: 6, borderWidth: 1, borderColor: '#1e2235',
-  },
-  poiIcon: {
-    width: 34, height: 34, borderRadius: 9,
-    backgroundColor: '#3b82f618', alignItems: 'center', justifyContent: 'center',
-  },
-  poiName: { fontSize: 13, fontWeight: '600', color: '#e8eaf0', marginBottom: 2 },
-  poiType: { fontSize: 11, color: '#8b8fa8', textTransform: 'capitalize' },
+    chargerScroll: { marginBottom: 16 },
+    chargerChip: {
+      flexDirection: 'row', alignItems: 'center', gap: 6,
+      backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.border,
+      paddingHorizontal: 14, paddingVertical: 8, marginRight: 8,
+    },
+    chargerChipActive:    { backgroundColor: C.blue, borderColor: C.blue },
+    chargerChipText:      { fontSize: 12, color: C.textMuted, fontWeight: '600' },
+    chargerChipTextActive:{ color: '#fff' },
 
-  centred: { alignItems: 'center', paddingVertical: 28, gap: 10 },
-  loadingText: { fontSize: 13, color: '#8b8fa8' },
-  emptyHint: { alignItems: 'center', paddingVertical: 36 },
-  emptyHintText: { fontSize: 13, color: '#4b4f6a' },
-});
+    poiRow: {
+      flexDirection: 'row', alignItems: 'center', gap: 12,
+      backgroundColor: C.card, borderRadius: 12, padding: 13,
+      marginBottom: 6, borderWidth: 1, borderColor: C.border,
+    },
+    poiIcon: {
+      width: 34, height: 34, borderRadius: 9,
+      backgroundColor: C.blue + '18', alignItems: 'center', justifyContent: 'center',
+    },
+    poiName: { fontSize: 13, fontWeight: '600', color: C.text, marginBottom: 2 },
+    poiType: { fontSize: 11, color: C.textMuted, textTransform: 'capitalize' },
+
+    centred:       { alignItems: 'center', paddingVertical: 28, gap: 10 },
+    loadingText:   { fontSize: 13, color: C.textMuted },
+    emptyHint:     { alignItems: 'center', paddingVertical: 36 },
+    emptyHintText: { fontSize: 13, color: C.textSub },
+  });
+}
