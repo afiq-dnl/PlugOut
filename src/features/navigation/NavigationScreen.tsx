@@ -36,7 +36,25 @@ import {
 } from '../../core/services/recentDestinations';
 import type { ColorSet } from '../../theme/themes';
 
-const MAP_STYLE = 'mapbox://styles/mapbox/navigation-night-v1';
+const DAY_STYLE   = 'mapbox://styles/mapbox/outdoors-v12';
+const NIGHT_STYLE = 'mapbox://styles/mapbox/navigation-night-v1';
+
+// Day: 6 am – 7 pm
+function isDay(): boolean {
+  const h = new Date().getHours();
+  return h >= 6 && h < 19;
+}
+
+// ms until the next style transition (6:00 or 19:00)
+function msUntilNextTransition(): number {
+  const now  = new Date();
+  const next = new Date(now);
+  const h    = now.getHours();
+  if (h < 6)       { next.setHours(6,  0, 0, 0); }
+  else if (h < 19) { next.setHours(19, 0, 0, 0); }
+  else             { next.setDate(now.getDate() + 1); next.setHours(6, 0, 0, 0); }
+  return next.getTime() - now.getTime();
+}
 
 const FILTERS = [
   { key: 'ccs',   label: 'CCS (DC Fast)' },
@@ -115,6 +133,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const pendingNavTarget   = useStore(st => st.pendingNavTarget);
   const setPendingNavTarget = useStore(st => st.setPendingNavTarget);
 
+  const [mapStyle, setMapStyle] = useState(isDay() ? DAY_STYLE : NIGHT_STYLE);
   const [navView, setNavView] = useState<'map' | 'plan'>('map');
 
   const [destText,    setDestText]    = useState('');
@@ -196,6 +215,19 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       animationDuration: 600,
     });
   }
+
+  // Auto day/night map style switching
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    function scheduleNext() {
+      timer = setTimeout(() => {
+        setMapStyle(isDay() ? DAY_STYLE : NIGHT_STYLE);
+        scheduleNext();
+      }, msUntilNextTransition());
+    }
+    scheduleNext();
+    return () => clearTimeout(timer);
+  }, []);
 
   // Load recent destinations on mount (priority 4)
   useEffect(() => {
@@ -540,7 +572,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       <View style={StyleSheet.absoluteFill}>
       <Mapbox.MapView
         style={{ flex: 1 }}
-        styleURL={MAP_STYLE}
+        styleURL={mapStyle}
         compassEnabled={false}
         scaleBarEnabled={false}
         onDidFinishLoadingMap={() => {
