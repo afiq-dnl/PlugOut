@@ -172,6 +172,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const rerouteRef         = useRef<(() => Promise<void>) | undefined>(undefined);
   const initialCenteredRef = useRef(false);
   const mapLoadedRef       = useRef(false);
+  const lastTrafficRefresh = useRef(0);
 
   const [keyboardOffset, setKeyboardOffset] = useState(0);
 
@@ -395,9 +396,17 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     return haversineKm(userLocation, destination.coordinates);
   }, [userLocation, destination]);
 
-  const rawEtaMin = distToDestKm !== null
-    ? Math.max(1, Math.round(distToDestKm / driverProfile.avgSpeedKmh * 60))
-    : (analysis?.durationMin ?? null);
+  // Sum remaining step durations from currentStepIdx — these are Google's
+  // traffic-aware durations, far more accurate than haversine / avg speed.
+  const rawEtaMin = React.useMemo(() => {
+    if (isNavigating && routeSteps.length > 0) {
+      const remainingSec = routeSteps
+        .slice(currentStepIdx)
+        .reduce((s, step) => s + step.duration, 0);
+      return Math.max(1, Math.round(remainingSec / 60));
+    }
+    return analysis?.durationMin ?? null;
+  }, [isNavigating, routeSteps, currentStepIdx, analysis]);
   const etaMin = rawEtaMin !== null ? calcSmartETA(rawEtaMin, driverProfile) : null;
 
   // Auto-arrive at 50 m
@@ -461,6 +470,15 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       lastRerouteRef.current = now;
       offRouteCountRef.current = 0;
       rerouteRef.current?.();
+    }
+
+    // Refresh route every 2 min to get updated traffic durations for ETA
+    const now = Date.now();
+    if (now - lastTrafficRefresh.current > 120_000 && userLocation && destination) {
+      lastTrafficRefresh.current = now;
+      getRoute(userLocation, destination.coordinates).then((fresh) => {
+        setRouteSteps(fresh.steps);
+      }).catch(() => {});
     }
   }, [userLocation, isNavigating]);
 
@@ -598,19 +616,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           />
         )}
 
-        {isNavigating && userLocation ? (
-          <Mapbox.PointAnnotation
-            id="userNavIcon"
-            coordinate={[userLocation.longitude, userLocation.latitude]}
-            anchor={{ x: 0.5, y: 0.5 }}
-          >
-            <View style={s.navCarIcon}>
-              <MaterialCommunityIcons name="navigation" size={20} color="#fff" />
-            </View>
-          </Mapbox.PointAnnotation>
-        ) : (
-          <Mapbox.UserLocation visible={true} />
-        )}
+        {/* Native GL location puck — interpolates smoothly at 60fps between GPS ticks */}
+        <Mapbox.UserLocation visible={true} animated={true} />
 
         {/* Charger markers — tap opens info sheet (priority 3) */}
         {/* onPress omitted when route summary is visible; the ShapeSource handler consumes */}
@@ -1141,20 +1148,6 @@ function makeStyles(C: ColorSet) {
 
     destMarker: { width: 16, height: 16, borderRadius: 8, backgroundColor: C.red, borderWidth: 2.5, borderColor: '#fff' },
     stopMarker: { width: 26, height: 26, borderRadius: 13, backgroundColor: C.yellow, alignItems: 'center', justifyContent: 'center' },
-
-    // Option 2: navigation chevron car icon
-    navCarIcon: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: '#1E82E0',
-      alignItems: 'center',
-      justifyContent: 'center',
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.45,
-      shadowRadius: 5,
-    },
 
     // Priority 2: recenter button
     recenterBtn: {
