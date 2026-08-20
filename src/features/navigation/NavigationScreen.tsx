@@ -479,7 +479,6 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     }
 
     // Refresh route every 2 min to get updated traffic durations for ETA
-    const now = Date.now();
     if (now - lastTrafficRefresh.current > 120_000 && userLocation && destination) {
       lastTrafficRefresh.current = now;
       getRoute(userLocation, destination.coordinates).then((fresh) => {
