@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import * as Speech from 'expo-speech';
-import { Audio, InterruptionModeIOS, InterruptionModeAndroid } from 'expo-av';
 import type { RouteStep } from '../services/routeService';
 import type { Coordinates } from '../types';
 import { haversineKm } from '../utils';
@@ -39,39 +38,18 @@ async function resolveVoice(): Promise<void> {
 resolveVoice();
 
 async function duckAndSpeak(text: string) {
-  try {
-    await Audio.setAudioModeAsync({
-      allowsRecordingIOS: false,
-      interruptionModeIOS: InterruptionModeIOS.DuckOthers,
-      playsInSilentModeIOS: true,
-      interruptionModeAndroid: InterruptionModeAndroid.DuckOthers,
-      shouldDuckAndroid: true,
-    });
-  } catch {}
-
   Speech.stop();
   Speech.speak(text, {
     language: 'en-US',
     voice: selectedVoice,
     pitch: 0.95,
     rate: 0.88,
-    onDone:    () => { void restoreAudio(); },
-    onStopped: () => { void restoreAudio(); },
-    onError:   () => { void restoreAudio(); },
+    onDone:    () => {},
+    onStopped: () => {},
+    onError:   () => {},
   });
 }
 
-async function restoreAudio() {
-  try {
-    await Audio.setAudioModeAsync({
-      allowsRecordingIOS: false,
-      interruptionModeIOS: InterruptionModeIOS.MixWithOthers,
-      playsInSilentModeIOS: false,
-      interruptionModeAndroid: InterruptionModeAndroid.DoNotMix,
-      shouldDuckAndroid: false,
-    });
-  } catch {}
-}
 
 export function useVoiceNavigation({
   routeSteps,
