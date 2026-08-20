@@ -126,7 +126,13 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
 
   const userLocation       = useStore(st => st.userLocation);
   const vehicle            = useStore(st => st.vehicle);
-  const batteryPct         = useStore(st => st.batteryPct);
+  const vehicleBatteries   = useStore(st => st.vehicleBatteries);
+  const _batteryPct        = useStore(st => st.batteryPct);
+  // Use per-vehicle battery level (same source as HomeScreen) so arrival
+  // battery is calculated from the user's actual current charge, not the default 80%.
+  const batteryPct = vehicle
+    ? (vehicleBatteries[vehicle.make + ':' + vehicle.model] ?? _batteryPct)
+    : _batteryPct;
   const nearbyChargers     = useStore(st => st.nearbyChargers);
   const driverProfile      = useStore(st => st.driverProfile);
   const setDriverProfile   = useStore(st => st.setDriverProfile);
