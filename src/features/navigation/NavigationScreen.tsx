@@ -162,6 +162,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const [routeAvgSpeedKmh,    setRouteAvgSpeedKmh]    = useState(50);
   const [remainingRoute,      setRemainingRoute]      = useState<Coordinates[]>([]);
   const [isRerouting,         setIsRerouting]         = useState(false);
+  const [trafficFactor,       setTrafficFactor]       = useState(1.0);
 
   // Priority 1: voice mute toggle
   const [isMuted,         setIsMuted]         = useState(false);
@@ -199,6 +200,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       const route = await getRoute(userLocation, destination.coordinates, waypoints);
       if (route?.geometry) setRouteLine(route.geometry);
       if (route?.steps) { setRouteSteps(route.steps); setCurrentStepIdx(0); }
+      if (route?.trafficFactor) setTrafficFactor(route.trafficFactor);
     } catch (err: any) {
       console.error('[PlugOut] reroute failed:', err?.message ?? err);
     } finally { setIsRerouting(false); }
@@ -291,8 +293,10 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       setAnalysis(a);
       if (route?.geometry) setRouteLine(route.geometry);
       if (route?.steps)    setRouteSteps(route.steps);
-      if (route && route.distanceKm > 0 && route.durationMin > 0)
+      if (route && route.distanceKm > 0 && route.durationMin > 0) {
         setRouteAvgSpeedKmh(route.distanceKm / route.durationMin * 60);
+        setTrafficFactor(route.trafficFactor);
+      }
       const pts: Coordinates[] = [origin, destination.coordinates];
       if (a?.suggestion) pts.push(a.suggestion.charger.coordinates);
       const lngs = pts.map(p => p.longitude);
@@ -413,17 +417,18 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     return total;
   }, [isNavigating, remainingRoute, routeLine, distToDestKm]);
 
-  // Sum remaining step durations from currentStepIdx — these are Google's
-  // traffic-aware durations, far more accurate than haversine / avg speed.
+  // Sum remaining step durations scaled by trafficFactor.
+  // Google step.duration is free-flow only; trafficFactor = duration_in_traffic / free-flow
+  // from the last route fetch, so multiplying gives a traffic-aware countdown.
   const rawEtaMin = React.useMemo(() => {
     if (isNavigating && routeSteps.length > 0) {
       const remainingSec = routeSteps
         .slice(currentStepIdx)
         .reduce((s, step) => s + step.duration, 0);
-      return Math.max(1, Math.round(remainingSec / 60));
+      return Math.max(1, Math.round((remainingSec * trafficFactor) / 60));
     }
     return analysis?.durationMin ?? null;
-  }, [isNavigating, routeSteps, currentStepIdx, analysis]);
+  }, [isNavigating, routeSteps, currentStepIdx, analysis, trafficFactor]);
   const etaMin = rawEtaMin !== null ? calcSmartETA(rawEtaMin, driverProfile) : null;
 
   // Auto-arrive at 50 m
@@ -502,6 +507,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       lastTrafficRefresh.current = now;
       getRoute(userLocation, destination.coordinates).then((fresh) => {
         setRouteSteps(fresh.steps);
+        setTrafficFactor(fresh.trafficFactor);
       }).catch(() => {});
     }
   }, [userLocation, isNavigating]);
@@ -547,8 +553,10 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       const route = await getRoute(origin, destination.coordinates, waypoints);
       if (route?.geometry) setRouteLine(route.geometry);
       if (route?.steps)    setRouteSteps(route.steps);
-      if (route && route.distanceKm > 0 && route.durationMin > 0)
+      if (route && route.distanceKm > 0 && route.durationMin > 0) {
         setRouteAvgSpeedKmh(route.distanceKm / route.durationMin * 60);
+        setTrafficFactor(route.trafficFactor);
+      }
     } catch {
       setChargeStopIncluded(!next);
       Alert.alert('Cannot add stop', 'Unable to route through this charger location. It may be in a restricted area.');

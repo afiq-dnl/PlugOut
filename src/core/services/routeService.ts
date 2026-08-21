@@ -24,6 +24,7 @@ export interface RouteStep {
 export interface RouteResult {
   distanceKm: number;
   durationMin: number;
+  trafficFactor: number;   // duration_in_traffic / free-flow duration (>1 = congestion)
   geometry: Coordinates[];
   steps: RouteStep[];
 }
@@ -192,15 +193,18 @@ export async function getRoute(
   const legs: any[] = route.legs;
 
   // Sum across all legs; prefer duration_in_traffic for accurate ETA
-  const totalDistanceM  = legs.reduce((s, l) => s + (l.distance?.value ?? 0), 0);
-  const totalDurationSec = legs.reduce(
+  const totalDistanceM    = legs.reduce((s, l) => s + (l.distance?.value ?? 0), 0);
+  const totalFreeFlowSec  = legs.reduce((s, l) => s + (l.duration?.value ?? 0), 0);
+  const totalTrafficSec   = legs.reduce(
     (s, l) => s + (l.duration_in_traffic?.value ?? l.duration?.value ?? 0),
     0,
   );
+  const trafficFactor = totalFreeFlowSec > 0 ? totalTrafficSec / totalFreeFlowSec : 1;
 
   return {
     distanceKm: totalDistanceM / 1000,
-    durationMin: Math.round(totalDurationSec / 60),
+    durationMin: Math.round(totalTrafficSec / 60),
+    trafficFactor,
     geometry: decodePolyline(route.overview_polyline.points),
     steps: parseGoogleSteps(legs),
   };
