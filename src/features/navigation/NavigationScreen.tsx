@@ -163,6 +163,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const [remainingRoute,      setRemainingRoute]      = useState<Coordinates[]>([]);
   const [isRerouting,         setIsRerouting]         = useState(false);
   const [trafficFactor,       setTrafficFactor]       = useState(1.0);
+  const [currentSpeedKmh,     setCurrentSpeedKmh]     = useState(0);
 
   // Priority 1: voice mute toggle
   const [isMuted,         setIsMuted]         = useState(false);
@@ -417,18 +418,35 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     return total;
   }, [isNavigating, remainingRoute, routeLine, distToDestKm]);
 
-  // Sum remaining step durations scaled by trafficFactor.
-  // Google step.duration is free-flow only; trafficFactor = duration_in_traffic / free-flow
-  // from the last route fetch, so multiplying gives a traffic-aware countdown.
+  // Segment-based ETA — mirrors how Google Maps/Waze work:
+  //   current segment → actual GPS speed for the remaining distance in this step
+  //   upcoming segments → free-flow duration × trafficFactor (Google leg-level traffic ratio)
+  // Updated every GPS tick so the countdown reflects real driving conditions.
   const rawEtaMin = React.useMemo(() => {
-    if (isNavigating && routeSteps.length > 0) {
-      const remainingSec = routeSteps
-        .slice(currentStepIdx)
-        .reduce((s, step) => s + step.duration, 0);
-      return Math.max(1, Math.round((remainingSec * trafficFactor) / 60));
+    if (!isNavigating || routeSteps.length === 0) return analysis?.durationMin ?? null;
+
+    const remaining = routeSteps.slice(currentStepIdx);
+    let totalSec = 0;
+
+    for (let i = 0; i < remaining.length; i++) {
+      const step = remaining[i];
+      if (step.distance === 0) continue; // arrive step has no travel time
+
+      if (i === 0 && currentSpeedKmh > 5 && userLocation) {
+        // Current segment: use actual GPS speed for the remaining distance to the next maneuver.
+        // This is the most real-time estimate — accounts for current congestion / free-flow.
+        const remainKm = haversineKm(userLocation, step.maneuverLocation);
+        totalSec += (remainKm / currentSpeedKmh) * 3600;
+      } else {
+        // Upcoming segments: scale Google's free-flow step duration by the traffic factor.
+        // trafficFactor = duration_in_traffic / free-flow from the last Google fetch,
+        // so a factor of 1.4 means 40% slower than free-flow across the whole route.
+        totalSec += step.duration * trafficFactor;
+      }
     }
-    return analysis?.durationMin ?? null;
-  }, [isNavigating, routeSteps, currentStepIdx, analysis, trafficFactor]);
+
+    return Math.max(1, Math.round(totalSec / 60));
+  }, [isNavigating, routeSteps, currentStepIdx, trafficFactor, currentSpeedKmh, userLocation, analysis]);
   const etaMin = rawEtaMin !== null ? calcSmartETA(rawEtaMin, driverProfile) : null;
 
   // Auto-arrive at 50 m
@@ -460,7 +478,10 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
         if (dtSec > 1 && dtSec < 60) {
           const distKm = haversineKm(prev, userLocation);
           const speedKmh = (distKm / dtSec) * 3600;
-          if (speedKmh < 200) recordSpeed(speedKmh);
+          if (speedKmh < 200) {
+            recordSpeed(speedKmh);
+            setCurrentSpeedKmh(speedKmh);
+          }
         }
       }
     }
@@ -520,6 +541,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     offRouteCountRef.current = 0;
     lastRerouteRef.current = 0;
     prevLocRef.current = null;
+    setCurrentSpeedKmh(0);
     const est = analysis ? analysis.durationMin : (etaMin ?? 10);
     const dist = analysis ? analysis.distanceKm : (distToDestKm ?? 1);
     startTrip(est, dist);
