@@ -177,6 +177,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const lastRerouteRef     = useRef(0);
   const rerouteRef         = useRef<(() => Promise<void>) | undefined>(undefined);
   const initialCenteredRef = useRef(false);
+  const [userHeading, setUserHeading] = useState(0);
   const mapLoadedRef       = useRef(false);
   const lastTrafficRefresh = useRef(0);
 
@@ -621,8 +622,25 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           />
         )}
 
-        {/* Native GL location puck — interpolates smoothly at 60fps between GPS ticks */}
-        <Mapbox.UserLocation visible={true} animated={true} />
+        {/* Custom navigation arrow — rotates with device heading */}
+        <Mapbox.UserLocation
+          visible={true}
+          animated={true}
+          renderMode="custom"
+          onUpdate={(loc) => {
+            const h = loc.coords.heading;
+            if (h != null && h >= 0) setUserHeading(h);
+          }}
+        >
+          <View style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+            <MaterialCommunityIcons
+              name="navigation"
+              size={30}
+              color="#C1FF72"
+              style={{ transform: [{ rotate: `${userHeading}deg` }] }}
+            />
+          </View>
+        </Mapbox.UserLocation>
 
         {/* Charger markers — tap opens info sheet (priority 3) */}
         {/* onPress omitted when route summary is visible; the ShapeSource handler consumes */}
