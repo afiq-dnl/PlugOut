@@ -178,8 +178,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const rerouteRef         = useRef<(() => Promise<void>) | undefined>(undefined);
   const initialCenteredRef = useRef(false);
   const [userHeading, setUserHeading] = useState(0);
-  const mapLoadedRef       = useRef(false);
-  const lastTrafficRefresh = useRef(0);
+  const mapLoadedRef        = useRef(false);
+  const lastTrafficRefresh  = useRef(0);
+  const remainingRouteRef   = useRef<Coordinates[]>([]);
 
   const [keyboardOffset, setKeyboardOffset] = useState(0);
 
@@ -267,7 +268,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     if (userLocation) centerOnUserOnce(userLocation);
   }, [userLocation]);
 
-  useEffect(() => { setRemainingRoute(routeLine); }, [routeLine]);
+  useEffect(() => { setRemainingRoute(routeLine); remainingRouteRef.current = routeLine; }, [routeLine]);
 
   useEffect(() => {
     if (!destination) return;
@@ -403,6 +404,15 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     return haversineKm(userLocation, destination.coordinates);
   }, [userLocation, destination]);
 
+  // Road distance remaining — sum of segments in remainingRoute so it matches the ETA
+  const remainingDistKm = React.useMemo(() => {
+    const route = isNavigating && remainingRoute.length >= 2 ? remainingRoute : (routeLine.length >= 2 ? routeLine : null);
+    if (!route) return distToDestKm;
+    let total = 0;
+    for (let i = 0; i < route.length - 1; i++) total += haversineKm(route[i], route[i + 1]);
+    return total;
+  }, [isNavigating, remainingRoute, routeLine, distToDestKm]);
+
   // Sum remaining step durations from currentStepIdx — these are Google's
   // traffic-aware durations, far more accurate than haversine / avg speed.
   const rawEtaMin = React.useMemo(() => {
@@ -456,15 +466,23 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   useEffect(() => {
     if (!isNavigating || !userLocation || routeLine.length < 2) return;
 
+    // Search the already-trimmed route (via ref) so we never snap backward,
+    // and the search space shrinks as the user drives.
+    const searchBase = remainingRouteRef.current.length >= 2 ? remainingRouteRef.current : routeLine;
     let minDist = Infinity;
     let minIdx = 0;
-    for (let i = 0; i < routeLine.length; i++) {
-      const d = haversineKm(routeLine[i], userLocation);
+    for (let i = 0; i < searchBase.length; i++) {
+      const d = haversineKm(searchBase[i], userLocation);
       if (d < minDist) { minDist = d; minIdx = i; }
     }
 
-    const trimmed = routeLine.slice(minIdx);
-    if (trimmed.length >= 2) setRemainingRoute(trimmed);
+    // Prepend user's exact position so the blue line erases at the user's dot,
+    // not at the next waypoint ahead.
+    const trimmed = [userLocation, ...searchBase.slice(minIdx + 1)];
+    if (trimmed.length >= 2) {
+      remainingRouteRef.current = trimmed;
+      setRemainingRoute(trimmed);
+    }
 
     if (minDist > 0.08) {
       offRouteCountRef.current += 1;
@@ -797,10 +815,10 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             <View style={s.navStats}>
               <View style={s.navStat}>
                 <Text style={s.navVal}>
-                  {distToDestKm !== null
-                    ? distToDestKm < 1
-                      ? `${Math.round(distToDestKm * 1000)} m`
-                      : `${distToDestKm.toFixed(1)} km`
+                  {remainingDistKm !== null
+                    ? remainingDistKm < 1
+                      ? `${Math.round(remainingDistKm * 1000)} m`
+                      : `${remainingDistKm.toFixed(1)} km`
                     : '—'}
                 </Text>
                 <Text style={s.navLabel}>Remaining</Text>
