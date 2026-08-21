@@ -492,25 +492,34 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   useEffect(() => {
     if (!isNavigating || !userLocation || routeLine.length < 2) return;
 
-    // Search the already-trimmed route (via ref) so we never snap backward,
-    // and the search space shrinks as the user drives.
+    // ── Display trim ─────────────────────────────────────────────────────────
+    // Search the already-trimmed route (via ref) so we never snap backward.
+    // The search space shrinks as the user drives, keeping this fast.
     const searchBase = remainingRouteRef.current.length >= 2 ? remainingRouteRef.current : routeLine;
-    let minDist = Infinity;
     let minIdx = 0;
+    let minIdxDist = Infinity;
     for (let i = 0; i < searchBase.length; i++) {
       const d = haversineKm(searchBase[i], userLocation);
-      if (d < minDist) { minDist = d; minIdx = i; }
+      if (d < minIdxDist) { minIdxDist = d; minIdx = i; }
     }
-
-    // Prepend user's exact position so the blue line erases at the user's dot,
-    // not at the next waypoint ahead.
+    // Prepend user's exact position so the blue line erases at the user's dot.
     const trimmed = [userLocation, ...searchBase.slice(minIdx + 1)];
     if (trimmed.length >= 2) {
       remainingRouteRef.current = trimmed;
       setRemainingRoute(trimmed);
     }
 
-    if (minDist > 0.08) {
+    // ── Off-route detection ───────────────────────────────────────────────────
+    // Always measure against the ORIGINAL routeLine — never against remainingRouteRef,
+    // because remainingRouteRef[0] is the prepended userLocation (distance ≈ 0),
+    // which would permanently suppress the off-route counter.
+    let offRouteDist = Infinity;
+    for (let i = 0; i < routeLine.length; i++) {
+      const d = haversineKm(routeLine[i], userLocation);
+      if (d < offRouteDist) offRouteDist = d;
+    }
+
+    if (offRouteDist > 0.08) {
       offRouteCountRef.current += 1;
     } else {
       offRouteCountRef.current = 0;
