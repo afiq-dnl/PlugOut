@@ -670,25 +670,34 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           />
         )}
 
-        {/* Custom navigation arrow — rotates with device heading */}
+        {/* UserLocation — invisible puck, kept only for heading updates.
+            Camera followUserLocation drives smooth position tracking independently. */}
         <Mapbox.UserLocation
-          visible={true}
+          visible={false}
           animated={true}
-          renderMode="custom"
           onUpdate={(loc) => {
             const h = loc.coords.heading;
             if (h != null && h >= 0) setUserHeading(h);
           }}
-        >
-          <View style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
-            <MaterialCommunityIcons
-              name="navigation"
-              size={30}
-              color="#C1FF72"
-              style={{ transform: [{ rotate: `${userHeading}deg` }] }}
-            />
-          </View>
-        </Mapbox.UserLocation>
+        />
+
+        {/* Custom navigation arrow rendered via PointAnnotation (reliable on all RN Mapbox versions) */}
+        {userLocation && (
+          <Mapbox.PointAnnotation
+            id="userNavArrow"
+            coordinate={[userLocation.longitude, userLocation.latitude]}
+            anchor={{ x: 0.5, y: 0.5 }}
+          >
+            <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+              <MaterialCommunityIcons
+                name="navigation"
+                size={32}
+                color="#C1FF72"
+                style={{ transform: [{ rotate: `${userHeading}deg` }] }}
+              />
+            </View>
+          </Mapbox.PointAnnotation>
+        )}
 
         {/* Charger markers — tap opens info sheet (priority 3) */}
         {/* onPress omitted when route summary is visible; the ShapeSource handler consumes */}
