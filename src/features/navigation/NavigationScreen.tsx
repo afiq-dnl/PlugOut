@@ -519,7 +519,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       if (d < offRouteDist) offRouteDist = d;
     }
 
-    if (offRouteDist > 0.08) {
+    // Tighter threshold on slow local streets, looser on highways
+    const offRouteThresholdKm = currentSpeedKmh > 80 ? 0.08 : currentSpeedKmh > 30 ? 0.05 : 0.03;
+    if (offRouteDist > offRouteThresholdKm) {
       offRouteCountRef.current += 1;
     } else {
       offRouteCountRef.current = 0;
