@@ -9,6 +9,7 @@ import { useStore } from '../../core/store';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
 import { getCarImageUrl, getBrandColor } from '../../core/utils/carImages';
 import { TyreShopsScreen } from '../tyre_shops/TyreShopsScreen';
+import { WorkshopsScreen } from './WorkshopsScreen';
 import { T, FontFamily } from '../../theme/typography';
 import { S, R } from '../../theme/spacing';
 import { CONFIG } from '../../core/config';
@@ -339,11 +340,11 @@ function ServiceBottomSheet({
 
 // ─── Main screen ──────────────────────────────────────────────────────────────
 
-interface Props { onNavigateToProfile: () => void }
+interface Props { onNavigateToProfile: () => void; switchTab?: (tab: 'Navigation') => void }
 
-type ServiceTab = 'service' | 'tyre_shops';
+type ServiceTab = 'service' | 'workshops' | 'tyre_shops';
 
-export function ServiceScreen({ onNavigateToProfile }: Props) {
+export function ServiceScreen({ onNavigateToProfile, switchTab }: Props) {
   const C = useThemeColors();
   const s = React.useMemo(() => makeScreenStyles(C), [C]);
 
@@ -371,15 +372,39 @@ export function ServiceScreen({ onNavigateToProfile }: Props) {
 
   function handleTile(label: string) {
     if (label === 'Charging History') { onNavigateToProfile(); return; }
-    if (['SOS', 'Workshop', 'Tyre Services', 'Road Tax', 'Insurance'].includes(label)) {
+    if (label === 'Workshop') { setServiceTab('workshops'); return; }
+    if (['SOS', 'Tyre Services', 'Road Tax', 'Insurance'].includes(label)) {
       setActiveModal(label as ServiceType);
     }
   }
 
   const SERVICE_TABS: { key: ServiceTab; label: string }[] = [
-    { key: 'service',    label: 'Service Centre' },
+    { key: 'service',   label: 'Service Centre' },
+    { key: 'workshops', label: 'Workshops' },
     { key: 'tyre_shops', label: 'Tyre Shops' },
   ];
+
+  const handleNavigate = () => { switchTab?.('Navigation'); };
+
+  if (serviceTab === 'workshops') {
+    return (
+      <SafeAreaView style={s.safe} edges={['top']}>
+        <View style={s.subTabBar}>
+          {SERVICE_TABS.map(t => (
+            <TouchableOpacity
+              key={t.key}
+              style={[s.subTab, serviceTab === t.key && s.subTabActive]}
+              onPress={() => setServiceTab(t.key)}
+              activeOpacity={0.8}
+            >
+              <Text style={[s.subTabTxt, serviceTab === t.key && s.subTabTxtActive]}>{t.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        <WorkshopsScreen onNavigate={handleNavigate} />
+      </SafeAreaView>
+    );
+  }
 
   if (serviceTab === 'tyre_shops') {
     return (
@@ -396,7 +421,7 @@ export function ServiceScreen({ onNavigateToProfile }: Props) {
             </TouchableOpacity>
           ))}
         </View>
-        <TyreShopsScreen />
+        <TyreShopsScreen onNavigateToMap={(_coords, _label) => handleNavigate()} />
       </SafeAreaView>
     );
   }

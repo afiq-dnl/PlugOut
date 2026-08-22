@@ -131,6 +131,19 @@ export interface TyreShop {
   distanceKm?: number;
 }
 
+export interface EVWorkshop {
+  id: string;
+  name: string;
+  coordinates: Coordinates;
+  address: string;
+  phone?: string;
+  website?: string;
+  openingHours?: string;
+  isEvCertified: boolean;
+  brand?: string;
+  distanceKm?: number;
+}
+
 export interface ChargerReport {
   id: string;
   chargerId: string;

@@ -152,7 +152,7 @@ export function AppNavigator() {
     switch (activeTab) {
       case 'Home':       return <HomeScreen onNavigate={navigateTo} />;
       case 'Navigation': return <NavigationScreen switchTab={switchTab} activeTab={activeTab} />;
-      case 'Service':    return <ServiceScreen onNavigateToProfile={() => navigateTo('Profile')} />;
+      case 'Service':    return <ServiceScreen onNavigateToProfile={() => navigateTo('Profile')} switchTab={switchTab} />;
       case 'Community':  return (
         <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top']}>
           <ForumScreen />
