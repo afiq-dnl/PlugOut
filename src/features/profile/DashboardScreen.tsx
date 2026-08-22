@@ -4,6 +4,7 @@ import {
   TouchableOpacity, Alert, Modal, TextInput,
   KeyboardAvoidingView, Platform, ActivityIndicator, Switch, Linking,
 } from 'react-native';
+import Slider from '@react-native-community/slider';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../../core/store';
@@ -328,7 +329,7 @@ function BatterySheet({
         <View style={bs.stepperRow}>
           <TouchableOpacity
             style={[bs.stepBtn, { backgroundColor: C.surface, borderColor: C.border }]}
-            onPress={() => setPct(p => Math.max(0, p - 5))}
+            onPress={() => setPct(p => Math.max(0, p - 1))}
             activeOpacity={0.7}
           >
             <MaterialCommunityIcons name="minus" size={22} color={C.text} />
@@ -341,16 +342,24 @@ function BatterySheet({
 
           <TouchableOpacity
             style={[bs.stepBtn, { backgroundColor: C.surface, borderColor: C.border }]}
-            onPress={() => setPct(p => Math.min(100, p + 5))}
+            onPress={() => setPct(p => Math.min(100, p + 1))}
             activeOpacity={0.7}
           >
             <MaterialCommunityIcons name="plus" size={22} color={C.text} />
           </TouchableOpacity>
         </View>
 
-        <View style={[bs.bar, { backgroundColor: C.surface }]}>
-          <View style={[bs.barFill, { width: `${pct}%` as any, backgroundColor: barColor }]} />
-        </View>
+        <Slider
+          style={bs.slider}
+          minimumValue={0}
+          maximumValue={100}
+          step={1}
+          value={pct}
+          onValueChange={(val) => setPct(Math.round(val))}
+          minimumTrackTintColor={barColor}
+          maximumTrackTintColor={C.surface}
+          thumbTintColor={barColor}
+        />
         <Text style={[bs.rangeHint, { color: C.textMuted }]}>~{rangeKm} km estimated range</Text>
 
         <TouchableOpacity
@@ -376,8 +385,7 @@ const bs = StyleSheet.create({
   pctBox:     { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
   pctNum:     { fontSize: 64, fontWeight: '800', lineHeight: 72 },
   pctSymbol:  { fontSize: 24, fontWeight: '700', paddingBottom: 10 },
-  bar:        { width: '100%', height: 10, borderRadius: 5, overflow: 'hidden' },
-  barFill:    { height: '100%', borderRadius: 5 },
+  slider:     { width: '100%', height: 40 },
   rangeHint:  { fontSize: 12 },
   saveBtn:    { width: '100%', height: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   saveBtnTxt: { fontSize: 15, fontWeight: '700' },
@@ -397,33 +405,38 @@ function FleetRow({
   C: ColorSet;
 }) {
   const barColor = battPct > 20 ? C.accent : C.red;
+  const nameColor = isActive ? C.text : C.textMuted;
+  const battColor = isActive ? C.textMuted : C.textMuted + '88';
+
   return (
     <TouchableOpacity
       style={[fr.row, { backgroundColor: C.card, borderColor: isActive ? C.accent : C.border }]}
       onPress={onSetActive}
       activeOpacity={0.8}
     >
+      {/* Radio indicator */}
+      <MaterialCommunityIcons
+        name={isActive ? 'check-circle' : 'circle-outline'}
+        size={20}
+        color={isActive ? C.accent : C.textMuted + '66'}
+      />
+
       <View style={[fr.iconBox, { backgroundColor: isActive ? C.accentDim : C.surface }]}>
-        <MaterialCommunityIcons name="car-electric" size={18} color={isActive ? C.accent : C.textMuted} />
+        <MaterialCommunityIcons name="car-electric" size={18} color={isActive ? C.accent : C.textMuted + '88'} />
       </View>
+
       <View style={{ flex: 1 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text style={[fr.name, { color: C.text }]}>{v.make} {v.model}</Text>
-          {isActive && (
-            <View style={[fr.activeBadge, { backgroundColor: C.accentDim }]}>
-              <Text style={[fr.activeBadgeTxt, { color: C.accent }]}>Active</Text>
-            </View>
-          )}
-        </View>
+        <Text style={[fr.name, { color: nameColor }]}>{v.make} {v.model}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
           <View style={[fr.miniBar, { backgroundColor: C.surface }]}>
-            <View style={[fr.miniBarFill, { width: `${battPct}%` as any, backgroundColor: barColor }]} />
+            <View style={[fr.miniBarFill, { width: `${battPct}%` as any, backgroundColor: isActive ? barColor : C.textMuted + '44' }]} />
           </View>
-          <Text style={[fr.battTxt, { color: C.textMuted }]}>{battPct}% · ~{Math.round(v.rangeKm * battPct / 100)} km</Text>
+          <Text style={[fr.battTxt, { color: battColor }]}>{battPct}% · ~{Math.round(v.rangeKm * battPct / 100)} km</Text>
         </View>
       </View>
-      <TouchableOpacity style={[fr.iconBtn, { backgroundColor: C.accentDim }]} onPress={onEditBattery} hitSlop={8}>
-        <MaterialCommunityIcons name="battery-charging" size={15} color={C.accent} />
+
+      <TouchableOpacity style={[fr.iconBtn, { backgroundColor: isActive ? C.accentDim : C.surface }]} onPress={onEditBattery} hitSlop={8}>
+        <MaterialCommunityIcons name="battery-charging" size={15} color={isActive ? C.accent : C.textMuted} />
       </TouchableOpacity>
       <TouchableOpacity style={[fr.iconBtn, { backgroundColor: C.surface }]} onPress={onRemove} hitSlop={8}>
         <MaterialCommunityIcons name="trash-can-outline" size={15} color={C.textMuted} />
@@ -433,15 +446,13 @@ function FleetRow({
 }
 
 const fr = StyleSheet.create({
-  row:          { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, borderWidth: 1.5, padding: 14, marginBottom: 8 },
-  iconBox:      { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  name:         { fontSize: 14, fontWeight: '700' },
-  activeBadge:  { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 },
-  activeBadgeTxt:{ fontSize: 10, fontWeight: '700' },
-  miniBar:      { width: 60, height: 6, borderRadius: 3, overflow: 'hidden' },
-  miniBarFill:  { height: '100%', borderRadius: 3 },
-  battTxt:      { fontSize: 11 },
-  iconBtn:      { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  row:        { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, borderWidth: 1.5, padding: 14, marginBottom: 8 },
+  iconBox:    { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  name:       { fontSize: 14, fontWeight: '700' },
+  miniBar:    { width: 60, height: 6, borderRadius: 3, overflow: 'hidden' },
+  miniBarFill:{ height: '100%', borderRadius: 3 },
+  battTxt:    { fontSize: 11 },
+  iconBtn:    { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
 });
 
 // ─── Dashboard screen ─────────────────────────────────────────────────────────
