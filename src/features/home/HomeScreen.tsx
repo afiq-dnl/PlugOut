@@ -241,9 +241,6 @@ export function HomeScreen({ onNavigate }: Props) {
               const typeLabel  = topConn ? `${topConn.type} · ${topConn.powerKw} kW` : c.network ?? 'Charger';
               const distKm     = userLocation ? haversineKm(userLocation, c.coordinates) : null;
               const distLabel  = distKm != null ? (distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(1)} km`) : null;
-              const avail  = availCount > 0;
-              const color  = avail ? C.accent : c.status === 'offline' ? C.textMuted : C.red;
-              const status = avail ? `${availCount}/${totalCount} free` : c.status === 'offline' ? 'Offline' : 'Full';
               return (
                 <TouchableOpacity
                   key={c.id}
@@ -251,8 +248,8 @@ export function HomeScreen({ onNavigate }: Props) {
                   onPress={() => onNavigate('Navigation')}
                   activeOpacity={0.8}
                 >
-                  <View style={[s.chargerIconWrap, { backgroundColor: color + '1A' }]}>
-                    <MaterialCommunityIcons name="lightning-bolt" size={16} color={color} />
+                  <View style={[s.chargerIconWrap, { backgroundColor: C.accent + '1A' }]}>
+                    <MaterialCommunityIcons name="lightning-bolt" size={16} color={C.accent} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={s.chargerName} numberOfLines={1}>{c.name}</Text>
@@ -265,9 +262,6 @@ export function HomeScreen({ onNavigate }: Props) {
                         </View>
                       )}
                     </View>
-                  </View>
-                  <View style={[s.availPill, { backgroundColor: color + '1A' }]}>
-                    <Text style={[s.availTxt, { color }]}>{status}</Text>
                   </View>
                 </TouchableOpacity>
               );
