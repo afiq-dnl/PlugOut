@@ -5,7 +5,7 @@ import { GeoResult } from '../services/geocodingService';
 import { RouteStep } from '../services/routeService';
 import { signOut as supabaseSignOut, deleteAccount as supabaseDeleteAccount } from '../services/authService';
 import { supabase } from '../services/supabase';
-import { fetchVehicle, fetchFleet, saveVehicle, updateFleetVehicleInDB, saveChargingSession, fetchChargingSessions } from '../services/userService';
+import { fetchVehicle, fetchFleet, saveVehicle, addFleetVehicleInDB, removeFleetVehicleInDB, updateFleetVehicleInDB, saveChargingSession, fetchChargingSessions } from '../services/userService';
 import { loadDriverProfile, DriverProfile, DEFAULT_PROFILE } from '../services/drivingTelemetry';
 import { logger } from '../logger';
 
@@ -52,6 +52,8 @@ interface PlugOutState {
   batteryPct: number;
   vehicleBatteries: Record<string, number>;
   setVehicle: (v: EVVehicle) => void;
+  addFleetVehicle: (v: EVVehicle, battPct: number) => void;
+  removeFleetVehicle: (id: string) => void;
   updateFleetVehicle: (id: string, v: EVVehicle) => void;
   setBatteryPct: (pct: number) => void;
   setVehicleBattery: (key: string, pct: number) => void;
@@ -223,8 +225,34 @@ export const useStore = create<PlugOutState>((set, get) => ({
     set(state => ({ fleet: state.fleet.map(v => v.id === id ? { ...vehicle, id } : v) }));
     updateFleetVehicleInDB(id, vehicle).catch(e => logger.error('updateFleetVehicle', e));
   },
+  addFleetVehicle: (vehicle, battPct) => {
+    set(state => {
+      const key = `${vehicle.make}:${vehicle.model}`;
+      const updatedBatteries = { ...state.vehicleBatteries, [key]: battPct };
+      AsyncStorage.setItem(VEHICLE_BATTERIES_KEY, JSON.stringify(updatedBatteries)).catch(() => {});
+      return { fleet: [...state.fleet, vehicle], vehicleBatteries: updatedBatteries };
+    });
+    const { profile } = get();
+    if (profile?.id) {
+      addFleetVehicleInDB(profile.id, vehicle).catch(e => logger.error('addFleetVehicle', e));
+    }
+  },
+  removeFleetVehicle: (id) => {
+    set(state => {
+      const updated = state.fleet.filter(v => v.id !== id);
+      const next = updated.length > 0 ? updated[0] : null;
+      const key = next ? `${next.make}:${next.model}` : '';
+      const pct = key ? (state.vehicleBatteries[key] ?? state.batteryPct) : 80;
+      return { fleet: updated, vehicle: next, batteryPct: pct };
+    });
+    removeFleetVehicleInDB(id).catch(e => logger.error('removeFleetVehicle', e));
+  },
   setVehicle: (vehicle) => {
-    set({ vehicle });
+    // Sync batteryPct to the selected vehicle's stored level when switching
+    const { vehicleBatteries, batteryPct } = get();
+    const key = `${vehicle.make}:${vehicle.model}`;
+    const pct = vehicleBatteries[key] ?? batteryPct;
+    set({ vehicle, batteryPct: pct });
     const { profile } = get();
     if (profile?.id) {
       saveVehicle(profile.id, vehicle).catch((e) => logger.error('saveVehicle', e));

@@ -296,59 +296,153 @@ function makeModalStyles(C: ColorSet) {
   });
 }
 
-// ─── Fleet vehicle card (used when fleet.length > 1) ─────────────────────────
+// ─── Battery stepper bottom sheet ─────────────────────────────────────────────
 
-function FleetVehicleCard({
-  v, batteryPct, isActive, onEdit, s: styles, C,
+function BatterySheet({
+  visible, vehicle, currentPct, onClose, onSave,
 }: {
-  v: EVVehicle;
-  batteryPct: number;
-  isActive: boolean;
-  onEdit: (vehicle: EVVehicle) => void;
-  s: ReturnType<typeof makeDashStyles>;
-  C: ColorSet;
+  visible: boolean;
+  vehicle: EVVehicle | null;
+  currentPct: number;
+  onClose: () => void;
+  onSave: (pct: number) => void;
 }) {
+  const C = useThemeColors();
+  const [pct, setPct] = React.useState(currentPct);
+
+  React.useEffect(() => { if (visible) setPct(currentPct); }, [visible, currentPct]);
+
+  if (!vehicle) return null;
+
+  const rangeKm = Math.round(vehicle.rangeKm * pct / 100);
+  const barColor = pct > 20 ? C.accent : C.red;
+
   return (
-    <View style={styles.fleetCard}>
-      <View style={styles.fleetCardRow}>
-        <View style={styles.vehicleIconBox}>
-          <MaterialCommunityIcons name="car-electric" size={18} color={C.accent} />
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <TouchableOpacity style={bs.overlay} activeOpacity={1} onPress={onClose} />
+      <View style={[bs.sheet, { backgroundColor: C.card, borderColor: C.border }]}>
+        <View style={bs.handle} />
+        <Text style={[bs.vehicleName, { color: C.text }]}>{vehicle.make} {vehicle.model}</Text>
+        <Text style={[bs.label, { color: C.textMuted }]}>Current battery level</Text>
+
+        <View style={bs.stepperRow}>
+          <TouchableOpacity
+            style={[bs.stepBtn, { backgroundColor: C.surface, borderColor: C.border }]}
+            onPress={() => setPct(p => Math.max(0, p - 5))}
+            activeOpacity={0.7}
+          >
+            <MaterialCommunityIcons name="minus" size={22} color={C.text} />
+          </TouchableOpacity>
+
+          <View style={bs.pctBox}>
+            <Text style={[bs.pctNum, { color: barColor }]}>{pct}</Text>
+            <Text style={[bs.pctSymbol, { color: C.textMuted }]}>%</Text>
+          </View>
+
+          <TouchableOpacity
+            style={[bs.stepBtn, { backgroundColor: C.surface, borderColor: C.border }]}
+            onPress={() => setPct(p => Math.min(100, p + 5))}
+            activeOpacity={0.7}
+          >
+            <MaterialCommunityIcons name="plus" size={22} color={C.text} />
+          </TouchableOpacity>
         </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.vehicleLabel}>{v.make} {v.model}</Text>
-          <Text style={styles.vehicleSub}>{v.year} · {v.batteryCapacityKwh} kWh · {v.rangeKm} km</Text>
+
+        <View style={[bs.bar, { backgroundColor: C.surface }]}>
+          <View style={[bs.barFill, { width: `${pct}%` as any, backgroundColor: barColor }]} />
         </View>
-        <TouchableOpacity style={styles.editVehicleBtn} onPress={() => onEdit(v)}>
-          <MaterialCommunityIcons name="pencil" size={14} color={C.textMuted} />
+        <Text style={[bs.rangeHint, { color: C.textMuted }]}>~{rangeKm} km estimated range</Text>
+
+        <TouchableOpacity
+          style={[bs.saveBtn, { backgroundColor: C.accent }]}
+          onPress={() => { onSave(pct); onClose(); }}
+          activeOpacity={0.85}
+        >
+          <Text style={[bs.saveBtnTxt, { color: C.onAccent }]}>Update Battery</Text>
         </TouchableOpacity>
       </View>
-
-      <View style={styles.fleetSpecsRow}>
-        <View style={styles.fleetSpec}>
-          <MaterialCommunityIcons name="lightning-bolt" size={13} color={C.accent} />
-          <Text style={styles.fleetSpecTxt}>{v.maxChargeRateKw} kW max</Text>
-        </View>
-        <View style={styles.fleetSpec}>
-          <MaterialCommunityIcons name="chip" size={13} color={C.textMuted} />
-          <Text style={styles.fleetSpecTxt}>{v.connectorTypes.join(', ')}</Text>
-        </View>
-        <View style={styles.fleetSpec}>
-          <MaterialCommunityIcons name="speedometer" size={13} color={C.textMuted} />
-          <Text style={styles.fleetSpecTxt}>{v.efficiencyKwhPer100km} kWh/100km</Text>
-        </View>
-      </View>
-
-      {isActive && (
-        <View style={styles.fleetBatteryRow}>
-          <Text style={styles.fleetBatteryLabel}>{batteryPct}% · ~{Math.round(v.rangeKm * batteryPct / 100)} km remaining</Text>
-          <View style={styles.batteryBar}>
-            <View style={[styles.batteryFill, { width: `${batteryPct}%` as any, backgroundColor: batteryPct > 20 ? C.accent : C.red }]} />
-          </View>
-        </View>
-      )}
-    </View>
+    </Modal>
   );
 }
+
+const bs = StyleSheet.create({
+  overlay:    { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
+  sheet:      { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderBottomWidth: 0, padding: 24, paddingBottom: 40, alignItems: 'center', gap: 12 },
+  handle:     { width: 36, height: 4, borderRadius: 2, backgroundColor: '#555', marginBottom: 4 },
+  vehicleName:{ fontSize: 17, fontWeight: '800' },
+  label:      { fontSize: 12, fontWeight: '500', marginTop: -4 },
+  stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 24, marginTop: 8 },
+  stepBtn:    { width: 52, height: 52, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  pctBox:     { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
+  pctNum:     { fontSize: 64, fontWeight: '800', lineHeight: 72 },
+  pctSymbol:  { fontSize: 24, fontWeight: '700', paddingBottom: 10 },
+  bar:        { width: '100%', height: 10, borderRadius: 5, overflow: 'hidden' },
+  barFill:    { height: '100%', borderRadius: 5 },
+  rangeHint:  { fontSize: 12 },
+  saveBtn:    { width: '100%', height: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  saveBtnTxt: { fontSize: 15, fontWeight: '700' },
+});
+
+// ─── Fleet vehicle row ────────────────────────────────────────────────────────
+
+function FleetRow({
+  v, battPct, isActive, onSetActive, onEditBattery, onRemove, C,
+}: {
+  v: EVVehicle;
+  battPct: number;
+  isActive: boolean;
+  onSetActive: () => void;
+  onEditBattery: () => void;
+  onRemove: () => void;
+  C: ColorSet;
+}) {
+  const barColor = battPct > 20 ? C.accent : C.red;
+  return (
+    <TouchableOpacity
+      style={[fr.row, { backgroundColor: C.card, borderColor: isActive ? C.accent : C.border }]}
+      onPress={onSetActive}
+      activeOpacity={0.8}
+    >
+      <View style={[fr.iconBox, { backgroundColor: isActive ? C.accentDim : C.surface }]}>
+        <MaterialCommunityIcons name="car-electric" size={18} color={isActive ? C.accent : C.textMuted} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Text style={[fr.name, { color: C.text }]}>{v.make} {v.model}</Text>
+          {isActive && (
+            <View style={[fr.activeBadge, { backgroundColor: C.accentDim }]}>
+              <Text style={[fr.activeBadgeTxt, { color: C.accent }]}>Active</Text>
+            </View>
+          )}
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
+          <View style={[fr.miniBar, { backgroundColor: C.surface }]}>
+            <View style={[fr.miniBarFill, { width: `${battPct}%` as any, backgroundColor: barColor }]} />
+          </View>
+          <Text style={[fr.battTxt, { color: C.textMuted }]}>{battPct}% · ~{Math.round(v.rangeKm * battPct / 100)} km</Text>
+        </View>
+      </View>
+      <TouchableOpacity style={[fr.iconBtn, { backgroundColor: C.accentDim }]} onPress={onEditBattery} hitSlop={8}>
+        <MaterialCommunityIcons name="battery-charging" size={15} color={C.accent} />
+      </TouchableOpacity>
+      <TouchableOpacity style={[fr.iconBtn, { backgroundColor: C.surface }]} onPress={onRemove} hitSlop={8}>
+        <MaterialCommunityIcons name="trash-can-outline" size={15} color={C.textMuted} />
+      </TouchableOpacity>
+    </TouchableOpacity>
+  );
+}
+
+const fr = StyleSheet.create({
+  row:          { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, borderWidth: 1.5, padding: 14, marginBottom: 8 },
+  iconBox:      { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  name:         { fontSize: 14, fontWeight: '700' },
+  activeBadge:  { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 },
+  activeBadgeTxt:{ fontSize: 10, fontWeight: '700' },
+  miniBar:      { width: 60, height: 6, borderRadius: 3, overflow: 'hidden' },
+  miniBarFill:  { height: '100%', borderRadius: 3 },
+  battTxt:      { fontSize: 11 },
+  iconBtn:      { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+});
 
 // ─── Dashboard screen ─────────────────────────────────────────────────────────
 
@@ -358,41 +452,53 @@ export function DashboardScreen() {
   const C = useThemeColors();
   const s = React.useMemo(() => makeDashStyles(C), [C]);
 
-  const profile         = useStore(st => st.profile);
-  const signOut         = useStore(st => st.signOut);
-  const deleteAccount   = useStore(st => st.deleteAccount);
-  const clearLocalData  = useStore(st => st.clearLocalData);
-  const sessions      = useStore(st => st.chargingSessions);
-  const vehicle    = useStore(st => st.vehicle);
-  const fleet               = useStore(st => st.fleet);
-  const batteryPct          = useStore(st => st.batteryPct);
-  const vehicleBatteries    = useStore(st => st.vehicleBatteries);
-  const setVehicleBattery   = useStore(st => st.setVehicleBattery);
-  const themePref           = useStore(st => st.themePref);
-  const setThemePref        = useStore(st => st.setThemePref);
-  const setVehicle          = useStore(st => st.setVehicle);
-  const updateFleetVehicle  = useStore(st => st.updateFleetVehicle);
+  const profile           = useStore(st => st.profile);
+  const signOut           = useStore(st => st.signOut);
+  const deleteAccount     = useStore(st => st.deleteAccount);
+  const clearLocalData    = useStore(st => st.clearLocalData);
+  const sessions          = useStore(st => st.chargingSessions);
+  const vehicle           = useStore(st => st.vehicle);
+  const fleet             = useStore(st => st.fleet);
+  const batteryPct        = useStore(st => st.batteryPct);
+  const vehicleBatteries  = useStore(st => st.vehicleBatteries);
+  const setVehicleBattery = useStore(st => st.setVehicleBattery);
+  const setBatteryPct     = useStore(st => st.setBatteryPct);
+  const themePref         = useStore(st => st.themePref);
+  const setThemePref      = useStore(st => st.setThemePref);
+  const setVehicle        = useStore(st => st.setVehicle);
+  const addFleetVehicle   = useStore(st => st.addFleetVehicle);
+  const removeFleetVehicle = useStore(st => st.removeFleetVehicle);
 
-  const [vehicleModalVisible,  setVehicleModalVisible]  = useState(false);
-  const [fleetEditTarget,      setFleetEditTarget]      = useState<EVVehicle | null>(null);
-  const [isDeletingAccount,    setIsDeletingAccount]    = useState(false);
-  const [profileTab,           setProfileTab]           = useState<ProfileTab>('profile');
+  const [vehicleModalVisible, setVehicleModalVisible] = useState(false);
+  const [battSheetTarget,     setBattSheetTarget]     = useState<EVVehicle | null>(null);
+  const [isDeletingAccount,   setIsDeletingAccount]   = useState(false);
+  const [profileTab,          setProfileTab]          = useState<ProfileTab>('profile');
 
   const PROFILE_TABS: { key: ProfileTab; label: string }[] = [
     { key: 'profile',   label: 'Profile' },
     { key: 'analytics', label: 'Analytics' },
   ];
 
-  // Derived from store — keeps Profile tab in sync with whatever vehicle is active
-  const activeFleetIdx = React.useMemo(() => {
-    if (!vehicle || fleet.length === 0) return 0;
-    const idx = fleet.findIndex(v => v.make === vehicle.make && v.model === vehicle.model);
-    return idx >= 0 ? idx : 0;
-  }, [fleet, vehicle]);
+  function getBattPct(v: EVVehicle) {
+    return vehicleBatteries[`${v.make}:${v.model}`] ?? batteryPct;
+  }
 
-  const singleVehicleBatt = vehicle
-    ? (vehicleBatteries[vehicle.make + ':' + vehicle.model] ?? batteryPct)
-    : batteryPct;
+  function handleSetBattery(v: EVVehicle, pct: number) {
+    const key = `${v.make}:${v.model}`;
+    setVehicleBattery(key, pct);
+    if (vehicle?.make === v.make && vehicle?.model === v.model) setBatteryPct(pct);
+  }
+
+  function handleRemoveVehicle(v: EVVehicle) {
+    Alert.alert(
+      'Remove vehicle',
+      `Remove ${v.make} ${v.model} from your fleet?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Remove', style: 'destructive', onPress: () => removeFleetVehicle(v.id) },
+      ],
+    );
+  }
 
   const totalKwh  = sessions.reduce((acc, r) => acc + r.kwhAdded, 0);
   const totalCost = sessions.reduce((acc, r) => acc + (r.cost ?? 0), 0);
@@ -509,65 +615,37 @@ export function DashboardScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Vehicle / Fleet section */}
-        {fleet.length > 1 ? (
-          <View style={s.fleetSection}>
-            {/* Sub-tab pill strip */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={s.fleetTabRow}
-              contentContainerStyle={s.fleetTabRowContent}
-            >
-              {fleet.map((v, i) => (
-                <TouchableOpacity
-                  key={v.id}
-                  style={[s.fleetTab, activeFleetIdx === i && s.fleetTabActive]}
-                  onPress={() => setVehicle(fleet[i])}
-                  activeOpacity={0.75}
-                >
-                  <Text style={[s.fleetTabTxt, activeFleetIdx === i && s.fleetTabTxtActive]} numberOfLines={1}>
-                    {v.make} {v.model}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-            {/* Fleet vehicle detail card */}
-            <FleetVehicleCard
-              v={fleet[activeFleetIdx]}
-              batteryPct={vehicleBatteries[`${fleet[activeFleetIdx].make}:${fleet[activeFleetIdx].model}`] ?? batteryPct}
-              isActive={true}
-              onEdit={(v) => setFleetEditTarget(v)}
-              s={s}
-              C={C}
-            />
-          </View>
-        ) : vehicle ? (
-          <View style={s.vehicleCard}>
-            <View style={s.vehicleIconBox}>
-              <MaterialCommunityIcons name="battery-charging" size={18} color={C.accent} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={s.vehicleLabel}>{vehicle.make} {vehicle.model}</Text>
-              <Text style={s.vehicleSub}>{singleVehicleBatt}% · ~{Math.round(vehicle.rangeKm * singleVehicleBatt / 100)} km range</Text>
-            </View>
-            <View style={s.batteryBar}>
-              <View style={[s.batteryFill, { width: `${singleVehicleBatt}%` as any, backgroundColor: singleVehicleBatt > 20 ? C.accent : C.red }]} />
-            </View>
-            <TouchableOpacity style={s.editVehicleBtn} onPress={() => setVehicleModalVisible(true)}>
-              <MaterialCommunityIcons name="pencil" size={14} color={C.textMuted} />
-            </TouchableOpacity>
-          </View>
-        ) : (
+        {/* Fleet section */}
+        <View style={s.fleetHeader}>
+          <Text style={s.sectionTitle}>My Fleet</Text>
+          <TouchableOpacity style={[s.addVehicleBtn, { backgroundColor: C.accentDim }]} onPress={() => setVehicleModalVisible(true)} activeOpacity={0.75}>
+            <MaterialCommunityIcons name="plus" size={14} color={C.accent} />
+            <Text style={[s.addVehicleTxt, { color: C.accent }]}>Add</Text>
+          </TouchableOpacity>
+        </View>
+        {fleet.length === 0 ? (
           <TouchableOpacity style={s.noVehicleCard} onPress={() => setVehicleModalVisible(true)} activeOpacity={0.75}>
             <MaterialCommunityIcons name="plus-circle" size={18} color={C.accent} />
-            <Text style={s.noVehicleText}>Add your vehicle</Text>
+            <Text style={s.noVehicleText}>Add your first vehicle</Text>
             <MaterialCommunityIcons name="chevron-right" size={16} color={C.textMuted} style={{ marginLeft: 'auto' }} />
           </TouchableOpacity>
+        ) : (
+          fleet.map(v => (
+            <FleetRow
+              key={v.id}
+              v={v}
+              battPct={getBattPct(v)}
+              isActive={vehicle?.id === v.id}
+              onSetActive={() => setVehicle(v)}
+              onEditBattery={() => setBattSheetTarget(v)}
+              onRemove={() => handleRemoveVehicle(v)}
+              C={C}
+            />
+          ))
         )}
 
         {/* Settings */}
-        <Text style={s.sectionTitle}>Settings</Text>
+        <Text style={[s.sectionTitle, { marginTop: 16, marginBottom: 12 }]}>Settings</Text>
         <View style={s.settingsCard}>
           <View style={s.settingsRow}>
             <View style={s.settingsRowLeft}>
@@ -625,7 +703,7 @@ export function DashboardScreen() {
         </View>
 
         {/* Lifetime stats */}
-        <Text style={s.sectionTitle}>Lifetime Stats</Text>
+        <Text style={[s.sectionTitle, { marginTop: 8, marginBottom: 12 }]}>Lifetime Stats</Text>
         <View style={s.statsGrid}>
           {[
             { icon: 'lightning-bolt',   label: undefined,   color: C.accent,   val: sessions.length > 0 ? totalKwh.toFixed(1)          : '—', unit: 'kWh charged' },
@@ -644,7 +722,7 @@ export function DashboardScreen() {
         </View>
 
         {/* Charging history */}
-        <Text style={s.sectionTitle}>Charging History</Text>
+        <Text style={[s.sectionTitle, { marginTop: 8, marginBottom: 12 }]}>Charging History</Text>
         {sessions.length === 0 ? (
           <View style={s.emptyBox}>
             <MaterialCommunityIcons name="flash-off" size={32} color={C.textMuted} style={{ marginBottom: 12 }} />
@@ -671,17 +749,26 @@ export function DashboardScreen() {
         <View style={{ height: 32 }} />
       </ScrollView>
 
+      {/* Add vehicle modal — always adds to fleet and sets active */}
       <VehicleModal
-        visible={vehicleModalVisible || fleetEditTarget !== null}
-        onClose={() => { setVehicleModalVisible(false); setFleetEditTarget(null); }}
-        initialBatteryPct={fleetEditTarget
-          ? (vehicleBatteries[`${fleetEditTarget.make}:${fleetEditTarget.model}`] ?? batteryPct)
-          : batteryPct}
-        onSave={fleetEditTarget ? (vehicle, pct) => {
-          updateFleetVehicle(fleetEditTarget.id, { ...vehicle, id: fleetEditTarget.id });
-          setVehicleBattery(`${vehicle.make}:${vehicle.model}`, pct);
-          setFleetEditTarget(null);
-        } : undefined}
+        visible={vehicleModalVisible}
+        onClose={() => setVehicleModalVisible(false)}
+        initialBatteryPct={batteryPct}
+        onSave={(v, pct) => {
+          addFleetVehicle(v, pct);
+          setVehicle(v);
+          setBatteryPct(pct);
+          setVehicleModalVisible(false);
+        }}
+      />
+
+      {/* Battery stepper sheet */}
+      <BatterySheet
+        visible={battSheetTarget !== null}
+        vehicle={battSheetTarget}
+        currentPct={battSheetTarget ? getBattPct(battSheetTarget) : batteryPct}
+        onClose={() => setBattSheetTarget(null)}
+        onSave={(pct) => { if (battSheetTarget) handleSetBattery(battSheetTarget, pct); }}
       />
     </SafeAreaView>
   );
@@ -709,18 +796,19 @@ function makeDashStyles(C: ColorSet) {
     profileJoined: { fontSize: 11, color: C.textMuted },
     signOutBtn:    { width: 36, height: 36, borderRadius: 10, backgroundColor: C.red + '15', borderWidth: 1, borderColor: C.red + '25', alignItems: 'center', justifyContent: 'center' },
 
-    vehicleCard:    { backgroundColor: C.card, borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 24, borderWidth: 1, borderColor: C.border },
+    fleetHeader:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+    addVehicleBtn:  { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
+    addVehicleTxt:  { fontSize: 13, fontWeight: '700' },
+
     vehicleIconBox: { width: 38, height: 38, borderRadius: 10, backgroundColor: C.accentDim, alignItems: 'center', justifyContent: 'center' },
     vehicleLabel:   { fontSize: 14, fontWeight: '600', color: C.text, marginBottom: 2 },
     vehicleSub:     { fontSize: 11, color: C.textMuted },
-    batteryBar:     { width: 60, height: 8, borderRadius: 4, backgroundColor: C.surface, overflow: 'hidden' },
-    batteryFill:    { height: '100%', borderRadius: 4 },
     editVehicleBtn: { width: 32, height: 32, borderRadius: 8, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
 
-    noVehicleCard:  { backgroundColor: C.card, borderRadius: 14, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 24, borderWidth: 1, borderColor: C.accentMuted },
+    noVehicleCard:  { backgroundColor: C.card, borderRadius: 14, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8, borderWidth: 1, borderColor: C.accentMuted },
     noVehicleText:  { fontSize: 14, fontWeight: '600', color: C.text },
 
-    sectionTitle: { fontSize: 11, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 12 },
+    sectionTitle: { fontSize: 11, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 1.2 },
 
     settingsCard:    { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, paddingHorizontal: 16, marginBottom: 24 },
     settingsRow:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14 },
@@ -745,21 +833,5 @@ function makeDashStyles(C: ColorSet) {
     sessionDetail: { fontSize: 11, color: C.textMuted },
     sessionCost:   { fontSize: 14, fontWeight: '700', color: C.accent },
 
-    // Fleet sub-tabs
-    fleetSection:      { marginBottom: 24 },
-    fleetTabRow:       { marginBottom: 10 },
-    fleetTabRowContent:{ flexDirection: 'row', gap: 8, paddingBottom: 2 },
-    fleetTab:          { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
-    fleetTabActive:    { backgroundColor: C.accent, borderColor: C.accent },
-    fleetTabTxt:       { fontSize: 13, fontWeight: '600', color: C.textSub },
-    fleetTabTxtActive: { color: C.onAccent },
-
-    fleetCard:         { backgroundColor: C.card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: C.border },
-    fleetCardRow:      { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
-    fleetSpecsRow:     { flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 4 },
-    fleetSpec:         { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.surface, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 },
-    fleetSpecTxt:      { fontSize: 11, fontWeight: '600', color: C.textSub },
-    fleetBatteryRow:   { marginTop: 10, gap: 6 },
-    fleetBatteryLabel: { fontSize: 11, color: C.textMuted },
   });
 }
