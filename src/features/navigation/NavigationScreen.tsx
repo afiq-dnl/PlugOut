@@ -972,6 +972,24 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                 <Text style={s.navLabel}>Destination</Text>
               </View>
             </View>
+            {/* Active charging session row */}
+            {activeChargerSession && (
+              <View style={[s.chargingRow, { backgroundColor: C.accent + '15', borderColor: C.accent + '33', marginBottom: 10 }]}>
+                <MaterialCommunityIcons name="lightning-bolt" size={16} color={C.accent} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[s.chargingRowTxt, { color: C.accent }]} numberOfLines={1}>{activeChargerSession.chargerName}</Text>
+                  <Text style={[s.chargingRowSub, { color: C.accent }]}>Charging · {fmtElapsed(elapsedSec)}</Text>
+                </View>
+                <TouchableOpacity
+                  style={[s.stopChargingBtn, { backgroundColor: C.red }]}
+                  onPress={() => setEndSessionVisible(true)}
+                  activeOpacity={0.8}
+                >
+                  <MaterialCommunityIcons name="stop" size={13} color="#fff" />
+                  <Text style={s.stopChargingTxt}>Stop</Text>
+                </TouchableOpacity>
+              </View>
+            )}
             {/* Priority 1: mute button alongside end navigation */}
             <View style={s.navBtnRow}>
               <TouchableOpacity style={[s.endNavBtn, { flex: 1 }]} onPress={handleEndNavigation}>
@@ -1176,62 +1194,50 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                 </View>
               </View>
 
+              {destinationCharger && !activeChargerSession && (
+                <View style={[s.chargingRow, { backgroundColor: C.accent + '15', borderColor: C.accent + '33' }]}>
+                  <MaterialCommunityIcons name="lightning-bolt" size={16} color={C.accent} />
+                  <Text style={[s.chargingRowTxt, { color: C.accent, flex: 1 }]} numberOfLines={1}>{destinationCharger.name}</Text>
+                  <TouchableOpacity
+                    style={[s.startChargingBtn, { backgroundColor: C.accent }]}
+                    onPress={() => startChargerSession(destinationCharger.id, destinationCharger.name)}
+                    activeOpacity={0.8}
+                  >
+                    <MaterialCommunityIcons name="play" size={13} color={C.onAccent} />
+                    <Text style={[s.startChargingTxt, { color: C.onAccent }]}>Start Charging</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
               <TouchableOpacity style={s.startBtn} onPress={handleStartNavigation}>
                 <Text style={s.startBtnTxt}>Start Navigation</Text>
               </TouchableOpacity>
             </>
           ) : routeLine.length > 1 ? (
-            <TouchableOpacity style={s.startBtn} onPress={handleStartNavigation}>
-              <Text style={s.startBtnTxt}>Start Navigation</Text>
-            </TouchableOpacity>
+            <>
+              {destinationCharger && !activeChargerSession && (
+                <View style={[s.chargingRow, { backgroundColor: C.accent + '15', borderColor: C.accent + '33' }]}>
+                  <MaterialCommunityIcons name="lightning-bolt" size={16} color={C.accent} />
+                  <Text style={[s.chargingRowTxt, { color: C.accent, flex: 1 }]} numberOfLines={1}>{destinationCharger.name}</Text>
+                  <TouchableOpacity
+                    style={[s.startChargingBtn, { backgroundColor: C.accent }]}
+                    onPress={() => startChargerSession(destinationCharger.id, destinationCharger.name)}
+                    activeOpacity={0.8}
+                  >
+                    <MaterialCommunityIcons name="play" size={13} color={C.onAccent} />
+                    <Text style={[s.startChargingTxt, { color: C.onAccent }]}>Start Charging</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+              <TouchableOpacity style={s.startBtn} onPress={handleStartNavigation}>
+                <Text style={s.startBtnTxt}>Start Navigation</Text>
+              </TouchableOpacity>
+            </>
           ) : null}
           </View>
         </View>
       )}
 
       </View>{/* ── end mapContainer ─────────────────────────────────────────────── */}
-
-      {/* ── Start Charging banner ────────────────────────────────────────────── */}
-      {destinationCharger && !activeChargerSession && (
-        <View style={[s.chargingBanner, { backgroundColor: C.card, borderColor: C.border }]} pointerEvents="box-none">
-          <View style={[s.chargingBannerIcon, { backgroundColor: C.accent + '22' }]}>
-            <MaterialCommunityIcons name="lightning-bolt" size={20} color={C.accent} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[s.chargingBannerTitle, { color: C.text }]} numberOfLines={1}>{destinationCharger.name}</Text>
-            <Text style={[s.chargingBannerSub, { color: C.textMuted }]}>Tap when you start charging</Text>
-          </View>
-          <TouchableOpacity
-            style={[s.startChargingBtn, { backgroundColor: C.accent }]}
-            onPress={() => startChargerSession(destinationCharger.id, destinationCharger.name)}
-            activeOpacity={0.8}
-          >
-            <MaterialCommunityIcons name="play" size={14} color={C.onAccent} />
-            <Text style={[s.startChargingTxt, { color: C.onAccent }]}>Start</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* ── Active charging session banner ────────────────────────────────────── */}
-      {activeChargerSession && (
-        <View style={[s.chargingBanner, { backgroundColor: C.accent + '15', borderColor: C.accent + '44' }]} pointerEvents="box-none">
-          <View style={[s.chargingBannerIcon, { backgroundColor: C.accent + '22' }]}>
-            <MaterialCommunityIcons name="lightning-bolt" size={20} color={C.accent} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[s.chargingBannerTitle, { color: C.text }]} numberOfLines={1}>{activeChargerSession.chargerName}</Text>
-            <Text style={[s.chargingBannerSub, { color: C.accent }]}>Charging · {fmtElapsed(elapsedSec)}</Text>
-          </View>
-          <TouchableOpacity
-            style={[s.stopChargingBtn, { backgroundColor: C.red }]}
-            onPress={() => setEndSessionVisible(true)}
-            activeOpacity={0.8}
-          >
-            <MaterialCommunityIcons name="stop" size={14} color="#fff" />
-            <Text style={s.stopChargingTxt}>Stop</Text>
-          </TouchableOpacity>
-        </View>
-      )}
 
       {/* ── End session modal ─────────────────────────────────────────────────── */}
       <Modal visible={endSessionVisible} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={() => setEndSessionVisible(false)}>
@@ -1576,15 +1582,14 @@ function makeStyles(C: ColorSet) {
     sheetNavBtn:    { flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 13, borderRadius: 14, backgroundColor: C.accent },
     sheetNavTxt:    { fontSize: 15, fontWeight: '800', color: '#000' },
 
-    // Charging banners
-    chargingBanner:       { position: 'absolute', bottom: TAB_BAR_HEIGHT + 12, left: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, borderWidth: 1, zIndex: 20 },
-    chargingBannerIcon:   { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-    chargingBannerTitle:  { fontSize: 14, fontWeight: '700' },
-    chargingBannerSub:    { fontSize: 12, marginTop: 1 },
-    startChargingBtn:     { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 24 },
-    startChargingTxt:     { fontSize: 13, fontWeight: '800' },
-    stopChargingBtn:      { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 24 },
-    stopChargingTxt:      { fontSize: 13, fontWeight: '800', color: '#fff' },
+    // Charging inline rows (inside route panel / nav HUD)
+    chargingRow:      { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 12, borderWidth: 1, marginBottom: 10 },
+    chargingRowTxt:   { fontSize: 13, fontWeight: '700' },
+    chargingRowSub:   { fontSize: 11, marginTop: 1, opacity: 0.85 },
+    startChargingBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20 },
+    startChargingTxt: { fontSize: 12, fontWeight: '800' },
+    stopChargingBtn:  { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20 },
+    stopChargingTxt:  { fontSize: 12, fontWeight: '800', color: '#fff' },
 
     // End session modal
     endModal:         { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, padding: 20, paddingBottom: 36, gap: 12 },

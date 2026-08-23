@@ -274,7 +274,7 @@ export function AnalyticsScreen() {
       {stats.actualKwhPerKm != null ? (
         <View style={[s.infoCard, { backgroundColor: C.card, borderColor: C.border }]}>
           <View style={s.infoRow}>
-            <View>
+            <View style={{ flex: 1 }}>
               <Text style={[s.infoLabel, { color: C.textSub }]}>Actual consumption</Text>
               <Text style={[s.infoFormula, { color: C.textMuted }]}>Σ kWh charged ÷ Σ km driven (logged sessions only)</Text>
             </View>
@@ -511,9 +511,9 @@ const s = StyleSheet.create({
 
   infoCard: { borderRadius: 14, padding: 16, borderWidth: 1, gap: 10 },
   infoRow:     { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
-  infoLabel:   { fontSize: 13, fontWeight: '600' },
+  infoLabel:   { fontSize: 13, fontWeight: '600', flex: 1 },
   infoFormula: { fontSize: 9, lineHeight: 13, marginTop: 2 },
-  infoValue:   { fontSize: 17, fontWeight: '800' },
+  infoValue:   { fontSize: 17, fontWeight: '800', flexShrink: 0 },
 
   legendRow:  { flexDirection: 'row', gap: 16, marginTop: 2 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
