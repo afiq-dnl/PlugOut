@@ -148,23 +148,28 @@ export function AppNavigator() {
   // while the sign-up questionnaire (step 2) is still in progress.
   if (!profile || onboardingActive) return <AuthScreen />;
 
-  function renderTab() {
-    switch (activeTab) {
-      case 'Home':       return <HomeScreen onNavigate={navigateTo} />;
-      case 'Navigation': return <NavigationScreen switchTab={switchTab} activeTab={activeTab} />;
-      case 'Service':    return <ServiceScreen onNavigateToProfile={() => navigateTo('Profile')} switchTab={switchTab} />;
-      case 'Community':  return (
-        <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top']}>
-          <ForumScreen />
-        </SafeAreaView>
-      );
-      case 'Profile':    return <DashboardScreen />;
-    }
-  }
-
   return (
     <View style={s.root} {...edgePan.panHandlers}>
-      <View style={s.content}>{renderTab()}</View>
+      <View style={s.content}>
+        {/* All screens stay mounted so state survives tab switches */}
+        <View style={{ flex: 1, display: activeTab === 'Home' ? 'flex' : 'none' }}>
+          <HomeScreen onNavigate={navigateTo} />
+        </View>
+        <View style={{ flex: 1, display: activeTab === 'Navigation' ? 'flex' : 'none' }}>
+          <NavigationScreen switchTab={switchTab} activeTab={activeTab} />
+        </View>
+        <View style={{ flex: 1, display: activeTab === 'Service' ? 'flex' : 'none' }}>
+          <ServiceScreen onNavigateToProfile={() => navigateTo('Profile')} switchTab={switchTab} />
+        </View>
+        <View style={{ flex: 1, display: activeTab === 'Community' ? 'flex' : 'none' }}>
+          <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top']}>
+            <ForumScreen />
+          </SafeAreaView>
+        </View>
+        <View style={{ flex: 1, display: activeTab === 'Profile' ? 'flex' : 'none' }}>
+          <DashboardScreen />
+        </View>
+      </View>
 
       {isConnected === false && <OfflineBanner />}
 
