@@ -166,20 +166,21 @@ export function AppNavigator() {
     <View style={s.root} {...edgePan.panHandlers}>
       <View style={s.content}>{renderTab()}</View>
 
-      {canGoBack && (
-        <TouchableOpacity
-          style={[s.backBtn, { top: insets.top + 10 }]}
-          onPress={goBack}
-          activeOpacity={0.8}
-        >
-          <MaterialCommunityIcons name="arrow-left" size={16} color={C.text} />
-          <Text style={s.backBtnText}>Back</Text>
-        </TouchableOpacity>
-      )}
-
       {isConnected === false && <OfflineBanner />}
 
       <View style={s.tabBar}>
+        {canGoBack && (
+          <TouchableOpacity
+            style={s.tabBackBtn}
+            onPress={goBack}
+            activeOpacity={0.7}
+          >
+            <View style={s.tabBackIconWrap}>
+              <MaterialCommunityIcons name="arrow-left" size={20} color={C.text} />
+            </View>
+            <Text style={s.tabBackLabel}>Back</Text>
+          </TouchableOpacity>
+        )}
         {TABS.map(tab => {
           const active = activeTab === tab.key;
           return (
@@ -224,26 +225,9 @@ function makeStyles(C: ColorSet) {
       paddingBottom: 24,
       paddingTop: S.sm,
     },
-    backBtn: {
-      position: 'absolute',
-      left: S.lg,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: S.xs,
-      backgroundColor: C.card,
-      borderWidth: 1,
-      borderColor: C.border,
-      borderRadius: R.full,
-      paddingHorizontal: S.md,
-      paddingVertical: S.sm - 2,
-      zIndex: 100,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.12,
-      shadowRadius: 4,
-      elevation: 4,
-    },
-    backBtnText: { ...T.label, color: C.text },
+    tabBackBtn:      { alignItems: 'center', gap: S.xs, paddingHorizontal: S.sm },
+    tabBackIconWrap: { width: 36, height: 36, borderRadius: R.md, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
+    tabBackLabel:    { ...T.caption, color: C.textSub },
 
     tabItem:           { flex: 1, alignItems: 'center', gap: S.xs },
     tabIconWrap:       { width: 36, height: 36, borderRadius: R.md, alignItems: 'center', justifyContent: 'center' },
