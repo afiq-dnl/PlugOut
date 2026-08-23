@@ -28,6 +28,11 @@ const BATTERY_PCT_KEY      = '@plugout/battery_pct';
 const VEHICLE_BATTERIES_KEY = '@plugout/vehicle_batteries';
 const THEME_PREF_KEY        = '@plugout/theme_pref';
 const VEHICLE_KEY           = '@plugout/vehicle';
+const FLEET_KEY             = '@plugout/fleet';
+
+function saveFleetLocally(fleet: EVVehicle[]) {
+  AsyncStorage.setItem(FLEET_KEY, JSON.stringify(fleet)).catch(() => {});
+}
 
 export interface UserProfile {
   id?: string;   // Supabase user id
@@ -145,7 +150,17 @@ export const useStore = create<PlugOutState>((set, get) => ({
         })
         .catch((e) => logger.error('fetchVehicle on login', e));
       fetchFleet(profile.id)
-        .then((fleet) => { if (fleet !== null) set({ fleet }); })
+        .then(async (fleet) => {
+          if (fleet !== null && fleet.length > 0) { saveFleetLocally(fleet); set({ fleet }); return; }
+          // Supabase returned null or empty — try local backup
+          try {
+            const raw = await AsyncStorage.getItem(FLEET_KEY);
+            if (raw) {
+              const local = JSON.parse(raw) as EVVehicle[];
+              if (local.length) set({ fleet: local });
+            }
+          } catch {}
+        })
         .catch((e) => logger.error('fetchFleet on login', e));
       fetchChargingSessions(profile.id)
         .then((sessions) => set({ chargingSessions: sessions }))
@@ -211,8 +226,20 @@ export const useStore = create<PlugOutState>((set, get) => ({
               }
             } catch {}
           }
-          if (fleet !== null)  set({ fleet });
-          if (sessions)        set({ chargingSessions: sessions });
+          if (fleet !== null && fleet.length > 0) {
+            saveFleetLocally(fleet);
+            set({ fleet });
+          } else {
+            // Supabase returned null or empty — try local backup
+            try {
+              const raw = await AsyncStorage.getItem(FLEET_KEY);
+              if (raw) {
+                const local = JSON.parse(raw) as EVVehicle[];
+                if (local.length) set({ fleet: local });
+              }
+            } catch {}
+          }
+          if (sessions) set({ chargingSessions: sessions });
         } else {
           // Only clear profile on explicit sign-out, not on initial no-session state
           // if a manual setProfile has already run (e.g. right after signup)
@@ -233,12 +260,13 @@ export const useStore = create<PlugOutState>((set, get) => ({
 
   signOut: async () => {
     await supabaseSignOut();
-    AsyncStorage.removeItem(VEHICLE_KEY).catch(() => {});
-    set({ profile: null, vehicle: null, chargingSessions: [] });
+    AsyncStorage.multiRemove([VEHICLE_KEY, FLEET_KEY]).catch(() => {});
+    set({ profile: null, vehicle: null, fleet: [], chargingSessions: [] });
   },
 
   deleteAccount: async () => {
     await supabaseDeleteAccount();
+    AsyncStorage.multiRemove([VEHICLE_KEY, FLEET_KEY]).catch(() => {});
     set({ profile: null, vehicle: null, fleet: [], chargingSessions: [], profileLoaded: true });
   },
 
@@ -249,6 +277,7 @@ export const useStore = create<PlugOutState>((set, get) => ({
       VEHICLE_BATTERIES_KEY,
       THEME_PREF_KEY,
       VEHICLE_KEY,
+      FLEET_KEY,
       '@plugout/driver_profile_v1',
       '@plugout_profile',
     ]);
@@ -261,30 +290,61 @@ export const useStore = create<PlugOutState>((set, get) => ({
   batteryPct: 80,
   vehicleBatteries: {},
   updateFleetVehicle: (id, vehicle) => {
-    set(state => ({ fleet: state.fleet.map(v => v.id === id ? { ...vehicle, id } : v) }));
+    set(state => {
+      const updatedFleet = state.fleet.map(v => v.id === id ? { ...vehicle, id } : v);
+      const updatedVehicle = state.vehicle?.id === id ? { ...vehicle, id } : state.vehicle;
+      saveFleetLocally(updatedFleet);
+      if (state.vehicle?.id === id) {
+        AsyncStorage.setItem(VEHICLE_KEY, JSON.stringify({ ...vehicle, id })).catch(() => {});
+      }
+      return { fleet: updatedFleet, vehicle: updatedVehicle };
+    });
     updateFleetVehicleInDB(id, vehicle).catch(e => logger.error('updateFleetVehicle', e));
+    const { profile } = get();
+    if (profile?.id) {
+      const updated = get().vehicle;
+      if (updated?.id === id) saveVehicle(profile.id, updated).catch(() => {});
+    }
   },
   addFleetVehicle: (vehicle, battPct) => {
     set(state => {
       const key = `${vehicle.make}:${vehicle.model}`;
       const updatedBatteries = { ...state.vehicleBatteries, [key]: battPct };
+      const updatedFleet = [...state.fleet, vehicle];
       AsyncStorage.setItem(VEHICLE_BATTERIES_KEY, JSON.stringify(updatedBatteries)).catch(() => {});
-      return { fleet: [...state.fleet, vehicle], vehicleBatteries: updatedBatteries };
+      saveFleetLocally(updatedFleet);
+      // Auto-set as active vehicle if none exists yet
+      const updatedVehicle = state.vehicle ?? vehicle;
+      if (!state.vehicle) {
+        AsyncStorage.setItem(VEHICLE_KEY, JSON.stringify(vehicle)).catch(() => {});
+      }
+      return { fleet: updatedFleet, vehicleBatteries: updatedBatteries, vehicle: updatedVehicle };
     });
     const { profile } = get();
     if (profile?.id) {
       addFleetVehicleInDB(profile.id, vehicle).catch(e => logger.error('addFleetVehicle', e));
+      if (!get().vehicle || get().vehicle?.id === vehicle.id) {
+        saveVehicle(profile.id, vehicle).catch(() => {});
+      }
     }
   },
   removeFleetVehicle: (id) => {
     set(state => {
       const updated = state.fleet.filter(v => v.id !== id);
+      const wasActive = state.vehicle?.id === id;
       const next = updated.length > 0 ? updated[0] : null;
       const key = next ? `${next.make}:${next.model}` : '';
       const pct = key ? (state.vehicleBatteries[key] ?? state.batteryPct) : 80;
+      saveFleetLocally(updated);
+      if (wasActive) {
+        if (next) AsyncStorage.setItem(VEHICLE_KEY, JSON.stringify(next)).catch(() => {});
+        else AsyncStorage.removeItem(VEHICLE_KEY).catch(() => {});
+      }
       return { fleet: updated, vehicle: next, batteryPct: pct };
     });
     removeFleetVehicleInDB(id).catch(e => logger.error('removeFleetVehicle', e));
+    const { profile, vehicle } = get();
+    if (profile?.id && vehicle) saveVehicle(profile.id, vehicle).catch(() => {});
   },
   setVehicle: (vehicle) => {
     // Sync batteryPct to the selected vehicle's stored level when switching
