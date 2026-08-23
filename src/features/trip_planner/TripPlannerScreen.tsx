@@ -96,8 +96,11 @@ export function TripPlannerScreen() {
     ? haversineKm(origin, destination.coordinates) * 1.25
     : 0;
 
-  const kwhNeeded = vehicle
-    ? Math.max(0, (distKm / 100) * vehicle.efficiencyKwhPer100km - (vehicle.batteryCapacityKwh * batteryPct / 100))
+  // Energy consumed by the trip — what it costs to "fuel" this distance electrically.
+  // Uses vehicle efficiency if available, otherwise a typical Malaysian EV average.
+  const EFF_FALLBACK = 15; // kWh/100km average when no vehicle is set
+  const kwhNeeded = distKm > 0
+    ? (distKm / 100) * (vehicle?.efficiencyKwhPer100km ?? EFF_FALLBACK)
     : 0;
 
   const petrolCost = (distKm / 100) * AVG_PETROL_L_PER_100KM * PETROL_PRICE_PER_L;
@@ -157,7 +160,7 @@ export function TripPlannerScreen() {
       ) : (
         <View style={s.warnRow}>
           <MaterialCommunityIcons name="alert-circle" size={14} color={C.yellow} />
-          <Text style={s.warnText}>Select your vehicle in the Vehicle tab for accurate results</Text>
+          <Text style={s.warnText}>No vehicle set — showing estimate using 15 kWh/100km average. Add your vehicle in Profile for accurate results.</Text>
         </View>
       )}
 
