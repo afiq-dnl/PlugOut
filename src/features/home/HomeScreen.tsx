@@ -78,8 +78,9 @@ export function HomeScreen({ onNavigate }: Props) {
   const batteryPct        = useStore(st => st.batteryPct);
   const vehicleBatteries  = useStore(st => st.vehicleBatteries);
   const driverProfile     = useStore(st => st.driverProfile);
-  const nearbyChargers    = useStore(st => st.nearbyChargers);
-  const userLocation      = useStore(st => st.userLocation);
+  const nearbyChargers       = useStore(st => st.nearbyChargers);
+  const userLocation         = useStore(st => st.userLocation);
+  const setPendingNavTarget  = useStore(st => st.setPendingNavTarget);
 
   const effectiveBatteryPct = vehicle
     ? (vehicleBatteries[vehicle.make + ':' + vehicle.model] ?? batteryPct)
@@ -245,7 +246,10 @@ export function HomeScreen({ onNavigate }: Props) {
                 <TouchableOpacity
                   key={c.id}
                   style={[s.chargerRow, i > 0 && { marginTop: S.sm }]}
-                  onPress={() => onNavigate('Navigation')}
+                  onPress={() => {
+                    setPendingNavTarget({ label: c.name, coordinates: c.coordinates });
+                    onNavigate('Navigation');
+                  }}
                   activeOpacity={0.8}
                 >
                   <View style={[s.chargerIconWrap, { backgroundColor: C.accent + '1A' }]}>
@@ -263,6 +267,7 @@ export function HomeScreen({ onNavigate }: Props) {
                       )}
                     </View>
                   </View>
+                  <MaterialCommunityIcons name="navigation-variant-outline" size={16} color={C.textMuted} />
                 </TouchableOpacity>
               );
             })
