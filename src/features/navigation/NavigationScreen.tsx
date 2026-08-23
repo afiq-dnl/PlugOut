@@ -186,6 +186,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const [sessionDistText,      setSessionDistText]       = useState('');
   const [elapsedSec,           setElapsedSec]            = useState(0);
   const elapsedTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Arrival prompt — shown after navigation ends when heading to a charger
+  const [arrivalModalVisible, setArrivalModalVisible] = useState(false);
   // Priority 3: charger info sheet
   const [selectedCharger, setSelectedCharger] = useState<EVCharger | null>(null);
   // Priority 4: recent destinations
@@ -504,7 +506,13 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     if (!isNavigating || distToDestKm === null) return;
     if (distToDestKm < 0.05) {
       setIsNavigating(false);
-      Alert.alert('Arrived!', `You have arrived at ${destination?.label ?? 'your destination'}.`);
+      const summary = endTrip();
+      if (summary) updateDriverProfile(summary).then(setDriverProfile).catch(() => {});
+      if (destinationCharger && !activeChargerSession) {
+        setArrivalModalVisible(true);
+      } else {
+        Alert.alert('Arrived!', `You have arrived at ${destination?.label ?? 'your destination'}.`);
+      }
     }
   }, [distToDestKm, isNavigating]);
 
@@ -623,6 +631,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       const ne: [number, number] = [Math.max(...lngs), Math.max(...lats)];
       const sw: [number, number] = [Math.min(...lngs), Math.min(...lats)];
       cameraRef.current?.fitBounds(ne, sw, [80, 40, 220, 40], 600);
+    }
+    if (destinationCharger && !activeChargerSession) {
+      setArrivalModalVisible(true);
     }
   }
 
@@ -1194,40 +1205,12 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                 </View>
               </View>
 
-              {destinationCharger && !activeChargerSession && (
-                <View style={[s.chargingRow, { backgroundColor: C.accent + '15', borderColor: C.accent + '33' }]}>
-                  <MaterialCommunityIcons name="lightning-bolt" size={16} color={C.accent} />
-                  <Text style={[s.chargingRowTxt, { color: C.accent, flex: 1 }]} numberOfLines={1}>{destinationCharger.name}</Text>
-                  <TouchableOpacity
-                    style={[s.startChargingBtn, { backgroundColor: C.accent }]}
-                    onPress={() => startChargerSession(destinationCharger.id, destinationCharger.name)}
-                    activeOpacity={0.8}
-                  >
-                    <MaterialCommunityIcons name="play" size={13} color={C.onAccent} />
-                    <Text style={[s.startChargingTxt, { color: C.onAccent }]}>Start Charging</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
               <TouchableOpacity style={s.startBtn} onPress={handleStartNavigation}>
                 <Text style={s.startBtnTxt}>Start Navigation</Text>
               </TouchableOpacity>
             </>
           ) : routeLine.length > 1 ? (
             <>
-              {destinationCharger && !activeChargerSession && (
-                <View style={[s.chargingRow, { backgroundColor: C.accent + '15', borderColor: C.accent + '33' }]}>
-                  <MaterialCommunityIcons name="lightning-bolt" size={16} color={C.accent} />
-                  <Text style={[s.chargingRowTxt, { color: C.accent, flex: 1 }]} numberOfLines={1}>{destinationCharger.name}</Text>
-                  <TouchableOpacity
-                    style={[s.startChargingBtn, { backgroundColor: C.accent }]}
-                    onPress={() => startChargerSession(destinationCharger.id, destinationCharger.name)}
-                    activeOpacity={0.8}
-                  >
-                    <MaterialCommunityIcons name="play" size={13} color={C.onAccent} />
-                    <Text style={[s.startChargingTxt, { color: C.onAccent }]}>Start Charging</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
               <TouchableOpacity style={s.startBtn} onPress={handleStartNavigation}>
                 <Text style={s.startBtnTxt}>Start Navigation</Text>
               </TouchableOpacity>
@@ -1238,6 +1221,73 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       )}
 
       </View>{/* ── end mapContainer ─────────────────────────────────────────────── */}
+
+      {/* ── Floating session banner (active charge, not navigating) ─────────── */}
+      {activeChargerSession && !isNavigating && (
+        <View style={[s.sessionBanner, { backgroundColor: C.card, borderColor: C.border }]}>
+          <View style={[s.sessionBannerIcon, { backgroundColor: C.accent + '22' }]}>
+            <MaterialCommunityIcons name="lightning-bolt" size={18} color={C.accent} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[s.sessionBannerName, { color: C.accent }]} numberOfLines={1}>
+              {activeChargerSession.chargerName}
+            </Text>
+            <Text style={[s.sessionBannerSub, { color: C.textMuted }]}>Charging · {fmtElapsed(elapsedSec)}</Text>
+          </View>
+          <TouchableOpacity
+            style={[s.stopChargingBtn, { backgroundColor: C.red }]}
+            onPress={() => setEndSessionVisible(true)}
+            activeOpacity={0.8}
+          >
+            <MaterialCommunityIcons name="stop" size={13} color="#fff" />
+            <Text style={s.stopChargingTxt}>Stop</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* ── Arrival prompt modal ──────────────────────────────────────────────── */}
+      <Modal
+        visible={arrivalModalVisible}
+        animationType="fade"
+        transparent
+        presentationStyle="overFullScreen"
+        onRequestClose={() => setArrivalModalVisible(false)}
+      >
+        <View style={s.arrivalOverlay}>
+          <View style={[s.arrivalCard, { backgroundColor: C.card, borderColor: C.border }]}>
+            <View style={[s.arrivalIconWrap, { backgroundColor: C.accent + '22' }]}>
+              <MaterialCommunityIcons name="map-marker-check" size={32} color={C.accent} />
+            </View>
+            <Text style={[s.arrivalTitle, { color: C.text }]}>You've arrived!</Text>
+            <Text style={[s.arrivalCharger, { color: C.accent }]} numberOfLines={2}>
+              {destinationCharger?.name ?? destination?.label ?? 'Your destination'}
+            </Text>
+            <Text style={[s.arrivalHint, { color: C.textMuted }]}>
+              Would you like to start a charging session?
+            </Text>
+            <TouchableOpacity
+              style={[s.arrivalStartBtn, { backgroundColor: C.accent }]}
+              onPress={() => {
+                setArrivalModalVisible(false);
+                if (destinationCharger) {
+                  startChargerSession(destinationCharger.id, destinationCharger.name);
+                }
+              }}
+              activeOpacity={0.85}
+            >
+              <MaterialCommunityIcons name="lightning-bolt" size={16} color={C.onAccent} />
+              <Text style={[s.arrivalStartTxt, { color: C.onAccent }]}>Start Charging</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[s.arrivalDismissBtn, { borderColor: C.border }]}
+              onPress={() => setArrivalModalVisible(false)}
+              activeOpacity={0.7}
+            >
+              <Text style={[s.arrivalDismissTxt, { color: C.textMuted }]}>Not Now</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* ── End session modal ─────────────────────────────────────────────────── */}
       <Modal visible={endSessionVisible} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={() => setEndSessionVisible(false)}>
@@ -1590,6 +1640,37 @@ function makeStyles(C: ColorSet) {
     startChargingTxt: { fontSize: 12, fontWeight: '800' },
     stopChargingBtn:  { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20 },
     stopChargingTxt:  { fontSize: 12, fontWeight: '800', color: '#fff' },
+
+    // Floating session banner
+    sessionBanner: {
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      paddingBottom: Platform.OS === 'ios' ? 30 : 14,
+      borderTopWidth: 1,
+      zIndex: 20,
+    },
+    sessionBannerIcon: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+    sessionBannerName: { fontSize: 13, fontWeight: '700' },
+    sessionBannerSub:  { fontSize: 11, marginTop: 1 },
+
+    // Arrival modal
+    arrivalOverlay:   { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 32 },
+    arrivalCard:      { width: '100%', borderRadius: 24, borderWidth: 1, padding: 28, alignItems: 'center', gap: 12 },
+    arrivalIconWrap:  { width: 68, height: 68, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+    arrivalTitle:     { fontSize: 22, fontWeight: '800' },
+    arrivalCharger:   { fontSize: 15, fontWeight: '700', textAlign: 'center' },
+    arrivalHint:      { fontSize: 13, textAlign: 'center', lineHeight: 19, marginTop: 2 },
+    arrivalStartBtn:  { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: 14, marginTop: 8 },
+    arrivalStartTxt:  { fontSize: 16, fontWeight: '800' },
+    arrivalDismissBtn:{ width: '100%', height: 46, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+    arrivalDismissTxt:{ fontSize: 15, fontWeight: '600' },
 
     // End session modal
     endModal:         { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, padding: 20, paddingBottom: 36, gap: 12 },

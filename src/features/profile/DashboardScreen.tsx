@@ -481,10 +481,42 @@ export function DashboardScreen() {
   const addFleetVehicle    = useStore(st => st.addFleetVehicle);
   const removeFleetVehicle = useStore(st => st.removeFleetVehicle);
 
+  const addChargingSession = useStore(st => st.addChargingSession);
+
   const [vehicleModalVisible, setVehicleModalVisible] = useState(false);
   const [battSheetTarget,     setBattSheetTarget]     = useState<EVVehicle | null>(null);
   const [isDeletingAccount,   setIsDeletingAccount]   = useState(false);
   const [profileTab,          setProfileTab]          = useState<ProfileTab>('profile');
+
+  // Manual session log state
+  const [manualLogVisible,    setManualLogVisible]    = useState(false);
+  const [manualName,          setManualName]          = useState('');
+  const [manualKwh,           setManualKwh]           = useState('');
+  const [manualCost,          setManualCost]          = useState('');
+  const [manualConnector,     setManualConnector]     = useState<ConnectorType>('Type2');
+  const [manualDist,          setManualDist]          = useState('');
+
+  function handleSaveManualSession() {
+    const kwh = parseFloat(manualKwh);
+    if (!manualName.trim()) { Alert.alert('Missing info', 'Please enter the charger or location name.'); return; }
+    if (isNaN(kwh) || kwh <= 0) { Alert.alert('Missing info', 'Please enter the kWh added.'); return; }
+    const cost = parseFloat(manualCost);
+    const dist = parseFloat(manualDist);
+    addChargingSession({
+      id:            `manual-${Date.now()}`,
+      chargerId:     `manual-${Date.now()}`,
+      chargerName:   manualName.trim(),
+      startTime:     new Date().toISOString(),
+      endTime:       new Date().toISOString(),
+      kwhAdded:      kwh,
+      cost:          isNaN(cost) || manualCost === '' ? undefined : cost,
+      connectorType: manualConnector,
+      distanceKm:    isNaN(dist) || manualDist === '' ? undefined : dist,
+    });
+    setManualLogVisible(false);
+    setManualName(''); setManualKwh(''); setManualCost(''); setManualDist(''); setManualConnector('Type2');
+    Alert.alert('Session logged!', 'Your charging session has been saved.');
+  }
 
   const PROFILE_TABS: { key: ProfileTab; label: string }[] = [
     { key: 'profile',   label: 'Profile' },
@@ -734,12 +766,22 @@ export function DashboardScreen() {
         </View>
 
         {/* Charging history */}
-        <Text style={[s.sectionTitle, { marginTop: 8, marginBottom: 12 }]}>Charging History</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, marginBottom: 12 }}>
+          <Text style={s.sectionTitle}>Charging History</Text>
+          <TouchableOpacity
+            style={[s.addVehicleBtn, { backgroundColor: C.accentDim }]}
+            onPress={() => setManualLogVisible(true)}
+            activeOpacity={0.75}
+          >
+            <MaterialCommunityIcons name="plus" size={14} color={C.accent} />
+            <Text style={[s.addVehicleTxt, { color: C.accent }]}>Log Session</Text>
+          </TouchableOpacity>
+        </View>
         {sessions.length === 0 ? (
           <View style={s.emptyBox}>
             <MaterialCommunityIcons name="flash-off" size={32} color={C.textMuted} style={{ marginBottom: 12 }} />
             <Text style={s.emptyText}>No sessions yet</Text>
-            <Text style={s.emptySub}>Navigate to a charger and start a session from the Navigate tab.</Text>
+            <Text style={s.emptySub}>Navigate to a charger and start a session from the Navigate tab, or tap "Log Session" above to record a manual charge.</Text>
           </View>
         ) : (
           sessions.map(sess => (
@@ -782,6 +824,112 @@ export function DashboardScreen() {
         onClose={() => setBattSheetTarget(null)}
         onSave={(pct) => { if (battSheetTarget) handleSetBattery(battSheetTarget, pct); }}
       />
+
+      {/* Manual session log modal */}
+      <Modal visible={manualLogVisible} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={() => setManualLogVisible(false)}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+          <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setManualLogVisible(false)} />
+          <View style={[s.manualModal, { backgroundColor: C.card, borderColor: C.border }]}>
+            <View style={[s.manualHandle, { backgroundColor: C.border }]} />
+            <Text style={[s.manualTitle, { color: C.text }]}>Log Charging Session</Text>
+
+            {/* Location name */}
+            <Text style={[s.manualLabel, { color: C.textMuted }]}>Location *</Text>
+            <View style={[s.manualRow, { backgroundColor: C.surface, borderColor: C.border }]}>
+              <MaterialCommunityIcons name="map-marker" size={15} color={C.accent} />
+              <TextInput
+                style={[s.manualInput, { color: C.text, flex: 1 }]}
+                placeholder="e.g. Home, Petronas NKVE, Shell Mid Valley"
+                placeholderTextColor={C.textMuted}
+                value={manualName}
+                onChangeText={setManualName}
+              />
+            </View>
+            {/* Quick-fill presets */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: -4 }}>
+              <View style={{ flexDirection: 'row', gap: 8, paddingVertical: 4 }}>
+                {['Home Charger', 'Office Charger', 'TNB EV Charger', 'Shell Recharge', 'Petron ChargeEV'].map(preset => (
+                  <TouchableOpacity
+                    key={preset}
+                    style={[s.manualPreset, { backgroundColor: C.surface, borderColor: C.border }]}
+                    onPress={() => setManualName(preset)}
+                  >
+                    <Text style={[s.manualPresetTxt, { color: C.textSub }]}>{preset}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </ScrollView>
+
+            {/* Connector type */}
+            <Text style={[s.manualLabel, { color: C.textMuted }]}>Connector Type</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {(['CCS', 'Type2', 'CHAdeMO'] as const).map(ct => (
+                <TouchableOpacity
+                  key={ct}
+                  style={[s.connChip, { borderColor: manualConnector === ct ? C.accent : C.border, backgroundColor: manualConnector === ct ? C.accent + '22' : C.surface, flex: 1 }]}
+                  onPress={() => setManualConnector(ct)}
+                >
+                  <Text style={[s.connChipTxt, { color: manualConnector === ct ? C.accent : C.textMuted }]}>{ct}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {/* kWh + Cost */}
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={[s.manualLabel, { color: C.textMuted }]}>kWh Added *</Text>
+                <View style={[s.manualRow, { backgroundColor: C.surface, borderColor: C.border }]}>
+                  <TextInput
+                    style={[s.manualInput, { color: C.text }]}
+                    placeholder="e.g. 25.5"
+                    placeholderTextColor={C.textMuted}
+                    keyboardType="decimal-pad"
+                    value={manualKwh}
+                    onChangeText={setManualKwh}
+                  />
+                  <Text style={[s.manualUnit, { color: C.textMuted }]}>kWh</Text>
+                </View>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[s.manualLabel, { color: C.textMuted }]}>Cost (optional)</Text>
+                <View style={[s.manualRow, { backgroundColor: C.surface, borderColor: C.border }]}>
+                  <Text style={[s.manualUnit, { color: C.textMuted }]}>RM</Text>
+                  <TextInput
+                    style={[s.manualInput, { color: C.text }]}
+                    placeholder="0.00"
+                    placeholderTextColor={C.textMuted}
+                    keyboardType="decimal-pad"
+                    value={manualCost}
+                    onChangeText={setManualCost}
+                  />
+                </View>
+              </View>
+            </View>
+
+            {/* Distance */}
+            <Text style={[s.manualLabel, { color: C.textMuted }]}>
+              km Driven <Text style={{ opacity: 0.5, fontWeight: '400' }}>(optional · for efficiency stats)</Text>
+            </Text>
+            <View style={[s.manualRow, { backgroundColor: C.surface, borderColor: C.border }]}>
+              <MaterialCommunityIcons name="road-variant" size={15} color={C.textMuted} />
+              <TextInput
+                style={[s.manualInput, { color: C.text }]}
+                placeholder="150"
+                placeholderTextColor={C.textMuted}
+                keyboardType="decimal-pad"
+                value={manualDist}
+                onChangeText={setManualDist}
+              />
+              <Text style={[s.manualUnit, { color: C.textMuted }]}>km</Text>
+            </View>
+
+            <TouchableOpacity style={[s.manualSaveBtn, { backgroundColor: C.accent }]} onPress={handleSaveManualSession}>
+              <MaterialCommunityIcons name="check" size={16} color={C.onAccent} />
+              <Text style={[s.manualSaveTxt, { color: C.onAccent }]}>Save Session</Text>
+            </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
 
     </SafeAreaView>
   );
@@ -845,6 +993,21 @@ function makeDashStyles(C: ColorSet) {
     sessionName:   { fontSize: 13, fontWeight: '600', color: C.text, marginBottom: 2 },
     sessionDetail: { fontSize: 11, color: C.textMuted },
     sessionCost:   { fontSize: 14, fontWeight: '700', color: C.accent },
+
+    // Manual log modal
+    manualModal:    { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, padding: 20, paddingBottom: 36, gap: 12 },
+    manualHandle:   { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 4 },
+    manualTitle:    { fontSize: 17, fontWeight: '800' },
+    manualLabel:    { fontSize: 12, fontWeight: '600' },
+    manualRow:      { flexDirection: 'row', alignItems: 'center', borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10, gap: 8 },
+    manualInput:    { flex: 1, fontSize: 14 },
+    manualUnit:     { fontSize: 12 },
+    manualPreset:   { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1 },
+    manualPresetTxt:{ fontSize: 12, fontWeight: '600' },
+    connChip:       { alignItems: 'center', paddingVertical: 9, borderRadius: 10, borderWidth: 1 },
+    connChipTxt:    { fontSize: 13, fontWeight: '700' },
+    manualSaveBtn:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50, borderRadius: 14, marginTop: 4 },
+    manualSaveTxt:  { fontSize: 15, fontWeight: '800' },
 
   });
 }
