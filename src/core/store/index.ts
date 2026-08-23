@@ -27,6 +27,7 @@ let _authUnsub: (() => void) | null = null;
 const BATTERY_PCT_KEY      = '@plugout/battery_pct';
 const VEHICLE_BATTERIES_KEY = '@plugout/vehicle_batteries';
 const THEME_PREF_KEY        = '@plugout/theme_pref';
+const VEHICLE_KEY           = '@plugout/vehicle';
 
 export interface UserProfile {
   id?: string;   // Supabase user id
@@ -130,7 +131,18 @@ export const useStore = create<PlugOutState>((set, get) => ({
     set({ profile });
     if (profile?.id) {
       fetchVehicle(profile.id)
-        .then((v) => { if (v) set({ vehicle: v }); })
+        .then(async (v) => {
+          if (v) { set({ vehicle: v }); return; }
+          // Supabase returned nothing — try local backup
+          try {
+            const raw = await AsyncStorage.getItem(VEHICLE_KEY);
+            if (raw) {
+              const local = JSON.parse(raw) as EVVehicle;
+              set({ vehicle: local });
+              saveVehicle(profile.id!, local).catch(() => {});
+            }
+          } catch {}
+        })
         .catch((e) => logger.error('fetchVehicle on login', e));
       fetchFleet(profile.id)
         .then((fleet) => { if (fleet !== null) set({ fleet }); })
@@ -186,7 +198,19 @@ export const useStore = create<PlugOutState>((set, get) => ({
             fetchFleet(user.id),
             fetchChargingSessions(user.id),
           ]);
-          if (vehicle)         set({ vehicle });
+          if (vehicle) {
+            set({ vehicle });
+          } else {
+            // Supabase returned nothing — try local backup
+            try {
+              const raw = await AsyncStorage.getItem(VEHICLE_KEY);
+              if (raw) {
+                const local = JSON.parse(raw) as EVVehicle;
+                set({ vehicle: local });
+                saveVehicle(user.id, local).catch(() => {});
+              }
+            } catch {}
+          }
           if (fleet !== null)  set({ fleet });
           if (sessions)        set({ chargingSessions: sessions });
         } else {
@@ -209,6 +233,7 @@ export const useStore = create<PlugOutState>((set, get) => ({
 
   signOut: async () => {
     await supabaseSignOut();
+    AsyncStorage.removeItem(VEHICLE_KEY).catch(() => {});
     set({ profile: null, vehicle: null, chargingSessions: [] });
   },
 
@@ -223,6 +248,7 @@ export const useStore = create<PlugOutState>((set, get) => ({
       BATTERY_PCT_KEY,
       VEHICLE_BATTERIES_KEY,
       THEME_PREF_KEY,
+      VEHICLE_KEY,
       '@plugout/driver_profile_v1',
       '@plugout_profile',
     ]);
@@ -266,6 +292,8 @@ export const useStore = create<PlugOutState>((set, get) => ({
     const key = `${vehicle.make}:${vehicle.model}`;
     const pct = vehicleBatteries[key] ?? batteryPct;
     set({ vehicle, batteryPct: pct });
+    // Local backup — survives Supabase failures across relaunches
+    AsyncStorage.setItem(VEHICLE_KEY, JSON.stringify(vehicle)).catch(() => {});
     const { profile } = get();
     if (profile?.id) {
       saveVehicle(profile.id, vehicle).catch((e) => logger.error('saveVehicle', e));
