@@ -86,6 +86,10 @@ interface PlugOutState {
   pendingNavTarget: GeoResult | null;
   setPendingNavTarget: (target: GeoResult | null) => void;
 
+  // Signals NavigationScreen to focus the destination search input
+  pendingNavFocus: boolean;
+  setPendingNavFocus: (v: boolean) => void;
+
   // Theme
   themePref: 'light' | 'dark';
   setThemePref: (pref: 'light' | 'dark') => void;
@@ -328,6 +332,9 @@ export const useStore = create<PlugOutState>((set, get) => ({
   // ── Pending nav target ────────────────────────────────────────────────────────
   pendingNavTarget: null,
   setPendingNavTarget: (pendingNavTarget) => set({ pendingNavTarget }),
+
+  pendingNavFocus: false,
+  setPendingNavFocus: (pendingNavFocus) => set({ pendingNavFocus }),
 
   // ── Theme ────────────────────────────────────────────────────────────────────
   themePref: 'light',

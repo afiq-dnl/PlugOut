@@ -136,8 +136,10 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const nearbyChargers     = useStore(st => st.nearbyChargers);
   const driverProfile      = useStore(st => st.driverProfile);
   const setDriverProfile   = useStore(st => st.setDriverProfile);
-  const pendingNavTarget   = useStore(st => st.pendingNavTarget);
+  const pendingNavTarget    = useStore(st => st.pendingNavTarget);
   const setPendingNavTarget = useStore(st => st.setPendingNavTarget);
+  const pendingNavFocus     = useStore(st => st.pendingNavFocus);
+  const setPendingNavFocus  = useStore(st => st.setPendingNavFocus);
 
   const [mapStyle, setMapStyle] = useState(isDay() ? DAY_STYLE : NIGHT_STYLE);
   const [navView, setNavView] = useState<'map' | 'plan'>('map');
@@ -254,6 +256,16 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     setNavView('map');
     setPendingNavTarget(null);
   }, [pendingNavTarget]);
+
+  // Consume pendingNavFocus — focus the search input for "Plan Route"
+  useEffect(() => {
+    if (!pendingNavFocus) return;
+    setPendingNavFocus(false);
+    setNavView('map');
+    // Small delay lets the tab switch animation settle before the keyboard appears
+    const t = setTimeout(() => inputRef.current?.focus(), 350);
+    return () => clearTimeout(t);
+  }, [pendingNavFocus]);
 
   useEffect(() => {
     const show = Keyboard.addListener(

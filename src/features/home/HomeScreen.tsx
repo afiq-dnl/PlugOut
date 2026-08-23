@@ -81,6 +81,7 @@ export function HomeScreen({ onNavigate }: Props) {
   const nearbyChargers       = useStore(st => st.nearbyChargers);
   const userLocation         = useStore(st => st.userLocation);
   const setPendingNavTarget  = useStore(st => st.setPendingNavTarget);
+  const setPendingNavFocus   = useStore(st => st.setPendingNavFocus);
 
   const effectiveBatteryPct = vehicle
     ? (vehicleBatteries[vehicle.make + ':' + vehicle.model] ?? batteryPct)
@@ -117,9 +118,24 @@ export function HomeScreen({ onNavigate }: Props) {
     : 0;
   const isSmartRange = vehicle !== null && driverProfile.tripsRecorded > 0;
 
+  function handleFindCharger() {
+    if (nearbyChargers.length > 0 && userLocation) {
+      const sorted = [...nearbyChargers].sort((a, b) =>
+        haversineKm(userLocation, a.coordinates) - haversineKm(userLocation, b.coordinates)
+      );
+      setPendingNavTarget({ label: sorted[0].name, coordinates: sorted[0].coordinates });
+    }
+    onNavigate('Navigation');
+  }
+
+  function handlePlanRoute() {
+    setPendingNavFocus(true);
+    onNavigate('Navigation');
+  }
+
   const QUICK: { label: string; icon: string; color: string; onPress: () => void }[] = [
-    { label: 'Find Charger', icon: 'lightning-bolt',    color: C.accent,  onPress: () => onNavigate('Navigation') },
-    { label: 'Plan Route',   icon: 'navigation-variant',color: C.blue,    onPress: () => onNavigate('Navigation') },
+    { label: 'Find Charger', icon: 'lightning-bolt',    color: C.accent,  onPress: handleFindCharger },
+    { label: 'Plan Route',   icon: 'navigation-variant',color: C.blue,    onPress: handlePlanRoute },
     { label: 'Emergency',    icon: 'alert-circle',      color: C.red,     onPress: () => Alert.alert('Emergency', 'Police: 999\nFire / Ambulance: 994\nPLUS Hotline: 1-800-88-0000', [{ text: 'Call 999', onPress: () => Linking.openURL('tel:999') }, { text: 'Close', style: 'cancel' }]) },
     { label: 'Book Service', icon: 'tools',             color: C.yellow,  onPress: () => onNavigate('Service') },
   ];
