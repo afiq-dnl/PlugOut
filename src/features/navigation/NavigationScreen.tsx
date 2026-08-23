@@ -14,7 +14,9 @@ const NAV_TABS: { key: AppTab; icon: React.ComponentProps<typeof MaterialCommuni
 import {
   View, Text, StyleSheet, TouchableOpacity, TextInput,
   ActivityIndicator, ScrollView, Keyboard, Platform, Alert,
+  Modal, KeyboardAvoidingView,
 } from 'react-native';
+import { uuidv4 } from '../../core/utils';
 import { useKeepAwake } from 'expo-keep-awake';
 import Mapbox, { Camera, UserTrackingMode } from '@rnmapbox/maps';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -26,7 +28,7 @@ import {
 import { searchPlaces, GeoResult } from '../../core/services/geocodingService';
 import { analyzeRoute, SmartRouteAnalysis } from '../../core/services/smartRouteService';
 import { getRoute, RouteStep } from '../../core/services/routeService';
-import { Coordinates, EVCharger } from '../../core/types';
+import { Coordinates, EVCharger, ConnectorType } from '../../core/types';
 import { DEFAULT_REGION, STATUS_COLORS } from '../../core/constants';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
 import { useVoiceNavigation } from '../../core/hooks/useVoiceNavigation';
@@ -136,10 +138,16 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const nearbyChargers     = useStore(st => st.nearbyChargers);
   const driverProfile      = useStore(st => st.driverProfile);
   const setDriverProfile   = useStore(st => st.setDriverProfile);
-  const pendingNavTarget    = useStore(st => st.pendingNavTarget);
-  const setPendingNavTarget = useStore(st => st.setPendingNavTarget);
-  const pendingNavFocus     = useStore(st => st.pendingNavFocus);
-  const setPendingNavFocus  = useStore(st => st.setPendingNavFocus);
+  const pendingNavTarget      = useStore(st => st.pendingNavTarget);
+  const setPendingNavTarget   = useStore(st => st.setPendingNavTarget);
+  const pendingNavCharger     = useStore(st => st.pendingNavCharger);
+  const setPendingNavCharger  = useStore(st => st.setPendingNavCharger);
+  const pendingNavFocus       = useStore(st => st.pendingNavFocus);
+  const setPendingNavFocus    = useStore(st => st.setPendingNavFocus);
+  const activeChargerSession  = useStore(st => st.activeChargerSession);
+  const startChargerSession   = useStore(st => st.startChargerSession);
+  const endChargerSession     = useStore(st => st.endChargerSession);
+  const addChargingSession    = useStore(st => st.addChargingSession);
 
   const [mapStyle, setMapStyle] = useState(isDay() ? DAY_STYLE : NIGHT_STYLE);
   const [navView, setNavView] = useState<'map' | 'plan'>('map');
@@ -169,6 +177,15 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
 
   // Priority 1: voice mute toggle
   const [isMuted,         setIsMuted]         = useState(false);
+  // Charging session
+  const [destinationCharger,   setDestinationCharger]   = useState<EVCharger | null>(null);
+  const [endSessionVisible,    setEndSessionVisible]     = useState(false);
+  const [sessionKwhText,       setSessionKwhText]        = useState('');
+  const [sessionCostText,      setSessionCostText]       = useState('');
+  const [sessionConnector,     setSessionConnector]      = useState<ConnectorType>('CCS');
+  const [sessionDistText,      setSessionDistText]       = useState('');
+  const [elapsedSec,           setElapsedSec]            = useState(0);
+  const elapsedTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // Priority 3: charger info sheet
   const [selectedCharger, setSelectedCharger] = useState<EVCharger | null>(null);
   // Priority 4: recent destinations
@@ -256,6 +273,27 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     setNavView('map');
     setPendingNavTarget(null);
   }, [pendingNavTarget]);
+
+  // Consume pendingNavCharger — track which charger the user is headed to
+  useEffect(() => {
+    if (!pendingNavCharger) return;
+    setDestinationCharger(pendingNavCharger);
+    setPendingNavCharger(null);
+  }, [pendingNavCharger]);
+
+  // Elapsed timer — tick every second while a session is active
+  useEffect(() => {
+    if (activeChargerSession) {
+      const start = new Date(activeChargerSession.startTime).getTime();
+      elapsedTimerRef.current = setInterval(() => {
+        setElapsedSec(Math.floor((Date.now() - start) / 1000));
+      }, 1000);
+    } else {
+      if (elapsedTimerRef.current) clearInterval(elapsedTimerRef.current);
+      setElapsedSec(0);
+    }
+    return () => { if (elapsedTimerRef.current) clearInterval(elapsedTimerRef.current); };
+  }, [activeChargerSession]);
 
   // Consume pendingNavFocus — focus the search input for "Plan Route"
   useEffect(() => {
@@ -608,6 +646,44 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     } finally {
       setStopRouteLoading(false);
     }
+  }
+
+  function fmtElapsed(sec: number): string {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (h > 0) return `${h}h ${m}m`;
+    if (m > 0) return `${m}m ${s}s`;
+    return `${s}s`;
+  }
+
+  function handleSaveSession() {
+    if (!activeChargerSession) return;
+    const kwh = parseFloat(sessionKwhText);
+    if (isNaN(kwh) || kwh <= 0) {
+      Alert.alert('Missing info', 'Please enter the kWh added.');
+      return;
+    }
+    const cost = parseFloat(sessionCostText);
+    const dist = parseFloat(sessionDistText);
+    addChargingSession({
+      id:            uuidv4(),
+      chargerId:     activeChargerSession.chargerId,
+      chargerName:   activeChargerSession.chargerName,
+      startTime:     activeChargerSession.startTime,
+      endTime:       new Date().toISOString(),
+      kwhAdded:      kwh,
+      cost:          isNaN(cost) || sessionCostText === '' ? undefined : cost,
+      connectorType: sessionConnector,
+      distanceKm:    isNaN(dist) || sessionDistText === '' ? undefined : dist,
+    });
+    endChargerSession();
+    setEndSessionVisible(false);
+    setSessionKwhText('');
+    setSessionCostText('');
+    setSessionDistText('');
+    setSessionConnector('CCS');
+    Alert.alert('Session saved!', 'Your charging session has been logged.');
   }
 
   const routeGeoJSON = React.useMemo(() => {
@@ -1014,7 +1090,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           <View style={s.bottomPanel}>
             <View style={s.routeHeader}>
               <Text style={s.routeDestLabel} numberOfLines={1}>{destination?.label ?? 'Route'}</Text>
-              <TouchableOpacity onPress={() => { setDestination(null); setDestText(''); setAnalysis(null); setRouteLine([]); }} hitSlop={8}>
+              <TouchableOpacity onPress={() => { setDestination(null); setDestText(''); setAnalysis(null); setRouteLine([]); setDestinationCharger(null); }} hitSlop={8}>
                 <MaterialCommunityIcons name="close" size={18} color={C.textMuted} />
               </TouchableOpacity>
             </View>
@@ -1115,6 +1191,142 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
 
       </View>{/* ── end mapContainer ─────────────────────────────────────────────── */}
 
+      {/* ── Start Charging banner ────────────────────────────────────────────── */}
+      {destinationCharger && !activeChargerSession && (
+        <View style={[s.chargingBanner, { backgroundColor: C.card, borderColor: C.border }]} pointerEvents="box-none">
+          <View style={[s.chargingBannerIcon, { backgroundColor: C.accent + '22' }]}>
+            <MaterialCommunityIcons name="lightning-bolt" size={20} color={C.accent} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[s.chargingBannerTitle, { color: C.text }]} numberOfLines={1}>{destinationCharger.name}</Text>
+            <Text style={[s.chargingBannerSub, { color: C.textMuted }]}>Tap when you start charging</Text>
+          </View>
+          <TouchableOpacity
+            style={[s.startChargingBtn, { backgroundColor: C.accent }]}
+            onPress={() => startChargerSession(destinationCharger.id, destinationCharger.name)}
+            activeOpacity={0.8}
+          >
+            <MaterialCommunityIcons name="play" size={14} color={C.onAccent} />
+            <Text style={[s.startChargingTxt, { color: C.onAccent }]}>Start</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* ── Active charging session banner ────────────────────────────────────── */}
+      {activeChargerSession && (
+        <View style={[s.chargingBanner, { backgroundColor: C.accent + '15', borderColor: C.accent + '44' }]} pointerEvents="box-none">
+          <View style={[s.chargingBannerIcon, { backgroundColor: C.accent + '22' }]}>
+            <MaterialCommunityIcons name="lightning-bolt" size={20} color={C.accent} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[s.chargingBannerTitle, { color: C.text }]} numberOfLines={1}>{activeChargerSession.chargerName}</Text>
+            <Text style={[s.chargingBannerSub, { color: C.accent }]}>Charging · {fmtElapsed(elapsedSec)}</Text>
+          </View>
+          <TouchableOpacity
+            style={[s.stopChargingBtn, { backgroundColor: C.red }]}
+            onPress={() => setEndSessionVisible(true)}
+            activeOpacity={0.8}
+          >
+            <MaterialCommunityIcons name="stop" size={14} color="#fff" />
+            <Text style={s.stopChargingTxt}>Stop</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* ── End session modal ─────────────────────────────────────────────────── */}
+      <Modal visible={endSessionVisible} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={() => setEndSessionVisible(false)}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+          <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setEndSessionVisible(false)} />
+          <View style={[s.endModal, { backgroundColor: C.card, borderColor: C.border }]}>
+            <View style={[s.endModalHandle, { backgroundColor: C.border }]} />
+            <Text style={[s.endModalTitle, { color: C.text }]}>End Charging Session</Text>
+
+            {/* Charger (read-only) */}
+            <View style={[s.endModalRow, { backgroundColor: C.surface, borderColor: C.border }]}>
+              <MaterialCommunityIcons name="map-marker" size={15} color={C.accent} />
+              <Text style={[s.endModalFixed, { color: C.text }]} numberOfLines={1}>
+                {activeChargerSession?.chargerName ?? ''}
+              </Text>
+            </View>
+
+            {/* Duration hint */}
+            {activeChargerSession && (
+              <Text style={[s.endModalHint, { color: C.textMuted }]}>
+                Duration: {fmtElapsed(elapsedSec)}  ·  Started {new Date(activeChargerSession.startTime).toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit' })}
+              </Text>
+            )}
+
+            {/* Connector chips */}
+            <Text style={[s.endModalLabel, { color: C.textMuted }]}>Connector Type</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {(['CCS', 'Type2', 'CHAdeMO'] as const).map(ct => (
+                <TouchableOpacity
+                  key={ct}
+                  style={[s.connChip, { borderColor: sessionConnector === ct ? C.accent : C.border, backgroundColor: sessionConnector === ct ? C.accent + '22' : C.surface, flex: 1 }]}
+                  onPress={() => setSessionConnector(ct)}
+                >
+                  <Text style={[s.connChipTxt, { color: sessionConnector === ct ? C.accent : C.textMuted }]}>{ct}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {/* kWh + Cost */}
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={[s.endModalLabel, { color: C.textMuted }]}>kWh Added *</Text>
+                <View style={[s.endModalRow, { backgroundColor: C.surface, borderColor: C.border }]}>
+                  <TextInput
+                    style={[s.endModalInput, { color: C.text }]}
+                    placeholder="e.g. 25.5"
+                    placeholderTextColor={C.textMuted}
+                    keyboardType="decimal-pad"
+                    value={sessionKwhText}
+                    onChangeText={setSessionKwhText}
+                  />
+                  <Text style={[s.endModalUnit, { color: C.textMuted }]}>kWh</Text>
+                </View>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[s.endModalLabel, { color: C.textMuted }]}>Cost (optional)</Text>
+                <View style={[s.endModalRow, { backgroundColor: C.surface, borderColor: C.border }]}>
+                  <Text style={[s.endModalUnit, { color: C.textMuted }]}>RM</Text>
+                  <TextInput
+                    style={[s.endModalInput, { color: C.text }]}
+                    placeholder="0.00"
+                    placeholderTextColor={C.textMuted}
+                    keyboardType="decimal-pad"
+                    value={sessionCostText}
+                    onChangeText={setSessionCostText}
+                  />
+                </View>
+              </View>
+            </View>
+
+            {/* Distance */}
+            <Text style={[s.endModalLabel, { color: C.textMuted }]}>
+              km Driven <Text style={{ opacity: 0.5, fontWeight: '400' }}>(optional · used for efficiency stats)</Text>
+            </Text>
+            <View style={[s.endModalRow, { backgroundColor: C.surface, borderColor: C.border }]}>
+              <MaterialCommunityIcons name="road-variant" size={15} color={C.textMuted} />
+              <TextInput
+                style={[s.endModalInput, { color: C.text }]}
+                placeholder="150"
+                placeholderTextColor={C.textMuted}
+                keyboardType="decimal-pad"
+                value={sessionDistText}
+                onChangeText={setSessionDistText}
+              />
+              <Text style={[s.endModalUnit, { color: C.textMuted }]}>km</Text>
+            </View>
+
+            <TouchableOpacity style={[s.endModalSaveBtn, { backgroundColor: C.accent }]} onPress={handleSaveSession}>
+              <MaterialCommunityIcons name="check" size={16} color={C.onAccent} />
+              <Text style={[s.endModalSaveTxt, { color: C.onAccent }]}>Save Session</Text>
+            </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
       {/* ── Priority 3: Charger info sheet ───────────────────────────────────── */}
       {selectedCharger && (
         <View style={s.overlay}>
@@ -1182,6 +1394,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                 onPress={() => {
                   setDestination({ label: selectedCharger.name, coordinates: selectedCharger.coordinates });
                   setDestText(selectedCharger.name);
+                  setDestinationCharger(selectedCharger);
                   setSelectedCharger(null);
                 }}
               >
@@ -1362,5 +1575,30 @@ function makeStyles(C: ColorSet) {
     sheetCloseTxt:  { fontSize: 15, fontWeight: '700', color: C.text },
     sheetNavBtn:    { flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 13, borderRadius: 14, backgroundColor: C.accent },
     sheetNavTxt:    { fontSize: 15, fontWeight: '800', color: '#000' },
+
+    // Charging banners
+    chargingBanner:       { position: 'absolute', bottom: TAB_BAR_HEIGHT + 12, left: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, borderWidth: 1, zIndex: 20 },
+    chargingBannerIcon:   { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+    chargingBannerTitle:  { fontSize: 14, fontWeight: '700' },
+    chargingBannerSub:    { fontSize: 12, marginTop: 1 },
+    startChargingBtn:     { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 24 },
+    startChargingTxt:     { fontSize: 13, fontWeight: '800' },
+    stopChargingBtn:      { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 24 },
+    stopChargingTxt:      { fontSize: 13, fontWeight: '800', color: '#fff' },
+
+    // End session modal
+    endModal:         { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, padding: 20, paddingBottom: 36, gap: 12 },
+    endModalHandle:   { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 4 },
+    endModalTitle:    { fontSize: 17, fontWeight: '800' },
+    endModalHint:     { fontSize: 12, marginTop: -4 },
+    endModalLabel:    { fontSize: 12, fontWeight: '600' },
+    endModalRow:      { flexDirection: 'row', alignItems: 'center', borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10, gap: 8 },
+    endModalFixed:    { flex: 1, fontSize: 14, fontWeight: '600' },
+    endModalInput:    { flex: 1, fontSize: 14 },
+    endModalUnit:     { fontSize: 12 },
+    connChip:         { alignItems: 'center', paddingVertical: 9, borderRadius: 10, borderWidth: 1 },
+    connChipTxt:      { fontSize: 13, fontWeight: '700' },
+    endModalSaveBtn:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50, borderRadius: 14, marginTop: 4 },
+    endModalSaveTxt:  { fontSize: 15, fontWeight: '800' },
   });
 }

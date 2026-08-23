@@ -86,9 +86,18 @@ interface PlugOutState {
   pendingNavTarget: GeoResult | null;
   setPendingNavTarget: (target: GeoResult | null) => void;
 
+  // Pending charger destination (set alongside pendingNavTarget when a charger card is tapped)
+  pendingNavCharger: EVCharger | null;
+  setPendingNavCharger: (charger: EVCharger | null) => void;
+
   // Signals NavigationScreen to focus the destination search input
   pendingNavFocus: boolean;
   setPendingNavFocus: (v: boolean) => void;
+
+  // Active charging session (set when user taps "Start Charging" in Navigation tab)
+  activeChargerSession: { chargerId: string; chargerName: string; startTime: string } | null;
+  startChargerSession: (chargerId: string, chargerName: string) => void;
+  endChargerSession: () => void;
 
   // Theme
   themePref: 'light' | 'dark';
@@ -333,8 +342,16 @@ export const useStore = create<PlugOutState>((set, get) => ({
   pendingNavTarget: null,
   setPendingNavTarget: (pendingNavTarget) => set({ pendingNavTarget }),
 
+  pendingNavCharger: null,
+  setPendingNavCharger: (pendingNavCharger) => set({ pendingNavCharger }),
+
   pendingNavFocus: false,
   setPendingNavFocus: (pendingNavFocus) => set({ pendingNavFocus }),
+
+  activeChargerSession: null,
+  startChargerSession: (chargerId, chargerName) =>
+    set({ activeChargerSession: { chargerId, chargerName, startTime: new Date().toISOString() } }),
+  endChargerSession: () => set({ activeChargerSession: null }),
 
   // ── Theme ────────────────────────────────────────────────────────────────────
   themePref: 'light',

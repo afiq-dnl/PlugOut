@@ -82,6 +82,7 @@ export function HomeScreen({ onNavigate }: Props) {
   const userLocation         = useStore(st => st.userLocation);
   const setPendingNavTarget  = useStore(st => st.setPendingNavTarget);
   const setPendingNavFocus   = useStore(st => st.setPendingNavFocus);
+  const setPendingNavCharger = useStore(st => st.setPendingNavCharger);
 
   const effectiveBatteryPct = vehicle
     ? (vehicleBatteries[vehicle.make + ':' + vehicle.model] ?? batteryPct)
@@ -264,6 +265,7 @@ export function HomeScreen({ onNavigate }: Props) {
                   style={[s.chargerRow, i > 0 && { marginTop: S.sm }]}
                   onPress={() => {
                     setPendingNavTarget({ label: c.name, coordinates: c.coordinates });
+                    setPendingNavCharger(c);
                     onNavigate('Navigation');
                   }}
                   activeOpacity={0.8}

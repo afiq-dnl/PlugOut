@@ -455,6 +455,7 @@ const fr = StyleSheet.create({
   iconBtn:    { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
 });
 
+
 // ─── Dashboard screen ─────────────────────────────────────────────────────────
 
 type ProfileTab = 'profile' | 'analytics';
@@ -477,7 +478,7 @@ export function DashboardScreen() {
   const themePref         = useStore(st => st.themePref);
   const setThemePref      = useStore(st => st.setThemePref);
   const setVehicle        = useStore(st => st.setVehicle);
-  const addFleetVehicle   = useStore(st => st.addFleetVehicle);
+  const addFleetVehicle    = useStore(st => st.addFleetVehicle);
   const removeFleetVehicle = useStore(st => st.removeFleetVehicle);
 
   const [vehicleModalVisible, setVehicleModalVisible] = useState(false);
@@ -738,7 +739,7 @@ export function DashboardScreen() {
           <View style={s.emptyBox}>
             <MaterialCommunityIcons name="flash-off" size={32} color={C.textMuted} style={{ marginBottom: 12 }} />
             <Text style={s.emptyText}>No sessions yet</Text>
-            <Text style={s.emptySub}>Navigate to a charger and check in to log sessions here.</Text>
+            <Text style={s.emptySub}>Navigate to a charger and start a session from the Navigate tab.</Text>
           </View>
         ) : (
           sessions.map(sess => (
@@ -781,6 +782,7 @@ export function DashboardScreen() {
         onClose={() => setBattSheetTarget(null)}
         onSave={(pct) => { if (battSheetTarget) handleSetBattery(battSheetTarget, pct); }}
       />
+
     </SafeAreaView>
   );
 }
