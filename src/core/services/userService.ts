@@ -26,7 +26,7 @@ export async function saveVehicle(userId: string, vehicle: EVVehicle): Promise<v
 }
 
 export async function addFleetVehicleInDB(userId: string, vehicle: EVVehicle): Promise<void> {
-  const { error } = await supabase.from('ev_fleet').insert({
+  const { error } = await supabase.from('ev_fleet').upsert({
     id:                       vehicle.id,
     user_id:                  userId,
     make:                     vehicle.make,
@@ -37,7 +37,7 @@ export async function addFleetVehicleInDB(userId: string, vehicle: EVVehicle): P
     max_charge_rate_kw:       vehicle.maxChargeRateKw,
     connector_types:          vehicle.connectorTypes,
     efficiency_kwh_per_100km: vehicle.efficiencyKwhPer100km,
-  });
+  }, { onConflict: 'id' });
   if (error) { logger.error('addFleetVehicle', error); throw error; }
 }
 
@@ -60,14 +60,15 @@ export async function updateFleetVehicleInDB(id: string, v: EVVehicle): Promise<
   if (error) { logger.error('updateFleetVehicle', error); throw error; }
 }
 
-export async function fetchFleet(userId: string): Promise<EVVehicle[]> {
+export async function fetchFleet(userId: string): Promise<EVVehicle[] | null> {
   const { data, error } = await supabase
     .from('ev_fleet')
     .select('*')
     .eq('user_id', userId)
     .order('created_at', { ascending: true });
 
-  if (error || !data) return [];
+  if (error) { logger.error('fetchFleet', error); return null; }
+  if (!data) return [];
 
   return data.map((r) => ({
     id:                    r.id,

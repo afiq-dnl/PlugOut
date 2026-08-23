@@ -133,7 +133,7 @@ export const useStore = create<PlugOutState>((set, get) => ({
         .then((v) => { if (v) set({ vehicle: v }); })
         .catch((e) => logger.error('fetchVehicle on login', e));
       fetchFleet(profile.id)
-        .then((fleet) => set({ fleet }))
+        .then((fleet) => { if (fleet !== null) set({ fleet }); })
         .catch((e) => logger.error('fetchFleet on login', e));
       fetchChargingSessions(profile.id)
         .then((sessions) => set({ chargingSessions: sessions }))
@@ -186,9 +186,9 @@ export const useStore = create<PlugOutState>((set, get) => ({
             fetchFleet(user.id),
             fetchChargingSessions(user.id),
           ]);
-          if (vehicle)  set({ vehicle });
-          if (fleet)    set({ fleet });
-          if (sessions) set({ chargingSessions: sessions });
+          if (vehicle)         set({ vehicle });
+          if (fleet !== null)  set({ fleet });
+          if (sessions)        set({ chargingSessions: sessions });
         } else {
           // Only clear profile on explicit sign-out, not on initial no-session state
           // if a manual setProfile has already run (e.g. right after signup)

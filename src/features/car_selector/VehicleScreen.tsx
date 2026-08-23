@@ -143,9 +143,11 @@ const EV_CATALOGUE: { make: string; vehicles: EVVehicle[] }[] = [
 
 export function VehicleScreen() {
   const vehicle           = useStore((s) => s.vehicle);
+  const fleet             = useStore((s) => s.fleet);
   const batteryPct        = useStore((s) => s.batteryPct);
   const vehicleBatteries  = useStore((s) => s.vehicleBatteries);
   const setVehicle        = useStore((s) => s.setVehicle);
+  const addFleetVehicle   = useStore((s) => s.addFleetVehicle);
   const setBatteryPct     = useStore((s) => s.setBatteryPct);
   const setVehicleBattery = useStore((s) => s.setVehicleBattery);
 
@@ -164,8 +166,14 @@ export function VehicleScreen() {
 
   function handleConfirm() {
     const savedVehicle = pendingVehicle ?? vehicle;
-    if (pendingVehicle) setVehicle(pendingVehicle);
     const pct = Math.round(sliderValue);
+    if (pendingVehicle) {
+      setVehicle(pendingVehicle);
+      const alreadyInFleet = fleet.some(
+        (v) => v.make === pendingVehicle.make && v.model === pendingVehicle.model
+      );
+      if (!alreadyInFleet) addFleetVehicle(pendingVehicle, pct);
+    }
     setBatteryPct(pct);
     if (savedVehicle) setVehicleBattery(savedVehicle.make + ':' + savedVehicle.model, pct);
     setPendingVehicle(null);
