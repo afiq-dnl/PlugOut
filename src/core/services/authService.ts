@@ -7,6 +7,7 @@ export interface AuthUser {
   id: string;
   email: string;
   name: string;
+  termsAcceptedAt: string | null;
 }
 
 // ── Email OTP sign-up flow ────────────────────────────────────────────────────
@@ -33,7 +34,7 @@ export async function completeSignUp(password: string, name: string): Promise<Au
   });
   if (error) throw error;
   if (!data.user) throw new Error('Profile update failed');
-  return { id: data.user.id, email: data.user.email!, name };
+  return { id: data.user.id, email: data.user.email!, name, termsAcceptedAt: null };
 }
 
 // ── Sign in ───────────────────────────────────────────────────────────────────
@@ -45,14 +46,15 @@ export async function signIn(email: string, password: string): Promise<AuthUser>
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('name')
+    .select('name, terms_accepted_at')
     .eq('id', data.user.id)
     .single();
 
   return {
-    id:    data.user.id,
-    email: data.user.email!,
-    name:  profile?.name ?? data.user.user_metadata?.name ?? '',
+    id:              data.user.id,
+    email:           data.user.email!,
+    name:            profile?.name ?? data.user.user_metadata?.name ?? '',
+    termsAcceptedAt: profile?.terms_accepted_at ?? null,
   };
 }
 
@@ -123,7 +125,7 @@ export async function getSession(): Promise<AuthUser | null> {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('name')
+    .select('name, terms_accepted_at')
     .eq('id', session.user.id)
     .single();
 
@@ -132,5 +134,18 @@ export async function getSession(): Promise<AuthUser | null> {
   // Incomplete sign-up — user verified email but never set name/password
   if (!name) return null;
 
-  return { id: session.user.id, email: session.user.email, name };
+  return {
+    id:              session.user.id,
+    email:           session.user.email,
+    name,
+    termsAcceptedAt: profile?.terms_accepted_at ?? null,
+  };
+}
+
+export async function acceptTerms(userId: string): Promise<void> {
+  const { error } = await supabase
+    .from('profiles')
+    .update({ terms_accepted_at: new Date().toISOString() })
+    .eq('id', userId);
+  if (error) throw error;
 }

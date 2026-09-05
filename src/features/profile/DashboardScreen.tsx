@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView,
+  View, Text, StyleSheet, ScrollView, Image,
   TouchableOpacity, Alert, Modal, TextInput,
   KeyboardAvoidingView, Platform, ActivityIndicator, Switch, Linking,
 } from 'react-native';
@@ -10,13 +10,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../../core/store';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
 import { ConnectorType, EVVehicle } from '../../core/types';
-import { uuidv4 } from '../../core/utils';
+import { uuidv4, haversineKm } from '../../core/utils';
 import { MALAYSIAN_EVS, EVBrand, EVModelSpec } from '../../core/data/malaysianEVs';
+import { BrandLogo } from '../../components/BrandLogo';
 import { CONFIG } from '../../core/config';
 import { AnalyticsScreen } from '../analytics/AnalyticsScreen';
+import { calcSmartRange } from '../../core/services/drivingTelemetry';
+import { getCarImageUrl, getBrandColor } from '../../core/utils/carImages';
+import { kwhToPct } from '../../core/utils/evBatteryCapacity';
 import { T, FontFamily } from '../../theme/typography';
 import { S, R } from '../../theme/spacing';
 import type { ColorSet } from '../../theme/themes';
+import type { AppTab } from '../../navigation/AppNavigator';
+import { TERMS_AND_CONDITIONS } from '../../core/constants/termsAndConditions';
 
 // ─── Vehicle picker modal ─────────────────────────────────────────────────────
 
@@ -130,9 +136,7 @@ function VehicleModal({ visible, onClose, onSave, initialBatteryPct }: VehicleMo
           <ScrollView contentContainerStyle={m.brandGrid} showsVerticalScrollIndicator={false}>
             {MALAYSIAN_EVS.map(b => (
               <TouchableOpacity key={b.make} style={m.brandCard} onPress={() => pickBrand(b)} activeOpacity={0.75}>
-                <View style={[m.brandDot, { backgroundColor: b.color + '33', borderColor: b.color + '55' }]}>
-                  <Text style={[m.brandInitial, { color: b.color }]}>{b.make.slice(0, 3).toUpperCase()}</Text>
-                </View>
+                <BrandLogo make={b.make} color={b.color} logoUrl={b.logoUrl} size={46} />
                 <Text style={m.brandName}>{b.make}</Text>
                 <Text style={m.brandCount}>{b.models.length} model{b.models.length !== 1 ? 's' : ''}</Text>
               </TouchableOpacity>
@@ -421,9 +425,17 @@ function FleetRow({
         color={isActive ? C.accent : C.textMuted + '66'}
       />
 
-      <View style={[fr.iconBox, { backgroundColor: isActive ? C.accentDim : C.surface }]}>
-        <MaterialCommunityIcons name="car-electric" size={18} color={isActive ? C.accent : C.textMuted + '88'} />
-      </View>
+      {(() => {
+        const brand = MALAYSIAN_EVS.find(b => b.make === v.make);
+        return (
+          <BrandLogo
+            make={v.make}
+            color={brand?.color ?? C.accent}
+            logoUrl={brand?.logoUrl}
+            size={38}
+          />
+        );
+      })()}
 
       <View style={{ flex: 1 }}>
         <Text style={[fr.name, { color: nameColor }]}>{v.make} {v.model}</Text>
@@ -458,28 +470,60 @@ const fr = StyleSheet.create({
 
 // ─── Dashboard screen ─────────────────────────────────────────────────────────
 
+function getGreeting(): string {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function CarImage({ make, model, style }: { make: string; model: string; style: any }) {
+  const [failed, setFailed] = useState(false);
+  const brandColor = getBrandColor(make);
+  const uri = getCarImageUrl(make, model);
+  React.useEffect(() => { setFailed(false); }, [uri]);
+  return (
+    <View style={[style, { overflow: 'hidden', backgroundColor: brandColor + '22' }]}>
+      {!failed ? (
+        <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setFailed(true)} />
+      ) : (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontSize: 18, fontFamily: FontFamily.poppinsBold, color: brandColor, letterSpacing: 2 }}>
+            {make.slice(0, 3).toUpperCase()}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
 type ProfileTab = 'profile' | 'analytics';
 
-export function DashboardScreen() {
+export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => void }) {
   const C = useThemeColors();
   const s = React.useMemo(() => makeDashStyles(C), [C]);
 
-  const profile           = useStore(st => st.profile);
-  const signOut           = useStore(st => st.signOut);
-  const deleteAccount     = useStore(st => st.deleteAccount);
-  const clearLocalData    = useStore(st => st.clearLocalData);
-  const sessions          = useStore(st => st.chargingSessions);
-  const vehicle           = useStore(st => st.vehicle);
-  const fleet             = useStore(st => st.fleet);
-  const batteryPct        = useStore(st => st.batteryPct);
-  const vehicleBatteries  = useStore(st => st.vehicleBatteries);
-  const setVehicleBattery = useStore(st => st.setVehicleBattery);
-  const setBatteryPct     = useStore(st => st.setBatteryPct);
-  const themePref         = useStore(st => st.themePref);
-  const setThemePref      = useStore(st => st.setThemePref);
-  const setVehicle        = useStore(st => st.setVehicle);
-  const addFleetVehicle    = useStore(st => st.addFleetVehicle);
-  const removeFleetVehicle = useStore(st => st.removeFleetVehicle);
+  const profile              = useStore(st => st.profile);
+  const signOut              = useStore(st => st.signOut);
+  const deleteAccount        = useStore(st => st.deleteAccount);
+  const clearLocalData       = useStore(st => st.clearLocalData);
+  const sessions             = useStore(st => st.chargingSessions);
+  const vehicle              = useStore(st => st.vehicle);
+  const fleet                = useStore(st => st.fleet);
+  const batteryPct           = useStore(st => st.batteryPct);
+  const vehicleBatteries     = useStore(st => st.vehicleBatteries);
+  const setVehicleBattery    = useStore(st => st.setVehicleBattery);
+  const setBatteryPct        = useStore(st => st.setBatteryPct);
+  const themePref            = useStore(st => st.themePref);
+  const setThemePref         = useStore(st => st.setThemePref);
+  const setVehicle           = useStore(st => st.setVehicle);
+  const addFleetVehicle      = useStore(st => st.addFleetVehicle);
+  const removeFleetVehicle   = useStore(st => st.removeFleetVehicle);
+  const driverProfile        = useStore(st => st.driverProfile);
+  const nearbyChargers       = useStore(st => st.nearbyChargers);
+  const userLocation         = useStore(st => st.userLocation);
+  const setPendingNavTarget  = useStore(st => st.setPendingNavTarget);
+  const setPendingNavFocus   = useStore(st => st.setPendingNavFocus);
 
   const addChargingSession = useStore(st => st.addChargingSession);
 
@@ -487,6 +531,31 @@ export function DashboardScreen() {
   const [battSheetTarget,     setBattSheetTarget]     = useState<EVVehicle | null>(null);
   const [isDeletingAccount,   setIsDeletingAccount]   = useState(false);
   const [profileTab,          setProfileTab]          = useState<ProfileTab>('profile');
+  const [notifVisible,        setNotifVisible]        = useState(false);
+  const [tcVisible,           setTcVisible]           = useState(false);
+
+  // Vehicle dashboard (moved from Home tab)
+  const effectiveBatteryPct = vehicle
+    ? (vehicleBatteries[vehicle.make + ':' + vehicle.model] ?? batteryPct)
+    : batteryPct;
+  const estRangeKm = vehicle
+    ? driverProfile.tripsRecorded > 0
+      ? calcSmartRange(effectiveBatteryPct, vehicle.rangeKm, driverProfile)
+      : Math.round(vehicle.rangeKm * effectiveBatteryPct / 100)
+    : 0;
+  const isSmartRange = vehicle !== null && driverProfile.tripsRecorded > 0;
+
+  function handleFindCharger() {
+    if (nearbyChargers.length > 0 && userLocation) {
+      const sorted = [...nearbyChargers].sort((a, b) =>
+        haversineKm(userLocation, a.coordinates) - haversineKm(userLocation, b.coordinates)
+      );
+      setPendingNavTarget({ label: sorted[0].name, coordinates: sorted[0].coordinates });
+    }
+    switchTab('Navigation');
+  }
+
+  const firstName = profile?.name?.split(' ')[0] ?? 'there';
 
   // Manual session log state
   const [manualLogVisible,    setManualLogVisible]    = useState(false);
@@ -513,6 +582,15 @@ export function DashboardScreen() {
       connectorType: manualConnector,
       distanceKm:    isNaN(dist) || manualDist === '' ? undefined : dist,
     });
+    // Auto-compute battery % from kWh using vehicle capacity lookup
+    if (vehicle && kwh > 0) {
+      const key = `${vehicle.make}:${vehicle.model}`;
+      const currentPct = vehicleBatteries[key] ?? batteryPct;
+      const pctAdded = kwhToPct(kwh, vehicle.make, vehicle.model);
+      const newPct = Math.min(100, currentPct + pctAdded);
+      setVehicleBattery(key, newPct);
+      setBatteryPct(newPct);
+    }
     setManualLogVisible(false);
     setManualName(''); setManualKwh(''); setManualCost(''); setManualDist(''); setManualConnector('Type2');
     Alert.alert('Session logged!', 'Your charging session has been saved.');
@@ -646,6 +724,98 @@ export function DashboardScreen() {
       {SubTabBar}
       <ScrollView style={s.scroll} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
 
+        {/* Greeting */}
+        <View style={s.greetRow}>
+          <View>
+            <Text style={s.greetSub}>{getGreeting()},</Text>
+            <Text style={s.greetName}>{firstName}</Text>
+          </View>
+          <TouchableOpacity style={s.greetBell} onPress={() => setNotifVisible(true)} activeOpacity={0.75}>
+            <MaterialCommunityIcons name="cog-outline" size={20} color={C.text} />
+          </TouchableOpacity>
+        </View>
+
+        {/* Active vehicle card */}
+        {vehicle ? (
+          <View style={s.vehicleCard}>
+            <View style={s.vehicleHero}>
+              <CarImage make={vehicle.make} model={vehicle.model} style={StyleSheet.absoluteFill} />
+              <View style={s.heroOverlay}>
+                <Text style={s.vehicleName} numberOfLines={1}>
+                  {vehicle.color ? `${vehicle.color} ` : ''}{vehicle.make} {vehicle.model}
+                </Text>
+                <Text style={s.vehicleYear}>{vehicle.year}</Text>
+              </View>
+            </View>
+            <View style={s.vehicleBody}>
+              <View style={s.battRow}>
+                <Text style={s.battLbl}>Battery</Text>
+                <Text style={s.batteryBig}>{effectiveBatteryPct}%</Text>
+              </View>
+              <View style={s.bar}>
+                <View style={[s.barFill, {
+                  width: `${effectiveBatteryPct}%` as any,
+                  backgroundColor: effectiveBatteryPct > 20 ? C.accent : C.red,
+                }]} />
+              </View>
+              <View style={s.rangeRow}>
+                <Text style={s.rangeLabel}>{isSmartRange ? 'Smart range' : 'Est. range'}</Text>
+                <Text style={s.rangeKm}>{estRangeKm} km</Text>
+              </View>
+            </View>
+            <View style={s.vehicleFooter}>
+              {(() => {
+                const lastSession = sessions.length > 0
+                  ? sessions.reduce((a, b) => (a.startTime > b.startTime ? a : b))
+                  : null;
+                const lastChargedVal = lastSession
+                  ? new Date(lastSession.startTime).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' })
+                  : '—';
+                const totalKwh = sessions.reduce((sum, s) => sum + s.kwhAdded, 0);
+                const totalKwhVal = sessions.length > 0 ? `${totalKwh.toFixed(1)} kWh` : '—';
+                return [
+                  { label: 'Last charged',    icon: 'lightning-bolt'  as const, color: C.accent,    val: lastChargedVal },
+                  { label: 'Total sessions',  icon: 'counter'                  as const, color: C.textMuted, val: sessions.length > 0 ? `${sessions.length} charges` : '—' },
+                  { label: 'Total kWh',       icon: 'battery-charging-outline' as const, color: C.textMuted, val: totalKwhVal },
+                ];
+              })().map(item => (
+                <View key={item.label} style={s.vehicleStat}>
+                  <View style={s.statLabelRow}>
+                    <MaterialCommunityIcons name={item.icon} size={10} color={item.color} />
+                    <Text style={s.vStatLabel}>{item.label}</Text>
+                  </View>
+                  <Text style={s.vStatVal}>{item.val}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : (
+          <TouchableOpacity style={s.noVehicle} onPress={() => setVehicleModalVisible(true)} activeOpacity={0.8}>
+            <MaterialCommunityIcons name="car-electric" size={20} color={C.textMuted} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.noVehicleTitle}>Set up your vehicle</Text>
+              <Text style={s.noVehicleSub}>Tap to add your EV details</Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={16} color={C.textMuted} />
+          </TouchableOpacity>
+        )}
+
+        {/* Quick actions */}
+        <View style={s.quickRow}>
+          {[
+            { label: 'Find Charger', icon: 'lightning-bolt',  color: C.accent, onPress: handleFindCharger },
+            { label: 'Log Session',  icon: 'plus-circle',     color: C.blue,   onPress: () => setManualLogVisible(true) },
+            { label: 'Analytics',    icon: 'chart-bar',       color: '#A78BFA', onPress: () => setProfileTab('analytics') },
+          ].map(a => (
+            <TouchableOpacity key={a.label} style={s.quickItem} onPress={a.onPress} activeOpacity={0.75}>
+              <View style={[s.quickIcon, { backgroundColor: a.color + '1A', borderColor: a.color + '40' }]}>
+                <MaterialCommunityIcons name={a.icon as any} size={22} color={a.color} />
+              </View>
+              <Text style={s.quickLabel}>{a.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
         {/* Profile card */}
         <View style={s.profileCard}>
           <View style={s.avatar}><Text style={s.avatarText}>{initials}</Text></View>
@@ -687,64 +857,6 @@ export function DashboardScreen() {
             />
           ))
         )}
-
-        {/* Settings */}
-        <Text style={[s.sectionTitle, { marginTop: 16, marginBottom: 12 }]}>Settings</Text>
-        <View style={s.settingsCard}>
-          <View style={s.settingsRow}>
-            <View style={s.settingsRowLeft}>
-              <MaterialCommunityIcons name="moon-waning-crescent" size={16} color={C.textSub} />
-              <Text style={s.settingsLabel}>Dark Mode</Text>
-            </View>
-            <Switch
-              value={themePref === 'dark'}
-              onValueChange={v => setThemePref(v ? 'dark' : 'light')}
-              trackColor={{ false: C.border, true: C.accent }}
-              thumbColor="#fff"
-              ios_backgroundColor={C.border}
-            />
-          </View>
-          <View style={s.settingsDivider} />
-          <TouchableOpacity
-            style={s.settingsRow}
-            onPress={() => Linking.openURL('https://plugout.app')}
-            activeOpacity={0.7}
-          >
-            <View style={s.settingsRowLeft}>
-              <MaterialCommunityIcons name="headset" size={16} color={C.textSub} />
-              <Text style={s.settingsLabel}>Contact Us</Text>
-            </View>
-            <MaterialCommunityIcons name="chevron-right" size={18} color={C.textMuted} />
-          </TouchableOpacity>
-          <View style={s.settingsDivider} />
-          <TouchableOpacity
-            style={s.settingsRow}
-            onPress={handleClearLocalData}
-            activeOpacity={0.7}
-          >
-            <View style={s.settingsRowLeft}>
-              <MaterialCommunityIcons name="broom" size={16} color={C.textSub} />
-              <Text style={s.settingsLabel}>Clear Local Data</Text>
-            </View>
-            <MaterialCommunityIcons name="chevron-right" size={18} color={C.textMuted} />
-          </TouchableOpacity>
-          <View style={s.settingsDivider} />
-          <TouchableOpacity
-            style={s.settingsRow}
-            onPress={handleDeleteAccount}
-            activeOpacity={0.7}
-            disabled={isDeletingAccount}
-          >
-            <View style={s.settingsRowLeft}>
-              {isDeletingAccount
-                ? <ActivityIndicator size="small" color={C.red} />
-                : <MaterialCommunityIcons name="delete-outline" size={16} color={C.red} />}
-              <Text style={[s.settingsLabel, { color: C.red }]}>
-                {isDeletingAccount ? 'Deleting account…' : 'Delete Account'}
-              </Text>
-            </View>
-          </TouchableOpacity>
-        </View>
 
         {/* Lifetime stats */}
         <Text style={[s.sectionTitle, { marginTop: 8, marginBottom: 12 }]}>Lifetime Stats</Text>
@@ -931,6 +1043,85 @@ export function DashboardScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
+      {/* Settings modal */}
+      <Modal visible={notifVisible} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={() => setNotifVisible(false)}>
+        <View style={s.notifOverlay}>
+          <View style={s.notifSheet}>
+            <View style={s.notifHeader}>
+              <Text style={s.notifTitle}>Settings</Text>
+              <TouchableOpacity onPress={() => setNotifVisible(false)} activeOpacity={0.7}>
+                <MaterialCommunityIcons name="close" size={22} color={C.text} />
+              </TouchableOpacity>
+            </View>
+            <View style={s.settingsCard}>
+              <View style={s.settingsRow}>
+                <View style={s.settingsRowLeft}>
+                  <MaterialCommunityIcons name="moon-waning-crescent" size={16} color={C.textSub} />
+                  <Text style={s.settingsLabel}>Dark Mode</Text>
+                </View>
+                <Switch
+                  value={themePref === 'dark'}
+                  onValueChange={v => setThemePref(v ? 'dark' : 'light')}
+                  trackColor={{ false: C.border, true: C.accent }}
+                  thumbColor="#fff"
+                  ios_backgroundColor={C.border}
+                />
+              </View>
+              <View style={s.settingsDivider} />
+              <TouchableOpacity style={s.settingsRow} onPress={() => Linking.openURL('https://plugout.app')} activeOpacity={0.7}>
+                <View style={s.settingsRowLeft}>
+                  <MaterialCommunityIcons name="headset" size={16} color={C.textSub} />
+                  <Text style={s.settingsLabel}>Contact Us</Text>
+                </View>
+                <MaterialCommunityIcons name="chevron-right" size={18} color={C.textMuted} />
+              </TouchableOpacity>
+              <View style={s.settingsDivider} />
+              <TouchableOpacity style={s.settingsRow} onPress={handleClearLocalData} activeOpacity={0.7}>
+                <View style={s.settingsRowLeft}>
+                  <MaterialCommunityIcons name="broom" size={16} color={C.textSub} />
+                  <Text style={s.settingsLabel}>Clear Local Data</Text>
+                </View>
+                <MaterialCommunityIcons name="chevron-right" size={18} color={C.textMuted} />
+              </TouchableOpacity>
+              <View style={s.settingsDivider} />
+              <TouchableOpacity style={s.settingsRow} onPress={() => { setNotifVisible(false); setTimeout(() => setTcVisible(true), 300); }} activeOpacity={0.7}>
+                <View style={s.settingsRowLeft}>
+                  <MaterialCommunityIcons name="file-document-outline" size={16} color={C.textSub} />
+                  <Text style={s.settingsLabel}>Terms & Conditions</Text>
+                </View>
+                <MaterialCommunityIcons name="chevron-right" size={18} color={C.textMuted} />
+              </TouchableOpacity>
+              <View style={s.settingsDivider} />
+              <TouchableOpacity style={s.settingsRow} onPress={handleDeleteAccount} activeOpacity={0.7} disabled={isDeletingAccount}>
+                <View style={s.settingsRowLeft}>
+                  {isDeletingAccount
+                    ? <ActivityIndicator size="small" color={C.red} />
+                    : <MaterialCommunityIcons name="delete-outline" size={16} color={C.red} />}
+                  <Text style={[s.settingsLabel, { color: C.red }]}>
+                    {isDeletingAccount ? 'Deleting account…' : 'Delete Account'}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* T&C viewer modal */}
+      <Modal visible={tcVisible} animationType="slide" transparent={false} onRequestClose={() => setTcVisible(false)}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.border }}>
+            <TouchableOpacity onPress={() => setTcVisible(false)} style={{ marginRight: 12 }} activeOpacity={0.7}>
+              <MaterialCommunityIcons name="arrow-left" size={22} color={C.text} />
+            </TouchableOpacity>
+            <Text style={{ ...T.labelLg, color: C.text }}>Terms & Conditions</Text>
+          </View>
+          <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+            <Text style={{ ...T.bodySm, color: C.textSub, lineHeight: 20 }}>{TERMS_AND_CONDITIONS}</Text>
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+
     </SafeAreaView>
   );
 }
@@ -942,6 +1133,42 @@ function makeDashStyles(C: ColorSet) {
     safe:    { flex: 1, backgroundColor: C.bg },
     scroll:  { flex: 1 },
     content: { padding: S.lg, paddingBottom: S['5xl'] },
+
+    // ── Greeting ──
+    greetRow:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: S.lg },
+    greetSub:  { ...T.bodyMd, color: C.textSub },
+    greetName: { ...T.displaySm, color: C.text },
+    greetBell: { width: 40, height: 40, borderRadius: R.xl, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
+
+    // ── Active vehicle card ──
+    vehicleCard:  { backgroundColor: C.card, borderRadius: R.xl, marginBottom: S.lg, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
+    vehicleHero:  { height: 140, position: 'relative', overflow: 'hidden', backgroundColor: C.surface },
+    heroOverlay:  { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', padding: S.md, paddingTop: S['3xl'], backgroundColor: 'rgba(10,10,10,0.5)' },
+    vehicleName:  { ...T.titleSm, color: '#fff' },
+    vehicleYear:  { ...T.caption, color: 'rgba(255,255,255,0.72)' },
+    vehicleBody:  { padding: S.md },
+    battRow:      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: S.sm },
+    battLbl:      { ...T.caption, color: C.textMuted },
+    batteryBig:   { ...T.displayMd, color: C.text },
+    bar:          { height: 8, borderRadius: R.sm, backgroundColor: C.border, overflow: 'hidden', marginBottom: S.md },
+    barFill:      { height: '100%', borderRadius: R.sm },
+    rangeRow:     { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    rangeLabel:   { ...T.caption, color: C.textMuted },
+    rangeKm:      { ...T.titleLg, color: C.text },
+    vehicleFooter:{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.border, paddingVertical: S.md, paddingHorizontal: S.md },
+    vehicleStat:  { flex: 1 },
+    statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: S.xs, marginBottom: S.xs },
+    vStatLabel:   { ...T.caption, color: C.textMuted },
+    vStatVal:     { ...T.bodySm, fontFamily: FontFamily.poppinsMedium, color: C.text },
+    noVehicle:    { backgroundColor: C.card, borderRadius: R.lg, padding: S.lg, flexDirection: 'row', alignItems: 'center', gap: S.md, marginBottom: S.lg, borderWidth: 1, borderColor: C.border },
+    noVehicleTitle:{ ...T.titleSm, color: C.textSub },
+    noVehicleSub: { ...T.caption, color: C.textMuted },
+
+    // ── Quick actions ──
+    quickRow:  { flexDirection: 'row', justifyContent: 'space-around', marginBottom: S.xl },
+    quickItem: { alignItems: 'center', gap: S.sm },
+    quickIcon: { width: 56, height: 56, borderRadius: R.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+    quickLabel:{ ...T.caption, color: C.textSub, textAlign: 'center' },
 
     subTabBar:       { flexDirection: 'row', paddingHorizontal: S.lg, paddingVertical: S.sm, gap: S.sm, borderBottomWidth: 1, borderBottomColor: C.border, backgroundColor: C.bg },
     subTab:          { paddingVertical: S.sm - 1, paddingHorizontal: S.lg, borderRadius: R.full, borderWidth: 1, borderColor: C.border },
@@ -976,6 +1203,18 @@ function makeDashStyles(C: ColorSet) {
     settingsRowLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     settingsLabel:   { fontSize: 14, fontWeight: '600', color: C.text },
     settingsDivider: { height: 1, backgroundColor: C.border, marginHorizontal: -16 },
+
+    notifOverlay:    { flex: 1, backgroundColor: '#00000080', justifyContent: 'flex-end' },
+    notifSheet:      { backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 40, borderWidth: 1, borderColor: C.border },
+    notifHeader:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
+    notifTitle:      { fontSize: 17, fontWeight: '700', color: C.text },
+    notifItem:       { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.border },
+    notifIconBox:    { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+    notifItemTitle:  { fontSize: 13, fontWeight: '600', color: C.text, marginBottom: 2 },
+    notifItemBody:   { fontSize: 12, color: C.textMuted, lineHeight: 17 },
+    notifEmpty:      { alignItems: 'center', paddingVertical: 48, gap: 8 },
+    notifEmptyText:  { fontSize: 15, fontWeight: '700', color: C.textMuted },
+    notifEmptySub:   { fontSize: 12, color: C.textMuted, textAlign: 'center', paddingHorizontal: 24 },
 
     statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 28 },
     statCard:      { width: '47%', borderRadius: 14, padding: 16, borderWidth: 1 },

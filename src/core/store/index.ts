@@ -46,7 +46,9 @@ interface PlugOutState {
   profile: UserProfile | null;
   profileLoaded: boolean;
   onboardingActive: boolean;
+  termsAcceptedAt: string | null;
   setProfile: (p: UserProfile | null) => void;
+  setTermsAccepted: (at: string) => void;
   loadProfile: () => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
@@ -131,6 +133,9 @@ export const useStore = create<PlugOutState>((set, get) => ({
   profile: null,
   profileLoaded: false,
   onboardingActive: false,
+  termsAcceptedAt: null,
+
+  setTermsAccepted: (at) => set({ termsAcceptedAt: at }),
 
   setProfile: (profile) => {
     set({ profile });
@@ -188,7 +193,7 @@ export const useStore = create<PlugOutState>((set, get) => ({
           const user = session.user;
           const { data: profileRow, error: profileErr } = await supabase
             .from('profiles')
-            .select('name')
+            .select('name, terms_accepted_at')
             .eq('id', user.id)
             .single();
 
@@ -206,7 +211,7 @@ export const useStore = create<PlugOutState>((set, get) => ({
             email:     user.email!,
             createdAt: new Date().toISOString(),
           };
-          set({ profile, profileLoaded: true });
+          set({ profile, profileLoaded: true, termsAcceptedAt: profileRow?.terms_accepted_at ?? null });
 
           const [vehicle, fleet, sessions] = await Promise.all([
             fetchVehicle(user.id),
@@ -244,7 +249,7 @@ export const useStore = create<PlugOutState>((set, get) => ({
           // Only clear profile on explicit sign-out, not on initial no-session state
           // if a manual setProfile has already run (e.g. right after signup)
           if (event === 'SIGNED_OUT') {
-            set({ profile: null, vehicle: null, fleet: [], chargingSessions: [], profileLoaded: true });
+            set({ profile: null, vehicle: null, fleet: [], chargingSessions: [], profileLoaded: true, termsAcceptedAt: null });
           } else {
             set({ profileLoaded: true });
           }

@@ -14,6 +14,7 @@ import { useStore, setOnboardingActive } from '../../core/store';
 import { uuidv4 } from '../../core/utils';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
 import { MALAYSIAN_EVS, EVBrand, EVModelSpec } from '../../core/data/malaysianEVs';
+import { BrandLogo } from '../../components/BrandLogo';
 import type { ColorSet } from '../../theme/themes';
 
 type EvStep    = 'count' | 'pick_brand' | 'pick_model' | 'summary';
@@ -143,7 +144,7 @@ export function AuthScreen() {
 
   // Step 2 — EV fleet questionnaire
   const [evStep,           setEvStep]           = useState<EvStep>('count');
-  const [evCount,          setEvCount]          = useState(1);
+  const [evCount,          setEvCount]          = useState(0);
   const [evCurrentIdx,     setEvCurrentIdx]     = useState(0);
   const [evSelections,     setEvSelections]     = useState<EvSelection[]>([]);
   const [evActiveBrand,    setEvActiveBrand]    = useState<EVBrand | null>(null);
@@ -338,11 +339,11 @@ export function AuthScreen() {
             <Text style={a.cardSub}>We'll add a profile for each one</Text>
             <View style={a.stepper}>
               <TouchableOpacity
-                style={[a.stepperBtn, evCount <= 1 && a.stepperBtnDisabled]}
-                onPress={() => setEvCount(c => Math.max(1, c - 1))}
-                disabled={evCount <= 1} activeOpacity={0.75}
+                style={[a.stepperBtn, evCount <= 0 && a.stepperBtnDisabled]}
+                onPress={() => setEvCount(c => Math.max(0, c - 1))}
+                disabled={evCount <= 0} activeOpacity={0.75}
               >
-                <MaterialCommunityIcons name="minus" size={22} color={evCount <= 1 ? C.textMuted : C.text} />
+                <MaterialCommunityIcons name="minus" size={22} color={evCount <= 0 ? C.textMuted : C.text} />
               </TouchableOpacity>
               <Text style={a.stepperVal}>{evCount}</Text>
               <TouchableOpacity
@@ -355,14 +356,14 @@ export function AuthScreen() {
             </View>
             <TouchableOpacity
               style={a.primaryBtn}
-              onPress={() => { setEvCurrentIdx(0); setEvStep('pick_brand'); }}
+              onPress={() => {
+                if (evCount === 0) { handleSaveVehicles(); }
+                else { setEvCurrentIdx(0); setEvStep('pick_brand'); }
+              }}
               activeOpacity={0.85}
             >
               <MaterialCommunityIcons name="arrow-right" size={16} color={C.onAccent} />
               <Text style={a.primaryBtnTxt}>Next</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={handleSkipVehicles} style={{ marginTop: 4 }}>
-              <Text style={a.linkTxt}>Skip for now</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -383,9 +384,7 @@ export function AuthScreen() {
             <View style={a.brandGrid}>
               {MALAYSIAN_EVS.map(b => (
                 <TouchableOpacity key={b.make} style={a.brandCard} onPress={() => pickEvBrand(b)} activeOpacity={0.75}>
-                  <View style={[a.brandDot, { backgroundColor: b.color + '33', borderColor: b.color + '55' }]}>
-                    <Text style={[a.brandInitial, { color: b.color }]}>{b.make.slice(0, 3).toUpperCase()}</Text>
-                  </View>
+                  <BrandLogo make={b.make} color={b.color} logoUrl={b.logoUrl} size={48} />
                   <Text style={a.brandName}>{b.make}</Text>
                 </TouchableOpacity>
               ))}
@@ -477,9 +476,6 @@ export function AuthScreen() {
                 ? <ActivityIndicator color={C.onAccent} size="small" />
                 : <><MaterialCommunityIcons name="check-circle" size={16} color={C.onAccent} /><Text style={a.primaryBtnTxt}>Save & Enter App</Text></>
               }
-            </TouchableOpacity>
-            <TouchableOpacity onPress={handleSkipVehicles} style={{ marginTop: 4 }}>
-              <Text style={a.linkTxt}>Skip for now</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>

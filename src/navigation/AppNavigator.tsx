@@ -1,11 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, PanResponder, Image } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, PanResponder, Image, Modal, ScrollView } from 'react-native';
 import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
 import * as Linking from 'expo-linking';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { HomeScreen } from '../features/home/HomeScreen';
 import { NavigationScreen } from '../features/navigation/NavigationScreen';
-import { ServiceScreen } from '../features/service/ServiceScreen';
 import { ForumScreen } from '../features/forum/ForumScreen';
 import { DashboardScreen } from '../features/profile/DashboardScreen';
 import { AuthScreen } from '../features/auth/AuthScreen';
@@ -20,13 +18,13 @@ import { useNetworkStatus } from '../core/hooks/useNetworkStatus';
 import { T, FontFamily } from '../theme/typography';
 import { S, R } from '../theme/spacing';
 import type { ColorSet } from '../theme/themes';
+import { TERMS_AND_CONDITIONS } from '../core/constants/termsAndConditions';
+import { acceptTerms } from '../core/services/authService';
 
-export type AppTab = 'Home' | 'Navigation' | 'Service' | 'Community' | 'Profile';
+export type AppTab = 'Navigation' | 'Community' | 'Profile';
 
 const TABS: { key: AppTab; icon: React.ComponentProps<typeof MaterialCommunityIcons>['name']; label: string }[] = [
-  { key: 'Home',       icon: 'home',               label: 'Home'       },
   { key: 'Navigation', icon: 'navigation-variant', label: 'Navigate'   },
-  { key: 'Service',    icon: 'tools',              label: 'Service'    },
   { key: 'Community',  icon: 'account-group',      label: 'Community'  },
   { key: 'Profile',    icon: 'account',            label: 'Profile'    },
 ];
@@ -36,9 +34,11 @@ export function AppNavigator() {
   const s = React.useMemo(() => makeStyles(C), [C]);
   const insets = useSafeAreaInsets();
 
-  const [activeTab,   setActiveTab]   = useState<AppTab>('Home');
-  const [tabHistory,  setTabHistory]  = useState<AppTab[]>([]);
-  const [showReset,   setShowReset]   = useState(false);
+  const [activeTab,      setActiveTab]   = useState<AppTab>('Navigation');
+  const [tabHistory,     setTabHistory]  = useState<AppTab[]>([]);
+  const [showReset,      setShowReset]   = useState(false);
+  const [tcAccepting,    setTcAccepting] = useState(false);
+  const [tcDeclineMsg,   setTcDeclineMsg] = useState('');
 
   const canGoBack = tabHistory.length > 0;
 
@@ -73,9 +73,11 @@ export function AppNavigator() {
   });
   const { isConnected } = useNetworkStatus();
 
-  const profile         = useStore(s => s.profile);
-  const profileLoaded   = useStore(s => s.profileLoaded);
-  const onboardingActive = useStore(s => s.onboardingActive);
+  const profile           = useStore(s => s.profile);
+  const profileLoaded     = useStore(s => s.profileLoaded);
+  const onboardingActive  = useStore(s => s.onboardingActive);
+  const termsAcceptedAt   = useStore(s => s.termsAcceptedAt);
+  const setTermsAccepted  = useStore(s => s.setTermsAccepted);
   const loadProfile              = useStore(s => s.loadProfile);
   const loadBatteryPct           = useStore(s => s.loadBatteryPct);
   const loadThemePref            = useStore(s => s.loadThemePref);
@@ -148,18 +150,51 @@ export function AppNavigator() {
   // while the sign-up questionnaire (step 2) is still in progress.
   if (!profile || onboardingActive) return <AuthScreen />;
 
+  async function handleAcceptTerms() {
+    if (!profile?.id) return;
+    setTcAccepting(true);
+    try {
+      await acceptTerms(profile.id);
+      setTermsAccepted(new Date().toISOString());
+      setTcDeclineMsg('');
+    } catch {
+      // non-fatal — store will still update optimistically
+      setTermsAccepted(new Date().toISOString());
+    } finally {
+      setTcAccepting(false);
+    }
+  }
+
+  if (termsAcceptedAt === null) {
+    return (
+      <View style={s.root}>
+        <View style={s.tcRoot}>
+          <Text style={s.tcTitle}>Terms & Conditions</Text>
+          <Text style={s.tcSub}>Please read and accept before using PlugOut</Text>
+          <ScrollView style={s.tcScroll} contentContainerStyle={{ paddingBottom: 24 }}>
+            <Text style={s.tcBody}>{TERMS_AND_CONDITIONS}</Text>
+          </ScrollView>
+          {tcDeclineMsg ? <Text style={s.tcDeclineMsg}>{tcDeclineMsg}</Text> : null}
+          <TouchableOpacity style={[s.tcAcceptBtn, tcAccepting && { opacity: 0.6 }]} onPress={handleAcceptTerms} activeOpacity={0.85} disabled={tcAccepting}>
+            {tcAccepting
+              ? <ActivityIndicator color={C.onAccent} size="small" />
+              : <Text style={s.tcAcceptTxt}>I Accept</Text>
+            }
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setTcDeclineMsg('You must accept the Terms & Conditions to use PlugOut.')} style={s.tcDeclineBtn} activeOpacity={0.7}>
+            <Text style={s.tcDeclineTxt}>Decline</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={s.root} {...edgePan.panHandlers}>
       <View style={s.content}>
         {/* All screens stay mounted so state survives tab switches */}
-        <View style={{ flex: 1, display: activeTab === 'Home' ? 'flex' : 'none' }}>
-          <HomeScreen onNavigate={navigateTo} />
-        </View>
         <View style={{ flex: 1, display: activeTab === 'Navigation' ? 'flex' : 'none' }}>
           <NavigationScreen switchTab={switchTab} activeTab={activeTab} />
-        </View>
-        <View style={{ flex: 1, display: activeTab === 'Service' ? 'flex' : 'none' }}>
-          <ServiceScreen onNavigateToProfile={() => navigateTo('Profile')} switchTab={switchTab} />
         </View>
         <View style={{ flex: 1, display: activeTab === 'Community' ? 'flex' : 'none' }}>
           <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top']}>
@@ -167,7 +202,7 @@ export function AppNavigator() {
           </SafeAreaView>
         </View>
         <View style={{ flex: 1, display: activeTab === 'Profile' ? 'flex' : 'none' }}>
-          <DashboardScreen />
+          <DashboardScreen switchTab={switchTab} />
         </View>
       </View>
 
@@ -239,5 +274,17 @@ function makeStyles(C: ColorSet) {
     tabIconWrapActive: { backgroundColor: C.accentDim },
     tabLabel:          { ...T.caption, color: C.textMuted },
     tabLabelActive:    { color: C.accent },
+
+    // T&C screen
+    tcRoot:       { flex: 1, backgroundColor: C.bg, paddingHorizontal: S.lg, paddingTop: 64, paddingBottom: 40 },
+    tcTitle:      { ...T.displaySm, color: C.text, marginBottom: S.xs },
+    tcSub:        { ...T.bodyMd, color: C.textSub, marginBottom: S.md },
+    tcScroll:     { flex: 1, backgroundColor: C.surface, borderRadius: R.lg, borderWidth: 1, borderColor: C.border, padding: S.md, marginBottom: S.md },
+    tcBody:       { ...T.bodySm, color: C.textSub, lineHeight: 20 },
+    tcDeclineMsg: { ...T.bodySm, color: C.red, textAlign: 'center', marginBottom: S.sm },
+    tcAcceptBtn:  { backgroundColor: C.accent, borderRadius: R.lg, paddingVertical: S.md, alignItems: 'center', marginBottom: S.sm },
+    tcAcceptTxt:  { ...T.labelLg, color: C.onAccent },
+    tcDeclineBtn: { alignItems: 'center', paddingVertical: S.sm },
+    tcDeclineTxt: { ...T.bodyMd, color: C.textMuted },
   });
 }
