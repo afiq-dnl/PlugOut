@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
-  KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView, Image, ImageBackground,
+  KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView, Image,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import Slider from '@react-native-community/slider';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
@@ -660,33 +661,23 @@ export function AuthScreen() {
   // ── Choice (landing) ──────────────────────────────────────────────────────
 
   const FEATURES = [
-    { icon: 'map-marker-radius' as const,    title: 'Find Chargers',     body: 'Discover EV charging stations across Malaysia in real time.' },
-    { icon: 'car-electric'     as const,    title: 'Manage Your Fleet', body: 'Track battery, range and charging sessions for all your EVs.' },
-    { icon: 'account-group'    as const,    title: 'Community Forum',   body: 'Connect with Malaysian EV owners and share experiences.' },
+    { icon: 'map-marker-radius' as const, title: 'Find Chargers',     body: 'Discover EV charging stations across Malaysia in real time.' },
+    { icon: 'car-electric'      as const, title: 'Manage Your Fleet', body: 'Track battery, range and charging sessions for all your EVs.' },
+    { icon: 'account-group'     as const, title: 'Community Forum',   body: 'Connect with Malaysian EV owners and share experiences.' },
   ];
 
   return (
-    <View style={a.root}>
-      {/* Hero section */}
+    <ScrollView style={a.root} contentContainerStyle={a.choiceScroll} keyboardShouldPersistTaps="handled" bounces={false}>
+      {/* Hero section with radial glow */}
       <View style={a.heroSection}>
-        {/* Decorative bolt grid */}
-        <View style={a.boltGrid} pointerEvents="none">
-          {Array.from({ length: 12 }).map((_, i) => (
-            <MaterialCommunityIcons
-              key={i}
-              name="lightning-bolt"
-              size={i % 3 === 0 ? 48 : i % 3 === 1 ? 32 : 22}
-              color={C.accent}
-              style={{ opacity: 0.04 + (i % 4) * 0.02, transform: [{ rotate: `${(i * 17) % 30 - 15}deg` }] }}
-            />
-          ))}
-        </View>
-
-        <View style={a.heroContent}>
-          <Image source={require('../../../assets/plugout-logo.png')} style={a.choiceLogoIcon} resizeMode="cover" />
-          <Text style={a.choiceTitle}>PlugOut</Text>
-          <Text style={a.choiceSub}>Malaysia's EV charging companion</Text>
-        </View>
+        <LinearGradient
+          colors={[C.accent + '28', C.accent + '00']}
+          style={a.glowCircle}
+          pointerEvents="none"
+        />
+        <Image source={require('../../../assets/plugout-logo.png')} style={a.choiceLogoIcon} resizeMode="cover" />
+        <Text style={a.choiceTitle}>PlugOut</Text>
+        <Text style={a.choiceSub}>Malaysia's EV charging companion</Text>
       </View>
 
       {/* Feature highlights */}
@@ -726,7 +717,7 @@ export function AuthScreen() {
 
         <Text style={a.footer}>Your data is stored securely and synced across all your devices.</Text>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -748,33 +739,33 @@ function makeStyles(C: ColorSet) {
     root: { flex: 1, backgroundColor: C.bg },
 
     // ── Choice / landing ──────────────────────────────────────────────────
+    choiceScroll: {
+      flexGrow: 1,
+      justifyContent: 'space-between',
+      paddingBottom: 40,
+    },
     heroSection: {
-      flex: 1,
       alignItems: 'center',
-      justifyContent: 'center',
-      position: 'relative',
-      paddingTop: 60,
-      paddingBottom: 24,
+      paddingTop: 72,
+      paddingBottom: 32,
+      gap: 10,
+      overflow: 'hidden',
     },
-    boltGrid: {
+    glowCircle: {
       position: 'absolute',
-      top: 0, left: 0, right: 0, bottom: 0,
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      alignItems: 'center',
-      justifyContent: 'space-around',
-      padding: 16,
-      gap: 8,
+      width: 320,
+      height: 320,
+      borderRadius: 160,
+      top: -60,
     },
-    heroContent:    { alignItems: 'center', gap: 10, zIndex: 1 },
-    choiceLogoIcon: { width: 96, height: 96, borderRadius: 28, overflow: 'hidden' },
-    choiceTitle:    { fontSize: 34, fontWeight: '900', color: C.text, letterSpacing: -1 },
-    choiceSub:      { fontSize: 14, color: C.textMuted, textAlign: 'center' },
+    choiceLogoIcon: { width: 88, height: 88, borderRadius: 24, overflow: 'hidden', zIndex: 1 },
+    choiceTitle:    { fontSize: 32, fontWeight: '900', color: C.text, letterSpacing: -1, zIndex: 1 },
+    choiceSub:      { fontSize: 14, color: C.textMuted, textAlign: 'center', zIndex: 1 },
 
     featureList: {
       paddingHorizontal: 28,
-      gap: 16,
-      marginBottom: 24,
+      gap: 14,
+      marginBottom: 8,
     },
     featureRow: {
       flexDirection: 'row',
@@ -786,11 +777,12 @@ function makeStyles(C: ColorSet) {
       backgroundColor: C.accent + '18',
       borderWidth: 1, borderColor: C.accent + '30',
       alignItems: 'center', justifyContent: 'center',
+      flexShrink: 0,
     },
     featureTitle: { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 2 },
     featureBody:  { fontSize: 12, color: C.textMuted, lineHeight: 17 },
 
-    choiceActions: { paddingHorizontal: 28, paddingBottom: 40, gap: 12 },
+    choiceActions: { paddingHorizontal: 28, paddingTop: 16, gap: 12 },
 
     // ── Shared form screens ───────────────────────────────────────────────
     scroll: { flexGrow: 1, padding: 24, gap: 24, paddingTop: 48 },
