@@ -265,14 +265,14 @@ export const useStore = create<PlugOutState>((set, get) => ({
 
   signOut: async () => {
     await supabaseSignOut();
-    AsyncStorage.multiRemove([VEHICLE_KEY, FLEET_KEY]).catch(() => {});
-    set({ profile: null, vehicle: null, fleet: [], chargingSessions: [] });
+    AsyncStorage.multiRemove([VEHICLE_KEY, FLEET_KEY, THEME_PREF_KEY]).catch(() => {});
+    set({ profile: null, vehicle: null, fleet: [], chargingSessions: [], themePref: 'light', termsAcceptedAt: null });
   },
 
   deleteAccount: async () => {
     await supabaseDeleteAccount();
-    AsyncStorage.multiRemove([VEHICLE_KEY, FLEET_KEY]).catch(() => {});
-    set({ profile: null, vehicle: null, fleet: [], chargingSessions: [], profileLoaded: true });
+    AsyncStorage.multiRemove([VEHICLE_KEY, FLEET_KEY, THEME_PREF_KEY]).catch(() => {});
+    set({ profile: null, vehicle: null, fleet: [], chargingSessions: [], profileLoaded: true, themePref: 'light', termsAcceptedAt: null });
   },
 
   clearLocalData: async () => {
