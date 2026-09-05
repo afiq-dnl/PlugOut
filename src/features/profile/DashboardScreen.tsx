@@ -1092,6 +1092,14 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
                 <MaterialCommunityIcons name="chevron-right" size={18} color={C.textMuted} />
               </TouchableOpacity>
               <View style={s.settingsDivider} />
+              <TouchableOpacity style={s.settingsRow} onPress={() => { setNotifVisible(false); handleSignOut(); }} activeOpacity={0.7}>
+                <View style={s.settingsRowLeft}>
+                  <MaterialCommunityIcons name="logout" size={16} color={C.textSub} />
+                  <Text style={s.settingsLabel}>Log Out</Text>
+                </View>
+                <MaterialCommunityIcons name="chevron-right" size={18} color={C.textMuted} />
+              </TouchableOpacity>
+              <View style={s.settingsDivider} />
               <TouchableOpacity style={s.settingsRow} onPress={handleDeleteAccount} activeOpacity={0.7} disabled={isDeletingAccount}>
                 <View style={s.settingsRowLeft}>
                   {isDeletingAccount
