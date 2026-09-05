@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
-  KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView, Image,
+  KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView, Image, ImageBackground,
 } from 'react-native';
 import Slider from '@react-native-community/slider';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -659,40 +659,73 @@ export function AuthScreen() {
 
   // ── Choice (landing) ──────────────────────────────────────────────────────
 
+  const FEATURES = [
+    { icon: 'map-marker-radius' as const,    title: 'Find Chargers',     body: 'Discover EV charging stations across Malaysia in real time.' },
+    { icon: 'car-electric'     as const,    title: 'Manage Your Fleet', body: 'Track battery, range and charging sessions for all your EVs.' },
+    { icon: 'account-group'    as const,    title: 'Community Forum',   body: 'Connect with Malaysian EV owners and share experiences.' },
+  ];
+
   return (
     <View style={a.root}>
-      <ScrollView contentContainerStyle={a.choiceScroll} keyboardShouldPersistTaps="handled">
+      {/* Hero section */}
+      <View style={a.heroSection}>
+        {/* Decorative bolt grid */}
+        <View style={a.boltGrid} pointerEvents="none">
+          {Array.from({ length: 12 }).map((_, i) => (
+            <MaterialCommunityIcons
+              key={i}
+              name="lightning-bolt"
+              size={i % 3 === 0 ? 48 : i % 3 === 1 ? 32 : 22}
+              color={C.accent}
+              style={{ opacity: 0.04 + (i % 4) * 0.02, transform: [{ rotate: `${(i * 17) % 30 - 15}deg` }] }}
+            />
+          ))}
+        </View>
 
-        {/* Branding */}
-        <View style={a.choiceBranding}>
+        <View style={a.heroContent}>
           <Image source={require('../../../assets/plugout-logo.png')} style={a.choiceLogoIcon} resizeMode="cover" />
           <Text style={a.choiceTitle}>PlugOut</Text>
           <Text style={a.choiceSub}>Malaysia's EV charging companion</Text>
         </View>
+      </View>
 
-        {/* Actions */}
-        <View style={a.choiceActions}>
-          <TouchableOpacity
-            style={a.primaryBtn}
-            onPress={() => { setMode('signup'); setSignupStep('email'); setOtp(''); setEmail(''); setError(''); }}
-            activeOpacity={0.85}
-          >
-            <MaterialCommunityIcons name="account-plus" size={18} color={C.onAccent} />
-            <Text style={a.primaryBtnTxt}>Register with Email</Text>
-          </TouchableOpacity>
+      {/* Feature highlights */}
+      <View style={a.featureList}>
+        {FEATURES.map((f, i) => (
+          <View key={i} style={a.featureRow}>
+            <View style={a.featureIconWrap}>
+              <MaterialCommunityIcons name={f.icon} size={20} color={C.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={a.featureTitle}>{f.title}</Text>
+              <Text style={a.featureBody}>{f.body}</Text>
+            </View>
+          </View>
+        ))}
+      </View>
 
-          <TouchableOpacity
-            style={a.outlineBtn}
-            onPress={() => { setMode('login'); setError(''); }}
-            activeOpacity={0.85}
-          >
-            <MaterialCommunityIcons name="login" size={18} color={C.accent} />
-            <Text style={a.outlineBtnTxt}>Sign In</Text>
-          </TouchableOpacity>
-        </View>
+      {/* CTA buttons */}
+      <View style={a.choiceActions}>
+        <TouchableOpacity
+          style={a.primaryBtn}
+          onPress={() => { setMode('signup'); setSignupStep('email'); setOtp(''); setEmail(''); setError(''); }}
+          activeOpacity={0.85}
+        >
+          <MaterialCommunityIcons name="account-plus" size={18} color={C.onAccent} />
+          <Text style={a.primaryBtnTxt}>Get Started</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={a.outlineBtn}
+          onPress={() => { setMode('login'); setError(''); }}
+          activeOpacity={0.85}
+        >
+          <MaterialCommunityIcons name="login" size={18} color={C.accent} />
+          <Text style={a.outlineBtnTxt}>Sign In</Text>
+        </TouchableOpacity>
 
         <Text style={a.footer}>Your data is stored securely and synced across all your devices.</Text>
-      </ScrollView>
+      </View>
     </View>
   );
 }
@@ -715,18 +748,49 @@ function makeStyles(C: ColorSet) {
     root: { flex: 1, backgroundColor: C.bg },
 
     // ── Choice / landing ──────────────────────────────────────────────────
-    choiceScroll: {
-      flexGrow: 1,
-      justifyContent: 'space-between',
-      padding: 32,
-      paddingTop: 80,
-      paddingBottom: 40,
+    heroSection: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      position: 'relative',
+      paddingTop: 60,
+      paddingBottom: 24,
     },
-    choiceBranding: { alignItems: 'center', gap: 12 },
+    boltGrid: {
+      position: 'absolute',
+      top: 0, left: 0, right: 0, bottom: 0,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'space-around',
+      padding: 16,
+      gap: 8,
+    },
+    heroContent:    { alignItems: 'center', gap: 10, zIndex: 1 },
     choiceLogoIcon: { width: 96, height: 96, borderRadius: 28, overflow: 'hidden' },
-    choiceTitle: { fontSize: 32, fontWeight: '900', color: C.text, letterSpacing: -0.5 },
-    choiceSub:   { fontSize: 15, color: C.textMuted, textAlign: 'center' },
-    choiceActions: { gap: 12 },
+    choiceTitle:    { fontSize: 34, fontWeight: '900', color: C.text, letterSpacing: -1 },
+    choiceSub:      { fontSize: 14, color: C.textMuted, textAlign: 'center' },
+
+    featureList: {
+      paddingHorizontal: 28,
+      gap: 16,
+      marginBottom: 24,
+    },
+    featureRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 14,
+    },
+    featureIconWrap: {
+      width: 40, height: 40, borderRadius: 12,
+      backgroundColor: C.accent + '18',
+      borderWidth: 1, borderColor: C.accent + '30',
+      alignItems: 'center', justifyContent: 'center',
+    },
+    featureTitle: { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 2 },
+    featureBody:  { fontSize: 12, color: C.textMuted, lineHeight: 17 },
+
+    choiceActions: { paddingHorizontal: 28, paddingBottom: 40, gap: 12 },
 
     // ── Shared form screens ───────────────────────────────────────────────
     scroll: { flexGrow: 1, padding: 24, gap: 24, paddingTop: 48 },
