@@ -822,23 +822,6 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           }}
         />
 
-        {/* Navigation arrow — lime-green navigation icon, rotates with heading */}
-        {userLocation && (
-          <Mapbox.PointAnnotation
-            id="userNavArrow"
-            coordinate={[userLocation.longitude, userLocation.latitude]}
-            anchor={{ x: 0.5, y: 0.5 }}
-          >
-            <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
-              <MaterialCommunityIcons
-                name="navigation"
-                size={32}
-                color="#C1FF72"
-                style={{ transform: [{ rotate: `${userHeading}deg` }] }}
-              />
-            </View>
-          </Mapbox.PointAnnotation>
-        )}
 
 
         <Mapbox.Images>
@@ -849,7 +832,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           </Mapbox.Image>
           <Mapbox.Image name="icon-type2">
             <View style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}>
-              <MaterialCommunityIcons name="lightning-bolt" size={12} color="#080808" />
+              <MaterialCommunityIcons name="ev-plug-type2" size={12} color="#080808" />
             </View>
           </Mapbox.Image>
           <Mapbox.Image name="icon-other">
