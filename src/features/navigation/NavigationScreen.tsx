@@ -844,12 +844,12 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
         {/* Solid-filled icons as Mapbox sprites (outline icons fail to snapshot reliably) */}
         <Mapbox.Images>
           <Mapbox.Image name="icon-ccs">
-            <View style={{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent' }}>
               <MaterialCommunityIcons name="lightning-bolt" size={14} color="#080808" />
             </View>
           </Mapbox.Image>
           <Mapbox.Image name="icon-type2">
-            <View style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent' }}>
               <MaterialCommunityIcons name="power-plug" size={12} color="#080808" />
             </View>
           </Mapbox.Image>
