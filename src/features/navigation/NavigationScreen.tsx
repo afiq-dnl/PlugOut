@@ -444,12 +444,14 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     // so a CCS+Type2 station shows as Type2 when filtered by Type2 (and vice versa).
     const onlyType2 = activeFilters.has('type2') && !activeFilters.has('ccs');
     const onlyCCS   = activeFilters.has('ccs')   && !activeFilters.has('type2');
+    const isDCFast  = (t: string) => t === 'CCS' || t === 'CHAdeMO' || t === 'Tesla';
+    const isAC      = (t: string) => t === 'Type2' || t === 'Type1';
     const getDisplayType = (c: EVCharger): string => {
-      if (onlyType2 && c.connectors.some(con => con.type === 'Type2')) return 'Type2';
-      if (onlyCCS   && c.connectors.some(con => con.type === 'CCS'))   return 'CCS';
-      if (c.connectors.some(con => con.type === 'CCS'))   return 'CCS';
-      if (c.connectors.some(con => con.type === 'Type2')) return 'Type2';
-      return c.connectors.length > 0 ? c.connectors[0].type : 'unknown';
+      if (onlyType2 && c.connectors.some(con => isAC(con.type)))     return 'AC';
+      if (onlyCCS   && c.connectors.some(con => isDCFast(con.type))) return 'DCFast';
+      if (c.connectors.some(con => isDCFast(con.type))) return 'DCFast';
+      if (c.connectors.some(con => isAC(con.type)))     return 'AC';
+      return 'Regional';
     };
     return {
       type: 'FeatureCollection' as const,
@@ -835,9 +837,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
               <MaterialCommunityIcons name="power-plug" size={12} color="#080808" />
             </View>
           </Mapbox.Image>
-          <Mapbox.Image name="icon-other">
+          <Mapbox.Image name="icon-regional">
             <View style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>
-              <MaterialCommunityIcons name="lightning-bolt-outline" size={10} color="#555555" />
+              <MaterialCommunityIcons name="lightning-bolt-outline" size={10} color="#080808" />
             </View>
           </Mapbox.Image>
         </Mapbox.Images>
@@ -861,8 +863,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
               style={{
                 circleRadius: [
                   'match', ['get', 'connectorType'],
-                  'CCS',   10,
-                  'Type2', 8,
+                  'DCFast',   10,
+                  'AC',        8,
                   7,
                 ],
                 circleColor: [
@@ -871,9 +873,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                   '#6B7280',
                   [
                     'match', ['get', 'connectorType'],
-                    'CCS',   '#C1FF72',
-                    'Type2', '#FFFFFF',
-                    '#9CA3AF',
+                    'DCFast',   '#C1FF72',
+                    'AC',        '#FFFFFF',
+                    '#FBBF24',
                   ],
                 ],
                 circleOpacity: [
@@ -891,14 +893,14 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
               style={{
                 iconImage: [
                   'match', ['get', 'connectorType'],
-                  'CCS',   'icon-ccs',
-                  'Type2', 'icon-type2',
-                  'icon-other',
+                  'DCFast', 'icon-ccs',
+                  'AC',     'icon-type2',
+                  'icon-regional',
                 ],
                 iconSize: [
                   'match', ['get', 'connectorType'],
-                  'CCS',   1.0,
-                  'Type2', 0.9,
+                  'DCFast', 1.0,
+                  'AC',     0.9,
                   0.75,
                 ],
                 iconOpacity: [
