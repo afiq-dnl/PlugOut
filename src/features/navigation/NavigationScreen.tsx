@@ -822,35 +822,33 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           }}
         />
 
-        {/* Custom navigation arrow rendered via PointAnnotation (reliable on all RN Mapbox versions) */}
+        {/* Navigation puck — pure-View triangle avoids font-icon rendering issues in PointAnnotation */}
         {userLocation && (
           <Mapbox.PointAnnotation
             id="userNavArrow"
             coordinate={[userLocation.longitude, userLocation.latitude]}
             anchor={{ x: 0.5, y: 0.5 }}
           >
-            <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
-              <MaterialCommunityIcons
-                name="navigation"
-                size={32}
-                color="#C1FF72"
-                style={{ transform: [{ rotate: `${userHeading}deg` }] }}
-              />
+            <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: '#C1FF72', borderWidth: 2.5, borderColor: '#080808', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.6, shadowRadius: 6, elevation: 12 }}>
+              {/* CSS border-trick triangle — no icon font dependency */}
+              <View style={{ width: 0, height: 0, borderLeftWidth: 8, borderRightWidth: 8, borderBottomWidth: 16, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: '#080808', transform: [{ rotate: `${userHeading}deg` }] }} />
             </View>
           </Mapbox.PointAnnotation>
         )}
 
 
         {/* Solid-filled icons as Mapbox sprites (outline icons fail to snapshot reliably) */}
+        {/* Icon sprites: background matches circle colour so the sprite blends seamlessly on the pin
+            in both light and dark mode (avoids the transparent-snapshot rendering inconsistency). */}
         <Mapbox.Images>
           <Mapbox.Image name="icon-ccs">
-            <View style={{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent' }}>
+            <View style={{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#C1FF72' }}>
               <MaterialCommunityIcons name="lightning-bolt" size={14} color="#080808" />
             </View>
           </Mapbox.Image>
           <Mapbox.Image name="icon-type2">
-            <View style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent' }}>
-              <MaterialCommunityIcons name="power-plug" size={12} color="#080808" />
+            <View style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' }}>
+              <MaterialCommunityIcons name="power-plug" size={11} color="#080808" />
             </View>
           </Mapbox.Image>
         </Mapbox.Images>
