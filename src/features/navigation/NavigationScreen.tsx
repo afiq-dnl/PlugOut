@@ -1,6 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
 import type { AppTab } from '../../navigation/AppNavigator';
-import { TripPlannerScreen } from '../trip_planner/TripPlannerScreen';
 
 const TAB_BAR_HEIGHT = 96;
 
@@ -150,7 +149,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const addChargingSession    = useStore(st => st.addChargingSession);
 
   const [mapStyle, setMapStyle] = useState(isDay() ? DAY_STYLE : NIGHT_STYLE);
-  const [navView, setNavView] = useState<'map' | 'plan'>('map');
+
 
   const [destText,    setDestText]    = useState('');
   const [destResults, setDestResults] = useState<GeoResult[]>([]);
@@ -754,37 +753,6 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   // Show recents when input is focused, empty, and no destination selected yet
   const showRecents = searchFocused && !destText.trim() && !destination && recentDests.length > 0;
 
-  const NAV_VIEW_TABS: { key: 'map' | 'plan'; label: string; icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'] }[] = [
-    { key: 'map',  label: 'Navigate',  icon: 'navigation-variant' },
-    { key: 'plan', label: 'Plan Trip', icon: 'map-clock' },
-  ];
-
-  const subTabBar = (
-    <View style={s.navSubTabBar} pointerEvents="box-none">
-      {NAV_VIEW_TABS.map(t => (
-        <TouchableOpacity
-          key={t.key}
-          style={[s.navSubTab, navView === t.key && s.navSubTabActive]}
-          onPress={() => setNavView(t.key)}
-          activeOpacity={0.8}
-        >
-          <MaterialCommunityIcons name={t.icon} size={14} color={navView === t.key ? C.onAccent : C.textSub} />
-          <Text style={[s.navSubTabTxt, navView === t.key && s.navSubTabTxtActive]}>{t.label}</Text>
-        </TouchableOpacity>
-      ))}
-    </View>
-  );
-
-  if (navView === 'plan') {
-    return (
-      <View style={s.root}>
-        <SafeAreaView edges={['top']} style={{ backgroundColor: C.bg }}>
-          {subTabBar}
-        </SafeAreaView>
-        <TripPlannerScreen />
-      </View>
-    );
-  }
 
   return (
     <View style={s.root}>
@@ -979,22 +947,6 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       </Mapbox.MapView>
       </View>
 
-      {/* ── Navigate / Plan Trip sub-tab switcher ─────────────────────────── */}
-      {!isNavigating && (
-        <View style={[s.navSubTabBarFloat, { top: insets.top + 8 }]} pointerEvents="box-none">
-          {NAV_VIEW_TABS.map(t => (
-            <TouchableOpacity
-              key={t.key}
-              style={[s.navSubTab, navView === t.key && s.navSubTabActive]}
-              onPress={() => setNavView(t.key)}
-              activeOpacity={0.8}
-            >
-              <MaterialCommunityIcons name={t.icon} size={14} color={navView === t.key ? C.onAccent : C.textSub} />
-              <Text style={[s.navSubTabTxt, navView === t.key && s.navSubTabTxtActive]}>{t.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      )}
 
       {/* ── Priority 2: Recenter button (top-right) ───────────────────────── */}
       {!isNavigating && (
@@ -1799,12 +1751,6 @@ function makeStyles(C: ColorSet) {
 
     mapContainer: { flex: 1 },
 
-    navSubTabBar:       { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 8, gap: 8, borderBottomWidth: 1, borderBottomColor: C.border, backgroundColor: C.bg },
-    navSubTabBarFloat:  { position: 'absolute', left: 12, flexDirection: 'row', gap: 6, zIndex: 20 },
-    navSubTab:          { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 9999, borderWidth: 1, borderColor: C.border, backgroundColor: C.card + 'E8' },
-    navSubTabActive:    { backgroundColor: C.accent, borderColor: C.accent },
-    navSubTabTxt:       { fontSize: 12, fontWeight: '600', color: C.textSub },
-    navSubTabTxtActive: { color: C.onAccent },
 
     searchPanel: { position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 10, padding: 12, gap: 8, flexDirection: 'column-reverse' },
 
