@@ -432,6 +432,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
 
   const visibleChargers = nearbyChargers.filter(c => {
     const hasConnectorFilter = activeFilters.has('dcfast') || activeFilters.has('ac') || activeFilters.has('regional');
+    if (activeFilters.size > 0 && !hasConnectorFilter) return false;
     if (!hasConnectorFilter) return true;
     if (c.connectors.length === 0) return true;
     return c.connectors.some(con => {
