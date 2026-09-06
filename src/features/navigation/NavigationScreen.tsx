@@ -812,10 +812,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           />
         )}
 
-        {/* UserLocation — invisible puck, kept only for heading updates.
-            Camera followUserLocation drives smooth position tracking independently. */}
+        {/* UserLocation — visible as navigation arrow while navigating, hidden otherwise. */}
         <Mapbox.UserLocation
-          visible={false}
+          visible={isNavigating}
           animated={true}
           onUpdate={(loc) => {
             const h = loc.coords.heading;
