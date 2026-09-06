@@ -841,18 +841,20 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
         )}
 
 
-        {/* Solid-filled icon sprites snapshotted from RN views */}
         <Mapbox.Images>
           <Mapbox.Image name="icon-ccs">
-            {/* CCS circle radius=10 (⌀20px) → inscribed square ≈14px → safe at 13px */}
-            <View style={{ width: 13, height: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: '#C1FF72' }}>
-              <MaterialCommunityIcons name="lightning-bolt" size={11} color="#080808" />
+            <View style={{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center' }}>
+              <MaterialCommunityIcons name="lightning-bolt" size={14} color="#080808" />
             </View>
           </Mapbox.Image>
           <Mapbox.Image name="icon-type2">
-            {/* Type2 circle radius=8 (⌀16px) → inscribed square ≈11px → safe at 10px */}
-            <View style={{ width: 10, height: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' }}>
-              <MaterialCommunityIcons name="lightning-bolt" size={8} color="#080808" />
+            <View style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}>
+              <MaterialCommunityIcons name="ev-plug-type2" size={12} color="#080808" />
+            </View>
+          </Mapbox.Image>
+          <Mapbox.Image name="icon-other">
+            <View style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>
+              <MaterialCommunityIcons name="lightning-bolt-outline" size={10} color="#555555" />
             </View>
           </Mapbox.Image>
         </Mapbox.Images>
@@ -908,13 +910,13 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                   'match', ['get', 'connectorType'],
                   'CCS',   'icon-ccs',
                   'Type2', 'icon-type2',
-                  '',
+                  'icon-other',
                 ],
                 iconSize: [
                   'match', ['get', 'connectorType'],
                   'CCS',   1.0,
                   'Type2', 0.9,
-                  0.8,
+                  0.75,
                 ],
                 iconOpacity: [
                   'case',
