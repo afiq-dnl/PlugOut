@@ -908,6 +908,34 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           </Mapbox.ShapeSource>
         )}
 
+        {/* Workshop pins */}
+        {showWorkshops && workshops.map(w => (
+          <Mapbox.PointAnnotation
+            key={`ws-${w.id}`}
+            id={`ws-${w.id}`}
+            coordinate={[w.coordinates.longitude, w.coordinates.latitude]}
+            onSelected={() => { setSelectedServicePOI({ kind: 'workshop', item: w }); }}
+          >
+            <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#1D4ED8', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }}>
+              <MaterialCommunityIcons name="wrench" size={13} color="#fff" />
+            </View>
+          </Mapbox.PointAnnotation>
+        ))}
+
+        {/* Tyre shop pins */}
+        {showTyreShops && tyreShops.map(shop => (
+          <Mapbox.PointAnnotation
+            key={`ts-${shop.id}`}
+            id={`ts-${shop.id}`}
+            coordinate={[shop.coordinates.longitude, shop.coordinates.latitude]}
+            onSelected={() => { setSelectedServicePOI({ kind: 'tyre_shop', item: shop }); }}
+          >
+            <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#7C3AED', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }}>
+              <MaterialCommunityIcons name="car-tire-alert" size={13} color="#fff" />
+            </View>
+          </Mapbox.PointAnnotation>
+        ))}
+
         {destination && (
           <Mapbox.PointAnnotation
             id="destination"
