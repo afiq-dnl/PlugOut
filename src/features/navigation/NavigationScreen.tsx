@@ -446,6 +446,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     const getDisplayType = (c: EVCharger): string => {
       if (onlyType2 && c.connectors.some(con => con.type === 'Type2')) return 'Type2';
       if (onlyCCS   && c.connectors.some(con => con.type === 'CCS'))   return 'CCS';
+      if (c.connectors.some(con => con.type === 'CCS'))   return 'CCS';
+      if (c.connectors.some(con => con.type === 'Type2')) return 'Type2';
       return c.connectors.length > 0 ? c.connectors[0].type : 'unknown';
     };
     return {
