@@ -1130,20 +1130,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                 </TouchableOpacity>
               </View>
 
-              {/* 2nd — layers button */}
-              <View style={s.layersRow}>
-                <TouchableOpacity style={[s.layersBtn, activeFilters.size > 0 && s.layersBtnActive]} onPress={() => setLayersVisible(true)}>
-                  <MaterialCommunityIcons name="layers-outline" size={15} color={activeFilters.size > 0 ? C.onAccent : C.textSub} />
-                  <Text style={[s.layersBtnTxt, activeFilters.size > 0 && s.layersBtnTxtActive]}>Layers</Text>
-                  {activeFilters.size > 0 && (
-                    <View style={s.layersBadge}>
-                      <Text style={s.layersBadgeTxt}>{activeFilters.size}</Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-              </View>
-
-              {/* 3rd — search results (grow upward above chips) */}
+              {/* 2nd — search results (grow upward above filter) */}
               {destResults.length > 0 && (
                 <View style={s.dropdown}>
                   {destResults.map((r, i) => (
@@ -1159,7 +1146,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                 </View>
               )}
 
-              {/* 3rd (alt) — recent destinations */}
+              {/* 2nd (alt) — recent destinations */}
               {showRecents && (
                 <View style={s.dropdown}>
                   <Text style={s.recentHeader}>Recent</Text>
@@ -1176,14 +1163,16 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                 </View>
               )}
 
-              {/* Nearby POIs — horizontal cards, idle state only */}
+              {/* 3rd — nearby POIs (filtered by active layers), idle state only */}
               {!searchFocused && !destText.trim() && !destination && (() => {
                 type NearbyItem =
                   | { kind: 'charger';   data: EVCharger   }
                   | { kind: 'workshop';  data: EVWorkshop  }
                   | { kind: 'tyre_shop'; data: TyreShop    };
+                const hasChargerFilter = activeFilters.has('dcfast') || activeFilters.has('ac') || activeFilters.has('regional');
+                const filteredChargers = hasChargerFilter ? visibleChargers : nearbyChargers;
                 const allItems: NearbyItem[] = [
-                  ...nearbyChargers.map(c => ({ kind: 'charger'  as const, data: c })),
+                  ...filteredChargers.map(c => ({ kind: 'charger'  as const, data: c })),
                   ...(showWorkshops  ? workshops.map(w  => ({ kind: 'workshop'  as const, data: w })) : []),
                   ...(showTyreShops  ? tyreShops.map(s  => ({ kind: 'tyre_shop' as const, data: s })) : []),
                 ];
@@ -1285,6 +1274,19 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                   </View>
                 );
               })()}
+
+              {/* 4th — Filter button (last in column-reverse = visually topmost) */}
+              <View style={s.layersRow}>
+                <TouchableOpacity style={[s.layersBtn, activeFilters.size > 0 && s.layersBtnActive]} onPress={() => setLayersVisible(true)}>
+                  <MaterialCommunityIcons name="tune-variant" size={15} color={activeFilters.size > 0 ? C.onAccent : C.textSub} />
+                  <Text style={[s.layersBtnTxt, activeFilters.size > 0 && s.layersBtnTxtActive]}>Filter</Text>
+                  {activeFilters.size > 0 && (
+                    <View style={s.layersBadge}>
+                      <Text style={s.layersBadgeTxt}>{activeFilters.size}</Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              </View>
             </SafeAreaView>
 
         </View>
@@ -1565,7 +1567,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
         <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setLayersVisible(false)} />
         <View style={[s.layersSheet, { backgroundColor: C.card, borderColor: C.border }]}>
           <View style={[s.layersHandle, { backgroundColor: C.border }]} />
-          <Text style={[s.layersTitle, { color: C.text }]}>Map Layers</Text>
+          <Text style={[s.layersTitle, { color: C.text }]}>Map Filter</Text>
 
           {/* Charger Types */}
           <Text style={[s.layersSectionLabel, { color: C.textMuted }]}>Charger Type</Text>
