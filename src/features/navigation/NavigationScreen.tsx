@@ -836,8 +836,21 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
         )}
 
 
-        {/* Solid-filled icons as Mapbox sprites (outline icons fail to snapshot reliably) */}
-        {/* No Mapbox.Images needed — icons rendered via textField unicode glyphs below */}
+        {/* Solid-filled icon sprites snapshotted from RN views */}
+        <Mapbox.Images>
+          <Mapbox.Image name="icon-ccs">
+            {/* CCS circle radius=10 (⌀20px) → inscribed square ≈14px → safe at 13px */}
+            <View style={{ width: 13, height: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: '#C1FF72' }}>
+              <MaterialCommunityIcons name="lightning-bolt" size={11} color="#080808" />
+            </View>
+          </Mapbox.Image>
+          <Mapbox.Image name="icon-type2">
+            {/* Type2 circle radius=8 (⌀16px) → inscribed square ≈11px → safe at 10px */}
+            <View style={{ width: 10, height: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' }}>
+              <MaterialCommunityIcons name="lightning-bolt" size={8} color="#080808" />
+            </View>
+          </Mapbox.Image>
+        </Mapbox.Images>
 
         {/* Charger markers — tap opens info sheet (priority 3) */}
         {/* onPress omitted when route summary is visible; the ShapeSource handler consumes */}
@@ -886,28 +899,25 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
               id="chargerIcons"
               aboveLayerID="chargersLayer"
               style={{
-                textField: [
+                iconImage: [
                   'match', ['get', 'connectorType'],
-                  'CCS',   '⚡',
-                  'Type2', '⚡',
+                  'CCS',   'icon-ccs',
+                  'Type2', 'icon-type2',
                   '',
                 ],
-                textSize: [
+                iconSize: [
                   'match', ['get', 'connectorType'],
-                  'CCS',   11,
-                  'Type2', 9,
-                  8,
+                  'CCS',   1.0,
+                  'Type2', 0.9,
+                  0.8,
                 ],
-                textColor: '#080808',
-                textOpacity: [
+                iconOpacity: [
                   'case',
                   ['==', ['get', 'status'], 'offline'], 0.45,
                   1,
                 ],
-                textFont: ['Arial Unicode MS Regular'],
-                textAllowOverlap: true,
-                textIgnorePlacement: true,
-                textAnchor: 'center',
+                iconAllowOverlap: true,
+                iconIgnorePlacement: true,
               }}
             />
           </Mapbox.ShapeSource>
