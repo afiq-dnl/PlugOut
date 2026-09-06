@@ -159,7 +159,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
 
   const [customOrigin, setCustomOrigin] = useState<GeoResult | null>(null);
 
-  const [activeFilters,       setActiveFilters]       = useState<Set<FilterKey>>(new Set(['ccs', 'type2']));
+  const [activeFilters,       setActiveFilters]       = useState<Set<FilterKey>>(new Set<FilterKey>());
+  const [layersVisible,       setLayersVisible]       = useState(false);
   const [analysis,            setAnalysis]            = useState<SmartRouteAnalysis | null>(null);
   const [routeLine,           setRouteLine]           = useState<Coordinates[]>([]);
   const [loading,             setLoading]             = useState(false);
@@ -1129,20 +1130,18 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                 </TouchableOpacity>
               </View>
 
-              {/* 2nd — filter chips */}
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.filtersScroll} contentContainerStyle={s.filtersContent}>
-                {FILTERS.map(f => (
-                  <React.Fragment key={f.key}>
-                    {f.divider && <View style={s.chipDivider} />}
-                    <TouchableOpacity
-                      style={[s.chip, activeFilters.has(f.key) && s.chipActive]}
-                      onPress={() => toggleFilter(f.key)}
-                    >
-                      <Text style={[s.chipTxt, activeFilters.has(f.key) && s.chipTxtActive]}>{f.label}</Text>
-                    </TouchableOpacity>
-                  </React.Fragment>
-                ))}
-              </ScrollView>
+              {/* 2nd — layers button */}
+              <View style={s.layersRow}>
+                <TouchableOpacity style={[s.layersBtn, activeFilters.size > 0 && s.layersBtnActive]} onPress={() => setLayersVisible(true)}>
+                  <MaterialCommunityIcons name="layers-outline" size={15} color={activeFilters.size > 0 ? C.onAccent : C.textSub} />
+                  <Text style={[s.layersBtnTxt, activeFilters.size > 0 && s.layersBtnTxtActive]}>Layers</Text>
+                  {activeFilters.size > 0 && (
+                    <View style={s.layersBadge}>
+                      <Text style={s.layersBadgeTxt}>{activeFilters.size}</Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              </View>
 
               {/* 3rd — search results (grow upward above chips) */}
               {destResults.length > 0 && (
@@ -1561,6 +1560,63 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
         </KeyboardAvoidingView>
       </Modal>
 
+      {/* ── Layers bottom sheet ──────────────────────────────────────────────── */}
+      <Modal visible={layersVisible} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={() => setLayersVisible(false)}>
+        <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setLayersVisible(false)} />
+        <View style={[s.layersSheet, { backgroundColor: C.card, borderColor: C.border }]}>
+          <View style={[s.layersHandle, { backgroundColor: C.border }]} />
+          <Text style={[s.layersTitle, { color: C.text }]}>Map Layers</Text>
+
+          {/* Charger Types */}
+          <Text style={[s.layersSectionLabel, { color: C.textMuted }]}>Charger Type</Text>
+          {([
+            { key: 'dcfast',   label: 'DC Fast',  sub: 'CCS · CHAdeMO · Tesla', color: '#C1FF72', icon: 'lightning-bolt' },
+            { key: 'ac',       label: 'AC',        sub: 'Type 2 · Type 1',       color: '#FFFFFF', icon: 'power-plug' },
+            { key: 'regional', label: 'Regional',  sub: 'GB/T · Other',          color: '#FBBF24', icon: 'lightning-bolt-outline' },
+          ] as const).map(item => (
+            <TouchableOpacity key={item.key} style={s.layersRow2} onPress={() => toggleFilter(item.key as FilterKey)} activeOpacity={0.7}>
+              <View style={[s.layersDot, { backgroundColor: item.color }]}>
+                <MaterialCommunityIcons name={item.icon} size={11} color="#080808" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[s.layersItemLabel, { color: C.text }]}>{item.label}</Text>
+                <Text style={[s.layersItemSub, { color: C.textMuted }]}>{item.sub}</Text>
+              </View>
+              <View style={[s.layersToggle, activeFilters.has(item.key as FilterKey) && { backgroundColor: C.accent, borderColor: C.accent }]}>
+                {activeFilters.has(item.key as FilterKey) && <MaterialCommunityIcons name="check" size={13} color={C.onAccent} />}
+              </View>
+            </TouchableOpacity>
+          ))}
+
+          {/* Services */}
+          <View style={[s.layersDividerH, { backgroundColor: C.border }]} />
+          <Text style={[s.layersSectionLabel, { color: C.textMuted }]}>Services</Text>
+          {([
+            { key: 'workshops',  label: 'EV Workshops',  sub: 'Certified EV service centres', color: '#1D4ED8', icon: 'wrench' },
+            { key: 'tyre_shops', label: 'Tyre Shops',    sub: 'EV-specialist tyre services',  color: '#7C3AED', icon: 'car-tire-alert' },
+          ] as const).map(item => (
+            <TouchableOpacity key={item.key} style={s.layersRow2} onPress={() => toggleFilter(item.key as FilterKey)} activeOpacity={0.7}>
+              <View style={[s.layersDot, { backgroundColor: item.color }]}>
+                <MaterialCommunityIcons name={item.icon} size={11} color="#FFFFFF" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[s.layersItemLabel, { color: C.text }]}>{item.label}</Text>
+                <Text style={[s.layersItemSub, { color: C.textMuted }]}>{item.sub}</Text>
+              </View>
+              <View style={[s.layersToggle, activeFilters.has(item.key as FilterKey) && { backgroundColor: C.accent, borderColor: C.accent }]}>
+                {activeFilters.has(item.key as FilterKey) && <MaterialCommunityIcons name="check" size={13} color={C.onAccent} />}
+              </View>
+            </TouchableOpacity>
+          ))}
+
+          {activeFilters.size > 0 && (
+            <TouchableOpacity style={[s.layersClearBtn, { borderColor: C.border }]} onPress={() => { setActiveFilters(new Set()); setLayersVisible(false); }}>
+              <Text style={[s.layersClearTxt, { color: C.textMuted }]}>Clear all filters</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </Modal>
+
       {/* ── Priority 3: Charger info sheet ───────────────────────────────────── */}
       {selectedCharger && (
         <View style={s.overlay}>
@@ -1752,13 +1808,26 @@ function makeStyles(C: ColorSet) {
       letterSpacing: 0.8,
     },
 
-    filtersScroll:  { flexGrow: 0 },
-    filtersContent: { gap: 8 },
-    chip:         { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
-    chipActive:   { backgroundColor: C.accent, borderColor: C.accent },
-    chipTxt:      { fontSize: 13, fontWeight: '600', color: C.textSub },
-    chipTxtActive:{ color: C.onAccent },
-    chipDivider:  { width: 1, height: 20, backgroundColor: C.border, alignSelf: 'center', marginHorizontal: 2 },
+    layersRow:        { paddingHorizontal: 16, paddingVertical: 6 },
+    layersBtn:        { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
+    layersBtnActive:  { backgroundColor: C.accent, borderColor: C.accent },
+    layersBtnTxt:     { fontSize: 13, fontWeight: '600', color: C.textSub },
+    layersBtnTxtActive: { color: C.onAccent },
+    layersBadge:      { width: 18, height: 18, borderRadius: 9, backgroundColor: C.onAccent, alignItems: 'center', justifyContent: 'center' },
+    layersBadgeTxt:   { fontSize: 10, fontWeight: '800', color: C.accent },
+
+    layersSheet:      { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, padding: 20, paddingBottom: 36, gap: 4 },
+    layersHandle:     { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 8 },
+    layersTitle:      { fontSize: 17, fontWeight: '800', marginBottom: 12 },
+    layersSectionLabel: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 4, marginBottom: 8 },
+    layersDividerH:   { height: 1, marginVertical: 12 },
+    layersRow2:       { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9 },
+    layersDot:        { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+    layersItemLabel:  { fontSize: 14, fontWeight: '600' },
+    layersItemSub:    { fontSize: 12, marginTop: 1 },
+    layersToggle:     { width: 24, height: 24, borderRadius: 6, borderWidth: 1.5, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
+    layersClearBtn:   { marginTop: 16, borderWidth: 1, borderRadius: 12, paddingVertical: 11, alignItems: 'center' },
+    layersClearTxt:   { fontSize: 13, fontWeight: '600' },
 
     destMarker:  { width: 16, height: 16, borderRadius: 8, backgroundColor: C.red, borderWidth: 2.5, borderColor: '#fff' },
     stopMarker:  { width: 26, height: 26, borderRadius: 13, backgroundColor: C.yellow, alignItems: 'center', justifyContent: 'center' },
