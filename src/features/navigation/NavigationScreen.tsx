@@ -55,9 +55,10 @@ function msUntilNextTransition(): number {
 }
 
 const FILTERS = [
-  { key: 'ccs',        label: 'CCS (DC Fast)', divider: false },
-  { key: 'type2',      label: 'Type 2 (AC)',   divider: false },
-  { key: 'workshops',  label: 'Workshops',     divider: true  },
+  { key: 'dcfast',     label: 'DC Fast',   divider: false },
+  { key: 'ac',         label: 'AC',         divider: false },
+  { key: 'regional',   label: 'Regional',   divider: false },
+  { key: 'workshops',  label: 'Workshops',  divider: true  },
   { key: 'tyre_shops', label: 'Tyre Shops',    divider: false },
 ] as const;
 
@@ -429,12 +430,13 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     : 0;
 
   const visibleChargers = nearbyChargers.filter(c => {
-    const hasConnectorFilter = activeFilters.has('ccs') || activeFilters.has('type2');
+    const hasConnectorFilter = activeFilters.has('dcfast') || activeFilters.has('ac') || activeFilters.has('regional');
     if (!hasConnectorFilter) return true;
     if (c.connectors.length === 0) return true;
     return c.connectors.some(con => {
-      if (activeFilters.has('ccs')   && con.type === 'CCS')   return true;
-      if (activeFilters.has('type2') && con.type === 'Type2') return true;
+      if (activeFilters.has('dcfast')   && (con.type === 'CCS' || con.type === 'CHAdeMO' || con.type === 'Tesla')) return true;
+      if (activeFilters.has('ac')       && (con.type === 'Type2' || con.type === 'Type1'))                         return true;
+      if (activeFilters.has('regional') && (con.type === 'GBT' || con.type === 'Other'))                           return true;
       return false;
     });
   });
@@ -442,13 +444,13 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const chargersGeoJSON = React.useMemo(() => {
     // When only one connector filter is active, use the matching connector type for display
     // so a CCS+Type2 station shows as Type2 when filtered by Type2 (and vice versa).
-    const onlyType2 = activeFilters.has('type2') && !activeFilters.has('ccs');
-    const onlyCCS   = activeFilters.has('ccs')   && !activeFilters.has('type2');
-    const isDCFast  = (t: string) => t === 'CCS' || t === 'CHAdeMO' || t === 'Tesla';
-    const isAC      = (t: string) => t === 'Type2' || t === 'Type1';
+    const onlyAC     = activeFilters.has('ac')     && !activeFilters.has('dcfast');
+    const onlyDCFast = activeFilters.has('dcfast') && !activeFilters.has('ac');
+    const isDCFast   = (t: string) => t === 'CCS' || t === 'CHAdeMO' || t === 'Tesla';
+    const isAC       = (t: string) => t === 'Type2' || t === 'Type1';
     const getDisplayType = (c: EVCharger): string => {
-      if (onlyType2 && c.connectors.some(con => isAC(con.type)))     return 'AC';
-      if (onlyCCS   && c.connectors.some(con => isDCFast(con.type))) return 'DCFast';
+      if (onlyAC     && c.connectors.some(con => isAC(con.type)))     return 'AC';
+      if (onlyDCFast && c.connectors.some(con => isDCFast(con.type))) return 'DCFast';
       if (c.connectors.some(con => isDCFast(con.type))) return 'DCFast';
       if (c.connectors.some(con => isAC(con.type)))     return 'AC';
       return 'Regional';
@@ -861,12 +863,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             <Mapbox.CircleLayer
               id="chargersLayer"
               style={{
-                circleRadius: [
-                  'match', ['get', 'connectorType'],
-                  'DCFast',   10,
-                  'AC',        8,
-                  7,
-                ],
+                circleRadius: 10,
                 circleColor: [
                   'case',
                   ['==', ['get', 'status'], 'offline'],
@@ -897,12 +894,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                   'AC',     'icon-type2',
                   'icon-regional',
                 ],
-                iconSize: [
-                  'match', ['get', 'connectorType'],
-                  'DCFast', 1.0,
-                  'AC',     0.9,
-                  0.75,
-                ],
+                iconSize: 1.0,
                 iconOpacity: [
                   'case',
                   ['==', ['get', 'status'], 'offline'], 0.45,
