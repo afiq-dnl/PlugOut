@@ -888,7 +888,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
               style={{
                 textField: [
                   'match', ['get', 'connectorType'],
-                  'CCS',   '⚡',
+                  'CCS',   '▲',
                   'Type2', '○',
                   '',
                 ],
