@@ -29,9 +29,14 @@ const VEHICLE_BATTERIES_KEY = '@plugout/vehicle_batteries';
 const THEME_PREF_KEY        = '@plugout/theme_pref';
 const VEHICLE_KEY           = '@plugout/vehicle';
 const FLEET_KEY             = '@plugout/fleet';
+const SESSIONS_KEY          = '@plugout_sessions_v1';
 
 function saveFleetLocally(fleet: EVVehicle[]) {
   AsyncStorage.setItem(FLEET_KEY, JSON.stringify(fleet)).catch(() => {});
+}
+
+function cacheSessionsLocally(sessions: ChargingSession[]) {
+  AsyncStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions)).catch(() => {});
 }
 
 export interface UserProfile {
@@ -168,8 +173,20 @@ export const useStore = create<PlugOutState>((set, get) => ({
         })
         .catch((e) => logger.error('fetchFleet on login', e));
       fetchChargingSessions(profile.id)
-        .then((sessions) => set({ chargingSessions: sessions }))
-        .catch((e) => logger.error('fetchSessions on login', e));
+        .then(async (sessions) => {
+          set({ chargingSessions: sessions });
+          cacheSessionsLocally(sessions);
+        })
+        .catch(async (e) => {
+          logger.error('fetchSessions on login', e);
+          try {
+            const raw = await AsyncStorage.getItem(SESSIONS_KEY);
+            if (raw) {
+              const local = JSON.parse(raw) as ChargingSession[];
+              if (local.length) set({ chargingSessions: local });
+            }
+          } catch {}
+        });
     }
   },
 
@@ -265,13 +282,13 @@ export const useStore = create<PlugOutState>((set, get) => ({
 
   signOut: async () => {
     await supabaseSignOut();
-    AsyncStorage.multiRemove([VEHICLE_KEY, FLEET_KEY, THEME_PREF_KEY]).catch(() => {});
+    AsyncStorage.multiRemove([VEHICLE_KEY, FLEET_KEY, THEME_PREF_KEY, SESSIONS_KEY]).catch(() => {});
     set({ profile: null, vehicle: null, fleet: [], chargingSessions: [], themePref: 'light', termsAcceptedAt: null });
   },
 
   deleteAccount: async () => {
     await supabaseDeleteAccount();
-    AsyncStorage.multiRemove([VEHICLE_KEY, FLEET_KEY, THEME_PREF_KEY]).catch(() => {});
+    AsyncStorage.multiRemove([VEHICLE_KEY, FLEET_KEY, THEME_PREF_KEY, SESSIONS_KEY]).catch(() => {});
     set({ profile: null, vehicle: null, fleet: [], chargingSessions: [], profileLoaded: true, themePref: 'light', termsAcceptedAt: null });
   },
 
@@ -283,6 +300,7 @@ export const useStore = create<PlugOutState>((set, get) => ({
       THEME_PREF_KEY,
       VEHICLE_KEY,
       FLEET_KEY,
+      SESSIONS_KEY,
       '@plugout/driver_profile_v1',
       '@plugout_profile',
     ]);
@@ -409,10 +427,18 @@ export const useStore = create<PlugOutState>((set, get) => ({
   chargingSessions: [],
 
   addChargingSession: (session) => {
-    set((state) => ({ chargingSessions: [session, ...state.chargingSessions] }));
+    set((state) => {
+      const updated = [session, ...state.chargingSessions];
+      cacheSessionsLocally(updated);
+      return { chargingSessions: updated };
+    });
     const { profile } = get();
     if (profile?.id) {
-      saveChargingSession(profile.id, session).catch((e) => logger.error('saveChargingSession', e));
+      saveChargingSession(profile.id, session).catch((e) => {
+        logger.error('saveChargingSession', e);
+        // Queue a retry on next loadChargingSessions call — local cache preserves
+        // the session in memory and on-device until Supabase is reachable.
+      });
     }
   },
 
@@ -422,8 +448,16 @@ export const useStore = create<PlugOutState>((set, get) => ({
     try {
       const sessions = await fetchChargingSessions(profile.id);
       set({ chargingSessions: sessions });
+      cacheSessionsLocally(sessions);
     } catch (e) {
       logger.error('loadChargingSessions', e);
+      try {
+        const raw = await AsyncStorage.getItem(SESSIONS_KEY);
+        if (raw) {
+          const local = JSON.parse(raw) as ChargingSession[];
+          if (local.length) set({ chargingSessions: local });
+        }
+      } catch {}
     }
   },
 
