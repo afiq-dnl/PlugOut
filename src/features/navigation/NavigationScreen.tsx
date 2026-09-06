@@ -832,7 +832,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           </Mapbox.Image>
           <Mapbox.Image name="icon-type2">
             <View style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}>
-              <MaterialCommunityIcons name="ev-plug-type2" size={12} color="#080808" />
+              <MaterialCommunityIcons name="power-plug" size={12} color="#080808" />
             </View>
           </Mapbox.Image>
           <Mapbox.Image name="icon-other">
