@@ -274,7 +274,6 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     if (!pendingNavTarget) return;
     setDestination(pendingNavTarget);
     setDestText(pendingNavTarget.label);
-    setNavView('map');
     setPendingNavTarget(null);
   }, [pendingNavTarget]);
 
@@ -303,7 +302,6 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   useEffect(() => {
     if (!pendingNavFocus) return;
     setPendingNavFocus(false);
-    setNavView('map');
     // Small delay lets the tab switch animation settle before the keyboard appears
     const t = setTimeout(() => inputRef.current?.focus(), 350);
     return () => clearTimeout(t);

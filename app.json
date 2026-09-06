@@ -3,14 +3,14 @@
     "name": "PlugOut",
     "slug": "ev-navigator",
     "scheme": "plugout",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "my.wzbgroup.plugout",
-      "buildNumber": "7",
+      "buildNumber": "2",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "PlugOut needs your location to show nearby chargers and plan routes.",
         "NSLocationAlwaysUsageDescription": "PlugOut uses your location to track your trip and notify you of nearby chargers.",

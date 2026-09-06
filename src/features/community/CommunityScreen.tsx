@@ -398,7 +398,7 @@ export function CommunityScreen() {
             <Text style={s.sectionTitle}>{discThreads.length} Discussions</Text>
             {discThreads.length === 0 ? (
               <EmptyState
-                title={loadError && isConnected === false ? 'You're offline' : 'No discussions yet'}
+                title={loadError && isConnected === false ? "You're offline" : 'No discussions yet'}
                 subtitle={loadError && isConnected === false
                   ? 'Discussions are unavailable without a connection.'
                   : 'Be the first to post in this category.'}
