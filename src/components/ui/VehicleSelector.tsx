@@ -45,7 +45,7 @@ export function VehicleSelector({ selectedId, onSelect }: Props) {
           alignSelf: 'flex-start',
         }}
       >
-        <MaterialCommunityIcons name="car-electric" size={15} color={C.accent} />
+        <MaterialCommunityIcons name="car-electric" size={15} color={C.accentFg} />
         <Text style={[T.label, { color: C.text }]} numberOfLines={1}>
           {selected ? `${selected.make} ${selected.model}` : 'Select vehicle'}
         </Text>
@@ -86,7 +86,7 @@ export function VehicleSelector({ selectedId, onSelect }: Props) {
                   <MaterialCommunityIcons
                     name="car-electric"
                     size={22}
-                    color={isActive ? C.accent : C.textMuted}
+                    color={isActive ? C.accentFg : C.textMuted}
                   />
                   <View style={{ flex: 1 }}>
                     <Text style={[T.titleSm, { color: C.text }]}>
@@ -97,7 +97,7 @@ export function VehicleSelector({ selectedId, onSelect }: Props) {
                     </Text>
                   </View>
                   {isActive && (
-                    <MaterialCommunityIcons name="check-circle" size={18} color={C.accent} />
+                    <MaterialCommunityIcons name="check-circle" size={18} color={C.accentFg} />
                   )}
                 </TouchableOpacity>
               );

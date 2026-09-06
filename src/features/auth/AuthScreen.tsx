@@ -23,7 +23,7 @@ type SignupStep = 'email' | 'otp' | 'profile';
 type Mode      = 'choice' | 'login' | 'signup' | 'forgot';
 
 interface EvSelection {
-  make: string; model: string; brandColor: string; spec: EVModelSpec;
+  make: string; model: string; brandColor: string; logoUrl?: string; spec: EVModelSpec;
 }
 
 // ─── Shared field ─────────────────────────────────────────────────────────────
@@ -173,7 +173,7 @@ export function AuthScreen() {
 
   function pickEvModel(m: EVModelSpec) {
     if (!evActiveBrand) return;
-    const sel: EvSelection = { make: evActiveBrand.make, model: m.model, brandColor: evActiveBrand.color, spec: m };
+    const sel: EvSelection = { make: evActiveBrand.make, model: m.model, brandColor: evActiveBrand.color, logoUrl: evActiveBrand.logoUrl, spec: m };
     const updated = [...evSelections, sel];
     setEvSelections(updated);
     setEvActiveBrand(null);
@@ -265,7 +265,7 @@ export function AuthScreen() {
     try {
       const user = await completeSignUp(password, name.trim());
       setPendingProfile({ id: user.id, name: user.name, email: user.email });
-      setEvStep('count'); setEvCount(1); setEvCurrentIdx(0); setEvSelections([]); setEvActiveBrand(null);
+      setEvStep('count'); setEvCount(0); setEvCurrentIdx(0); setEvSelections([]); setEvActiveBrand(null);
       setStep(2);
     } catch (e: any) {
       setOnboardingActive(false);
@@ -331,7 +331,7 @@ export function AuthScreen() {
       <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <View style={a.logoWrap}>
-            <View style={a.logoIcon}><MaterialCommunityIcons name="car-electric" size={32} color={C.accent} /></View>
+            <View style={a.logoIcon}><MaterialCommunityIcons name="car-electric" size={32} color={C.accentFg} /></View>
             <Text style={a.logoTitle}>Your EV Fleet</Text>
             <Text style={a.logoSub}>Let's set up your electric vehicle profile</Text>
           </View>
@@ -377,7 +377,7 @@ export function AuthScreen() {
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <BackRow onPress={goBackInEv} label={evCurrentIdx === 0 ? 'Back' : `Vehicle ${evCurrentIdx} of ${evCount}`} />
           <View style={a.logoWrap}>
-            <View style={a.logoIcon}><MaterialCommunityIcons name="car-electric" size={32} color={C.accent} /></View>
+            <View style={a.logoIcon}><MaterialCommunityIcons name="car-electric" size={32} color={C.accentFg} /></View>
             <Text style={a.logoTitle}>Select EV Brand</Text>
             <Text style={a.logoSub}>Vehicle {evCurrentIdx + 1} of {evCount}</Text>
           </View>
@@ -401,11 +401,7 @@ export function AuthScreen() {
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <BackRow onPress={goBackInEv} label={evActiveBrand.make} />
           <View style={a.logoWrap}>
-            <View style={[a.logoIcon, { backgroundColor: evActiveBrand.color + '22', borderColor: evActiveBrand.color + '44' }]}>
-              <Text style={{ fontSize: 18, fontWeight: '900', color: evActiveBrand.color }}>
-                {evActiveBrand.make.slice(0, 3).toUpperCase()}
-              </Text>
-            </View>
+            <BrandLogo make={evActiveBrand.make} color={evActiveBrand.color} logoUrl={evActiveBrand.logoUrl} size={72} />
             <Text style={a.logoTitle}>{evActiveBrand.make}</Text>
             <Text style={a.logoSub}>Vehicle {evCurrentIdx + 1} of {evCount} · Select a model</Text>
           </View>
@@ -430,7 +426,7 @@ export function AuthScreen() {
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <BackRow onPress={goBackInEv} />
           <View style={a.logoWrap}>
-            <View style={a.logoIcon}><MaterialCommunityIcons name="car-electric" size={32} color={C.accent} /></View>
+            <View style={a.logoIcon}><MaterialCommunityIcons name="car-electric" size={32} color={C.accentFg} /></View>
             <Text style={a.logoTitle}>Your EV Fleet</Text>
             <Text style={a.logoSub}>{evSelections.length} vehicle{evSelections.length !== 1 ? 's' : ''} selected</Text>
           </View>
@@ -439,18 +435,16 @@ export function AuthScreen() {
             <Text style={a.cardSub}>These will be saved to your profile</Text>
             {evSelections.map((ev, i) => {
               const batt = onboardingBatteries[i] ?? 80;
-              const battColor = batt > 20 ? C.accent : C.red;
+              const battColor = batt > 20 ? C.accentFg : C.red;
               return (
                 <View key={i} style={a.evCarCard}>
                   <View style={a.evCarTop}>
-                    <View style={[a.brandDot, { backgroundColor: ev.brandColor + '33', borderColor: ev.brandColor + '55', width: 44, height: 44, borderRadius: 12 }]}>
-                      <Text style={[a.brandInitial, { color: ev.brandColor }]}>{ev.make.slice(0, 3).toUpperCase()}</Text>
-                    </View>
+                    <BrandLogo make={ev.make} color={ev.brandColor} logoUrl={ev.logoUrl} size={44} />
                     <View style={{ flex: 1 }}>
                       <Text style={a.evCarName}>{ev.make} {ev.model}</Text>
                       <Text style={a.evCarMeta}>{ev.spec.batteryKwh} kWh · {ev.spec.rangeKm} km range · {ev.spec.maxChargeKw} kW</Text>
                     </View>
-                    <MaterialCommunityIcons name="check-circle" size={16} color={C.accent} />
+                    <MaterialCommunityIcons name="check-circle" size={16} color={C.accentFg} />
                   </View>
                   <View style={a.evBattRow}>
                     <MaterialCommunityIcons name="battery-charging" size={14} color={battColor} />
@@ -499,7 +493,7 @@ export function AuthScreen() {
             {resetSent ? (
               <>
                 <View style={a.iconCircle}>
-                  <MaterialCommunityIcons name="email-check" size={28} color={C.accent} />
+                  <MaterialCommunityIcons name="email-check" size={28} color={C.accentFg} />
                 </View>
                 <Text style={a.cardTitle}>Check your email</Text>
                 <Text style={a.cardSub}>
@@ -685,7 +679,7 @@ export function AuthScreen() {
         {FEATURES.map((f, i) => (
           <View key={i} style={a.featureRow}>
             <View style={a.featureIconWrap}>
-              <MaterialCommunityIcons name={f.icon} size={20} color={C.accent} />
+              <MaterialCommunityIcons name={f.icon} size={20} color={C.accentFg} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={a.featureTitle}>{f.title}</Text>
@@ -711,7 +705,7 @@ export function AuthScreen() {
           onPress={() => { setMode('login'); setError(''); }}
           activeOpacity={0.85}
         >
-          <MaterialCommunityIcons name="login" size={18} color={C.accent} />
+          <MaterialCommunityIcons name="login" size={18} color={C.accentFg} />
           <Text style={a.outlineBtnTxt}>Sign In</Text>
         </TouchableOpacity>
 
@@ -775,7 +769,7 @@ function makeStyles(C: ColorSet) {
     featureIconWrap: {
       width: 40, height: 40, borderRadius: 12,
       backgroundColor: C.accent + '18',
-      borderWidth: 1, borderColor: C.accent + '30',
+      borderWidth: 1, borderColor: C.accentFg + '30',
       alignItems: 'center', justifyContent: 'center',
       flexShrink: 0,
     },
@@ -787,8 +781,8 @@ function makeStyles(C: ColorSet) {
     // ── Shared form screens ───────────────────────────────────────────────
     scroll: { flexGrow: 1, padding: 24, gap: 24, paddingTop: 48 },
 
-    logoWrap:  { alignItems: 'center', gap: 8 },
-    logoIcon:  { width: 72, height: 72, borderRadius: 22, overflow: 'hidden' },
+    logoWrap:  { alignItems: 'center', gap: 8, paddingTop: 16 },
+    logoIcon:  { width: 72, height: 72, borderRadius: 22, backgroundColor: C.accentDim, borderWidth: 1, borderColor: C.accentMuted, alignItems: 'center', justifyContent: 'center' },
     logoTitle: { fontSize: 26, fontWeight: '800', color: C.text },
     logoSub:   { fontSize: 14, color: C.textMuted, textAlign: 'center' },
 
@@ -805,9 +799,9 @@ function makeStyles(C: ColorSet) {
     outlineBtn: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
       gap: 8, borderRadius: 14, height: 52,
-      borderWidth: 1.5, borderColor: C.accent,
+      borderWidth: 1.5, borderColor: C.accentFg,
     },
-    outlineBtnTxt: { fontSize: 15, fontWeight: '700', color: C.accent },
+    outlineBtnTxt: { fontSize: 15, fontWeight: '700', color: C.accentFg },
     btnDisabled: { opacity: 0.5 },
 
     // ── Inputs ────────────────────────────────────────────────────────────
@@ -823,8 +817,8 @@ function makeStyles(C: ColorSet) {
     otpRow:       { flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingVertical: 4 },
     otpHidden:    { position: 'absolute', opacity: 0, width: 0, height: 0 },
     otpBox:       { flex: 1, height: 56, borderRadius: 12, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
-    otpBoxCursor: { borderColor: C.accent, backgroundColor: C.accentDim },
-    otpBoxFilled: { borderColor: C.accent + '80' },
+    otpBoxCursor: { borderColor: C.accentFg, backgroundColor: C.accentDim },
+    otpBoxFilled: { borderColor: C.accentFg + '80' },
     otpChar:      { fontSize: 22, fontWeight: '800', color: C.text },
 
     sentTo: { fontSize: 13, color: C.textMuted },
@@ -833,8 +827,8 @@ function makeStyles(C: ColorSet) {
     backRow:    { flexDirection: 'row', alignItems: 'center', gap: 6 },
     backTxt:    { fontSize: 14, color: C.textMuted },
     forgotLink: { alignSelf: 'flex-end', marginTop: -4 },
-    forgotTxt:  { fontSize: 12, color: C.accent, fontWeight: '600' },
-    linkTxt:    { textAlign: 'center', fontSize: 13, color: C.accent, fontWeight: '600', paddingTop: 4 },
+    forgotTxt:  { fontSize: 12, color: C.accentFg, fontWeight: '600' },
+    linkTxt:    { textAlign: 'center', fontSize: 13, color: C.accentFg, fontWeight: '600', paddingTop: 4 },
     footer:     { fontSize: 11, color: C.textMuted, textAlign: 'center' },
     iconCircle: {
       width: 56, height: 56, borderRadius: 16,

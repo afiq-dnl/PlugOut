@@ -44,7 +44,7 @@ export function ResetPasswordScreen({ onDone }: Props) {
       <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
 
         <View style={s.logoWrap}>
-          <View style={s.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.accent} /></View>
+          <View style={s.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.accentFg} /></View>
           <Text style={s.logoTitle}>PlugOut</Text>
           <Text style={s.logoSub}>Malaysia's EV companion</Text>
         </View>
@@ -53,7 +53,7 @@ export function ResetPasswordScreen({ onDone }: Props) {
           {done ? (
             <>
               <View style={s.successIcon}>
-                <MaterialCommunityIcons name="check-circle" size={28} color={C.accent} />
+                <MaterialCommunityIcons name="check-circle" size={28} color={C.accentFg} />
               </View>
               <Text style={s.cardTitle}>Password updated</Text>
               <Text style={s.cardSub}>Your password has been changed. You can now sign in with your new password.</Text>

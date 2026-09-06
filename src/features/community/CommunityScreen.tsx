@@ -53,7 +53,7 @@ function ThreadCard({ t }: { t: ForumThread }) {
       <Text style={tc.preview} numberOfLines={2}>{t.content}</Text>
       <View style={tc.footer}>
         <View style={tc.stat}>
-          <MaterialCommunityIcons name="arrow-up" size={12} color={C.accent} />
+          <MaterialCommunityIcons name="arrow-up" size={12} color={C.accentFg} />
           <Text style={tc.statTxt}>{t.upvotes}</Text>
         </View>
         <View style={tc.stat}>
@@ -70,7 +70,7 @@ function makeThreadStyles(C: ColorSet) {
     card:       { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14, marginBottom: 10 },
     top:        { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
     avatar:     { width: 34, height: 34, borderRadius: 17, backgroundColor: C.accent + '22', alignItems: 'center', justifyContent: 'center' },
-    avatarTxt:  { fontSize: 14, fontWeight: '700', color: C.accent },
+    avatarTxt:  { fontSize: 14, fontWeight: '700', color: C.accentFg },
     author:     { fontSize: 13, fontWeight: '700', color: C.text },
     time:       { fontSize: 11, color: C.textMuted, marginTop: 1 },
     vehiclePill:{ backgroundColor: C.blue + '22', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
@@ -85,12 +85,53 @@ function makeThreadStyles(C: ColorSet) {
 
 // ─── EmptyState ───────────────────────────────────────────────────────────────
 
-function EmptyState({ icon, msg }: { icon: React.ComponentProps<typeof MaterialCommunityIcons>['name']; msg: string }) {
+function EmptyState({
+  title,
+  subtitle,
+  onPost,
+  offline,
+}: {
+  title: string;
+  subtitle: string;
+  onPost?: () => void;
+  offline?: boolean;
+}) {
   const C = useThemeColors();
   return (
-    <View style={{ alignItems: 'center', paddingVertical: 48, gap: 12 }}>
-      <MaterialCommunityIcons name={icon} size={36} color={C.textMuted} />
-      <Text style={{ fontSize: 14, color: C.textMuted }}>{msg}</Text>
+    <View style={{ alignItems: 'center', paddingVertical: 56, paddingHorizontal: 32, gap: 0 }}>
+      {/* Bolt ring */}
+      <View style={{
+        width: 64, height: 64, borderRadius: 32,
+        borderWidth: 1.5, borderColor: offline ? C.border : C.accent + '55',
+        alignItems: 'center', justifyContent: 'center',
+        marginBottom: 16,
+      }}>
+        <MaterialCommunityIcons
+          name={offline ? 'wifi-off' : 'lightning-bolt'}
+          size={28}
+          color={offline ? C.textMuted : C.accentFg}
+        />
+      </View>
+      <Text style={{ fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 8, textAlign: 'center' }}>
+        {title}
+      </Text>
+      <Text style={{ fontSize: 13, color: C.textMuted, textAlign: 'center', lineHeight: 20, marginBottom: onPost ? 24 : 0 }}>
+        {subtitle}
+      </Text>
+      {onPost && (
+        <TouchableOpacity
+          onPress={onPost}
+          activeOpacity={0.8}
+          style={{
+            backgroundColor: C.accent,
+            paddingHorizontal: 22,
+            paddingVertical: 11,
+            borderRadius: 12,
+          }}
+        >
+          <Text style={{ fontSize: 14, fontWeight: '700', color: C.onAccent }}>+ New Thread</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 }
@@ -225,7 +266,7 @@ export function CommunityScreen() {
             <Text style={cm.title}>New Post</Text>
             <TouchableOpacity onPress={handlePost} disabled={posting || !postTitle.trim() || !postBody.trim()}>
               {posting
-                ? <ActivityIndicator color={C.accent} />
+                ? <ActivityIndicator color={C.accentFg} />
                 : <Text style={[cm.post, (!postTitle.trim() || !postBody.trim()) && { opacity: 0.4 }]}>Post</Text>
               }
             </TouchableOpacity>
@@ -274,10 +315,10 @@ export function CommunityScreen() {
             {/* Media toolbar */}
             <View style={cm.toolbar}>
               <TouchableOpacity style={cm.toolBtn} onPress={pickImages} disabled={media.length >= 4}>
-                <MaterialCommunityIcons name="image" size={20} color={media.length >= 4 ? C.textMuted : C.accent} />
+                <MaterialCommunityIcons name="image" size={20} color={media.length >= 4 ? C.textMuted : C.accentFg} />
               </TouchableOpacity>
               <TouchableOpacity style={cm.toolBtn} onPress={pickVideo} disabled={media.length >= 4}>
-                <MaterialCommunityIcons name="video" size={20} color={media.length >= 4 ? C.textMuted : C.accent} />
+                <MaterialCommunityIcons name="video" size={20} color={media.length >= 4 ? C.textMuted : C.accentFg} />
               </TouchableOpacity>
             </View>
 
@@ -326,7 +367,11 @@ export function CommunityScreen() {
         {activeTab === 'All' && (
           <>
             {allThreads.length === 0 && !loadError && (
-              <EmptyState icon="message-outline" msg="No discussions yet. Be the first to start one!" />
+              <EmptyState
+                title="Start the conversation"
+                subtitle="No threads yet. Be the first Malaysian EV owner to post."
+                onPost={() => setComposeOpen(true)}
+              />
             )}
             {topThread && (
               <View style={s.section}>
@@ -353,10 +398,12 @@ export function CommunityScreen() {
             <Text style={s.sectionTitle}>{discThreads.length} Discussions</Text>
             {discThreads.length === 0 ? (
               <EmptyState
-                icon="message-outline"
-                msg={loadError && isConnected === false
-                  ? 'Discussions unavailable offline.'
-                  : 'No discussions yet. Start one!'}
+                title={loadError && isConnected === false ? 'You're offline' : 'No discussions yet'}
+                subtitle={loadError && isConnected === false
+                  ? 'Discussions are unavailable without a connection.'
+                  : 'Be the first to post in this category.'}
+                offline={loadError && isConnected === false}
+                onPost={loadError && isConnected === false ? undefined : () => setComposeOpen(true)}
               />
             ) : (
               discThreads.map(t => <ThreadCard key={t.id} t={t} />)
@@ -399,7 +446,7 @@ function makeScreenStyles(C: ColorSet) {
     section:     { marginBottom: 20 },
     sectionRow:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
     sectionTitle:{ fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 12 },
-    seeAll:      { fontSize: 13, color: C.accent, fontWeight: '600' },
+    seeAll:      { fontSize: 13, color: C.accentFg, fontWeight: '600' },
 
     offlineBox:  { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.yellow + '18', borderRadius: 10, borderWidth: 1, borderColor: C.yellow + '40', padding: 12, marginBottom: 8 },
     offlineTxt:  { flex: 1, fontSize: 13, color: C.yellow, lineHeight: 18 },
@@ -428,7 +475,7 @@ function makeComposeStyles(C: ColorSet) {
     header:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderBottomWidth: 1, borderBottomColor: C.border },
     cancel:     { fontSize: 15, color: C.textSub },
     title:      { fontSize: 16, fontWeight: '700', color: C.text },
-    post:       { fontSize: 15, fontWeight: '700', color: C.accent },
+    post:       { fontSize: 15, fontWeight: '700', color: C.accentFg },
     scroll:     { flex: 1 },
     content:    { padding: 16 },
     titleInput: { fontSize: 17, fontWeight: '600', color: C.text, borderBottomWidth: 1, borderBottomColor: C.border, paddingVertical: 12, marginBottom: 12 },

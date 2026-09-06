@@ -49,14 +49,14 @@ export function Button({
     gap: S.sm,
     opacity: isDisabled ? 0.45 : 1,
     ...(variant === 'primary' && { backgroundColor: C.accent }),
-    ...(variant === 'secondary' && { borderWidth: 1.5, borderColor: C.accent }),
+    ...(variant === 'secondary' && { borderWidth: 1.5, borderColor: C.accentFg }),
     ...(variant === 'ghost' && {}),
     ...style,
   };
 
   const textColor =
     variant === 'primary'   ? C.onAccent :
-    variant === 'secondary' ? C.accent   : C.accent;
+    variant === 'secondary' ? C.accentFg   : C.accentFg;
 
   return (
     <TouchableOpacity

@@ -4,9 +4,10 @@ export type ColorSet = {
   card:         string;
   card2:        string;
   border:       string;
-  accent:       string;  // primary brand accent — #C1FF72 lime green
+  accent:       string;  // primary brand accent — #C1FF72 lime green (fills/backgrounds only)
+  accentFg:     string;  // accent as foreground — lime in dark, black in light (text, borders, icons)
   accentDim:    string;  // accent at ~10% opacity (active tab bg pill)
-  accentMuted:  string;  // accent at ~18% opacity (faint tint bg)
+  accentMuted:  string;  // accent at ~18% opacity (faint tint bg / icon box bg)
   deepSpark:    string;  // accent at ~5% opacity (page-level tint)
   charcoal:     string;  // near-black surface / elevated bg
   mistGrey:     string;  // mid-grey for icons, dividers
@@ -27,6 +28,7 @@ export const DARK: ColorSet = {
   card2:       '#222222',
   border:      '#2C2C2C',
   accent:      '#C1FF72',
+  accentFg:    '#C1FF72',
   accentDim:   '#C1FF721A',
   accentMuted: '#C1FF7230',
   deepSpark:   '#C1FF720D',
@@ -49,8 +51,9 @@ export const LIGHT: ColorSet = {
   card2:       '#F8F8F8',
   border:      '#E5E5E5',
   accent:      '#C1FF72',
-  accentDim:   '#C1FF7230',
-  accentMuted: '#C1FF7218',
+  accentFg:    '#111111',
+  accentDim:   '#EBEBEB',
+  accentMuted: '#F0F0F0',
   deepSpark:   '#C1FF720D',
   charcoal:    '#1A1A1A',
   mistGrey:    '#8A8A8A',

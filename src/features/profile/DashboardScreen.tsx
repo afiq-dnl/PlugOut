@@ -6,7 +6,8 @@ import {
 } from 'react-native';
 import Slider from '@react-native-community/slider';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useStore } from '../../core/store';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
 import { ConnectorType, EVVehicle } from '../../core/types';
@@ -23,6 +24,7 @@ import { S, R } from '../../theme/spacing';
 import type { ColorSet } from '../../theme/themes';
 import type { AppTab } from '../../navigation/AppNavigator';
 import { TERMS_AND_CONDITIONS } from '../../core/constants/termsAndConditions';
+import { updateProfileName, updateEmail, requestPasswordReset } from '../../core/services/authService';
 
 // ─── Vehicle picker modal ─────────────────────────────────────────────────────
 
@@ -154,7 +156,7 @@ function VehicleModal({ visible, onClose, onSave, initialBatteryPct }: VehicleMo
                   <Text style={m.modelMeta}>{mdl.year} · {mdl.batteryKwh} kWh · {mdl.rangeKm} km range</Text>
                 </View>
                 <View style={m.modelBadge}>
-                  <MaterialCommunityIcons name="lightning-bolt" size={11} color={C.accent} />
+                  <MaterialCommunityIcons name="lightning-bolt" size={11} color={C.accentFg} />
                   <Text style={m.modelBadgeTxt}>{mdl.maxChargeKw} kW</Text>
                 </View>
                 <MaterialCommunityIcons name="chevron-right" size={16} color={C.textMuted} style={{ marginLeft: 8 }} />
@@ -272,7 +274,7 @@ function makeModalStyles(C: ColorSet) {
     modelName:  { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 3 },
     modelMeta:  { fontSize: 12, color: C.textMuted },
     modelBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: C.accentDim, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
-    modelBadgeTxt:{ fontSize: 11, fontWeight: '700', color: C.accent },
+    modelBadgeTxt:{ fontSize: 11, fontWeight: '700', color: C.accentFg },
 
     detailsContent: { padding: 16, gap: 12 },
     summaryChip:    { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 10 },
@@ -320,7 +322,7 @@ function BatterySheet({
   if (!vehicle) return null;
 
   const rangeKm = Math.round(vehicle.rangeKm * pct / 100);
-  const barColor = pct > 20 ? C.accent : C.red;
+  const barColor = pct > 20 ? C.accentFg : C.red;
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -408,13 +410,13 @@ function FleetRow({
   onRemove: () => void;
   C: ColorSet;
 }) {
-  const barColor = battPct > 20 ? C.accent : C.red;
+  const barColor = battPct > 20 ? C.accentFg : C.red;
   const nameColor = isActive ? C.text : C.textMuted;
   const battColor = isActive ? C.textMuted : C.textMuted + '88';
 
   return (
     <TouchableOpacity
-      style={[fr.row, { backgroundColor: C.card, borderColor: isActive ? C.accent : C.border }]}
+      style={[fr.row, { backgroundColor: C.card, borderColor: isActive ? C.accentFg : C.border }]}
       onPress={onSetActive}
       activeOpacity={0.8}
     >
@@ -422,7 +424,7 @@ function FleetRow({
       <MaterialCommunityIcons
         name={isActive ? 'check-circle' : 'circle-outline'}
         size={20}
-        color={isActive ? C.accent : C.textMuted + '66'}
+        color={isActive ? C.accentFg : C.textMuted + '66'}
       />
 
       {(() => {
@@ -430,7 +432,7 @@ function FleetRow({
         return (
           <BrandLogo
             make={v.make}
-            color={brand?.color ?? C.accent}
+            color={brand?.color ?? C.accentFg}
             logoUrl={brand?.logoUrl}
             size={38}
           />
@@ -448,7 +450,7 @@ function FleetRow({
       </View>
 
       <TouchableOpacity style={[fr.iconBtn, { backgroundColor: isActive ? C.accentDim : C.surface }]} onPress={onEditBattery} hitSlop={8}>
-        <MaterialCommunityIcons name="battery-charging" size={15} color={isActive ? C.accent : C.textMuted} />
+        <MaterialCommunityIcons name="battery-charging" size={15} color={isActive ? C.accentFg : C.textMuted} />
       </TouchableOpacity>
       <TouchableOpacity style={[fr.iconBtn, { backgroundColor: C.surface }]} onPress={onRemove} hitSlop={8}>
         <MaterialCommunityIcons name="trash-can-outline" size={15} color={C.textMuted} />
@@ -502,8 +504,10 @@ type ProfileTab = 'profile' | 'analytics';
 export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => void }) {
   const C = useThemeColors();
   const s = React.useMemo(() => makeDashStyles(C), [C]);
+  const insets = useSafeAreaInsets();
 
   const profile              = useStore(st => st.profile);
+  const setProfile           = useStore(st => st.setProfile);
   const signOut              = useStore(st => st.signOut);
   const deleteAccount        = useStore(st => st.deleteAccount);
   const clearLocalData       = useStore(st => st.clearLocalData);
@@ -533,6 +537,12 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
   const [profileTab,          setProfileTab]          = useState<ProfileTab>('profile');
   const [notifVisible,        setNotifVisible]        = useState(false);
   const [tcVisible,           setTcVisible]           = useState(false);
+  const [editProfileVisible,  setEditProfileVisible]  = useState(false);
+  const [editName,            setEditName]            = useState('');
+  const [editEmail,           setEditEmail]           = useState('');
+  const [editSaving,          setEditSaving]          = useState(false);
+  const [editMsg,             setEditMsg]             = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [pwResetSent,         setPwResetSent]         = useState(false);
 
   // Vehicle dashboard (moved from Home tab)
   const effectiveBatteryPct = vehicle
@@ -740,12 +750,15 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
           <View style={s.vehicleCard}>
             <View style={s.vehicleHero}>
               <CarImage make={vehicle.make} model={vehicle.model} style={StyleSheet.absoluteFill} />
-              <View style={s.heroOverlay}>
+              <LinearGradient
+                colors={['transparent', 'rgba(0,0,0,0.75)']}
+                style={s.heroOverlay}
+              >
                 <Text style={s.vehicleName} numberOfLines={1}>
                   {vehicle.color ? `${vehicle.color} ` : ''}{vehicle.make} {vehicle.model}
                 </Text>
                 <Text style={s.vehicleYear}>{vehicle.year}</Text>
-              </View>
+              </LinearGradient>
             </View>
             <View style={s.vehicleBody}>
               <View style={s.battRow}>
@@ -755,7 +768,7 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
               <View style={s.bar}>
                 <View style={[s.barFill, {
                   width: `${effectiveBatteryPct}%` as any,
-                  backgroundColor: effectiveBatteryPct > 20 ? C.accent : C.red,
+                  backgroundColor: effectiveBatteryPct > 20 ? C.accentFg : C.red,
                 }]} />
               </View>
               <View style={s.rangeRow}>
@@ -774,7 +787,7 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
                 const totalKwh = sessions.reduce((sum, s) => sum + s.kwhAdded, 0);
                 const totalKwhVal = sessions.length > 0 ? `${totalKwh.toFixed(1)} kWh` : '—';
                 return [
-                  { label: 'Last charged',    icon: 'lightning-bolt'  as const, color: C.accent,    val: lastChargedVal },
+                  { label: 'Last charged',    icon: 'lightning-bolt'  as const, color: C.accentFg,    val: lastChargedVal },
                   { label: 'Total sessions',  icon: 'counter'                  as const, color: C.textMuted, val: sessions.length > 0 ? `${sessions.length} charges` : '—' },
                   { label: 'Total kWh',       icon: 'battery-charging-outline' as const, color: C.textMuted, val: totalKwhVal },
                 ];
@@ -803,9 +816,9 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
         {/* Quick actions */}
         <View style={s.quickRow}>
           {[
-            { label: 'Find Charger', icon: 'lightning-bolt',  color: C.accent, onPress: handleFindCharger },
-            { label: 'Log Session',  icon: 'plus-circle',     color: C.blue,   onPress: () => setManualLogVisible(true) },
-            { label: 'Analytics',    icon: 'chart-bar',       color: '#A78BFA', onPress: () => setProfileTab('analytics') },
+            { label: 'Find Charger', icon: 'lightning-bolt',  color: C.accentFg, onPress: handleFindCharger },
+            { label: 'Log Session',  icon: 'plus-circle',     color: C.accentFg, onPress: () => setManualLogVisible(true) },
+            { label: 'Analytics',    icon: 'chart-bar',       color: C.accentFg, onPress: () => setProfileTab('analytics') },
           ].map(a => (
             <TouchableOpacity key={a.label} style={s.quickItem} onPress={a.onPress} activeOpacity={0.75}>
               <View style={[s.quickIcon, { backgroundColor: a.color + '1A', borderColor: a.color + '40' }]}>
@@ -816,30 +829,17 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
           ))}
         </View>
 
-        {/* Profile card */}
-        <View style={s.profileCard}>
-          <View style={s.avatar}><Text style={s.avatarText}>{initials}</Text></View>
-          <View style={{ flex: 1 }}>
-            <Text style={s.profileName}>{profile?.name}</Text>
-            <Text style={s.profileEmail}>{profile?.email}</Text>
-            <Text style={s.profileJoined}>Member since {joinedDate}</Text>
-          </View>
-          <TouchableOpacity style={s.signOutBtn} onPress={handleSignOut}>
-            <MaterialCommunityIcons name="logout" size={15} color={C.red} />
-          </TouchableOpacity>
-        </View>
-
         {/* Fleet section */}
         <View style={s.fleetHeader}>
           <Text style={s.sectionTitle}>My Fleet</Text>
           <TouchableOpacity style={[s.addVehicleBtn, { backgroundColor: C.accentDim }]} onPress={() => setVehicleModalVisible(true)} activeOpacity={0.75}>
-            <MaterialCommunityIcons name="plus" size={14} color={C.accent} />
-            <Text style={[s.addVehicleTxt, { color: C.accent }]}>Add</Text>
+            <MaterialCommunityIcons name="plus" size={14} color={C.accentFg} />
+            <Text style={[s.addVehicleTxt, { color: C.accentFg }]}>Add</Text>
           </TouchableOpacity>
         </View>
         {fleet.length === 0 ? (
           <TouchableOpacity style={s.noVehicleCard} onPress={() => setVehicleModalVisible(true)} activeOpacity={0.75}>
-            <MaterialCommunityIcons name="plus-circle" size={18} color={C.accent} />
+            <MaterialCommunityIcons name="plus-circle" size={18} color={C.accentFg} />
             <Text style={s.noVehicleText}>Add your first vehicle</Text>
             <MaterialCommunityIcons name="chevron-right" size={16} color={C.textMuted} style={{ marginLeft: 'auto' }} />
           </TouchableOpacity>
@@ -862,7 +862,7 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
         <Text style={[s.sectionTitle, { marginTop: 8, marginBottom: 12 }]}>Lifetime Stats</Text>
         <View style={s.statsGrid}>
           {[
-            { icon: 'lightning-bolt',   label: undefined,   color: C.accent,   val: sessions.length > 0 ? totalKwh.toFixed(1)          : '—', unit: 'kWh charged' },
+            { icon: 'lightning-bolt',   label: undefined,   color: C.accentFg,   val: sessions.length > 0 ? totalKwh.toFixed(1)          : '—', unit: 'kWh charged' },
             { icon: undefined, label: 'RM',      color: C.blue,    val: sessions.length > 0 ? `RM ${totalCost.toFixed(2)}`  : '—', unit: 'total spent' },
             { icon: 'clock', label: undefined,   color: C.yellow,  val: sessions.length > 0 ? String(sessions.length)       : '—', unit: 'sessions' },
             { icon: 'leaf',  label: undefined,   color: C.textSub, val: sessions.length > 0 ? `${co2Saved.toFixed(1)} kg`   : '—', unit: 'CO₂ saved' },
@@ -885,8 +885,8 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
             onPress={() => setManualLogVisible(true)}
             activeOpacity={0.75}
           >
-            <MaterialCommunityIcons name="plus" size={14} color={C.accent} />
-            <Text style={[s.addVehicleTxt, { color: C.accent }]}>Log Session</Text>
+            <MaterialCommunityIcons name="plus" size={14} color={C.accentFg} />
+            <Text style={[s.addVehicleTxt, { color: C.accentFg }]}>Log Session</Text>
           </TouchableOpacity>
         </View>
         {sessions.length === 0 ? (
@@ -899,7 +899,7 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
           sessions.map(sess => (
             <View key={sess.id} style={s.sessionCard}>
               <View style={s.sessionLeft}>
-                <View style={s.sessionIcon}><MaterialCommunityIcons name="lightning-bolt" size={14} color={C.accent} /></View>
+                <View style={s.sessionIcon}><MaterialCommunityIcons name="lightning-bolt" size={14} color={C.accentFg} /></View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.sessionName} numberOfLines={1}>{sess.chargerName}</Text>
                   <Text style={s.sessionDetail}>
@@ -948,7 +948,7 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
             {/* Location name */}
             <Text style={[s.manualLabel, { color: C.textMuted }]}>Location *</Text>
             <View style={[s.manualRow, { backgroundColor: C.surface, borderColor: C.border }]}>
-              <MaterialCommunityIcons name="map-marker" size={15} color={C.accent} />
+              <MaterialCommunityIcons name="map-marker" size={15} color={C.accentFg} />
               <TextInput
                 style={[s.manualInput, { color: C.text, flex: 1 }]}
                 placeholder="e.g. Home, Petronas NKVE, Shell Mid Valley"
@@ -978,10 +978,10 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
               {(['CCS', 'Type2', 'CHAdeMO'] as const).map(ct => (
                 <TouchableOpacity
                   key={ct}
-                  style={[s.connChip, { borderColor: manualConnector === ct ? C.accent : C.border, backgroundColor: manualConnector === ct ? C.accent + '22' : C.surface, flex: 1 }]}
+                  style={[s.connChip, { borderColor: manualConnector === ct ? C.accentFg : C.border, backgroundColor: manualConnector === ct ? C.accentFg + '22' : C.surface, flex: 1 }]}
                   onPress={() => setManualConnector(ct)}
                 >
-                  <Text style={[s.connChipTxt, { color: manualConnector === ct ? C.accent : C.textMuted }]}>{ct}</Text>
+                  <Text style={[s.connChipTxt, { color: manualConnector === ct ? C.accentFg : C.textMuted }]}>{ct}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -1054,6 +1054,21 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
               </TouchableOpacity>
             </View>
             <View style={s.settingsCard}>
+              <TouchableOpacity style={s.settingsRow} onPress={() => {
+                setEditName(profile?.name ?? '');
+                setEditEmail(profile?.email ?? '');
+                setEditMsg(null);
+                setPwResetSent(false);
+                setNotifVisible(false);
+                setTimeout(() => setEditProfileVisible(true), 300);
+              }} activeOpacity={0.7}>
+                <View style={s.settingsRowLeft}>
+                  <MaterialCommunityIcons name="account-edit-outline" size={16} color={C.textSub} />
+                  <Text style={s.settingsLabel}>Edit Profile</Text>
+                </View>
+                <MaterialCommunityIcons name="chevron-right" size={18} color={C.textMuted} />
+              </TouchableOpacity>
+              <View style={s.settingsDivider} />
               <View style={s.settingsRow}>
                 <View style={s.settingsRowLeft}>
                   <MaterialCommunityIcons name="moon-waning-crescent" size={16} color={C.textSub} />
@@ -1130,6 +1145,142 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
         </SafeAreaView>
       </Modal>
 
+      {/* Edit Profile modal */}
+      <Modal visible={editProfileVisible} animationType="slide" transparent={false} onRequestClose={() => setEditProfileVisible(false)}>
+        <View style={{ flex: 1, backgroundColor: C.bg }}>
+          {/* Header — paddingTop from insets.top so it clears notch/Dynamic Island on every device */}
+          <View style={{ paddingTop: insets.top, borderBottomWidth: 1, borderBottomColor: C.border }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 8 }}>
+              <TouchableOpacity
+                onPress={() => setEditProfileVisible(false)}
+                style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10 }}
+                activeOpacity={0.7}
+              >
+                <MaterialCommunityIcons name="arrow-left" size={22} color={C.text} />
+              </TouchableOpacity>
+              <Text style={{ ...T.labelLg, color: C.text }}>Edit Profile</Text>
+            </View>
+          </View>
+          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+            <ScrollView contentContainerStyle={{ padding: 20, gap: 20 }} keyboardShouldPersistTaps="handled">
+
+              {/* Avatar */}
+              <View style={{ alignItems: 'center', paddingVertical: 8 }}>
+                <View style={[s.avatar, { width: 72, height: 72, borderRadius: 36 }]}>
+                  <Text style={[s.avatarText, { fontSize: 26 }]}>{initials}</Text>
+                </View>
+                <Text style={{ ...T.label, color: C.textMuted, marginTop: 8 }}>{profile?.email}</Text>
+              </View>
+
+              {/* Name & Email fields */}
+              <View style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.border, overflow: 'hidden' }}>
+                <View style={{ padding: 16, gap: 4 }}>
+                  <Text style={{ fontSize: 11, fontWeight: '600', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 0.5 }}>Display Name</Text>
+                  <TextInput
+                    style={{ fontSize: 15, color: C.text, paddingVertical: 4 }}
+                    value={editName}
+                    onChangeText={setEditName}
+                    placeholder="Your name"
+                    placeholderTextColor={C.textMuted}
+                    autoCapitalize="words"
+                  />
+                </View>
+                <View style={{ height: 1, backgroundColor: C.border }} />
+                <View style={{ padding: 16, gap: 4 }}>
+                  <Text style={{ fontSize: 11, fontWeight: '600', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 0.5 }}>Email Address</Text>
+                  <TextInput
+                    style={{ fontSize: 15, color: C.text, paddingVertical: 4 }}
+                    value={editEmail}
+                    onChangeText={setEditEmail}
+                    placeholder="your@email.com"
+                    placeholderTextColor={C.textMuted}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                </View>
+              </View>
+
+              {/* Status message */}
+              {editMsg && (
+                <View style={{ backgroundColor: editMsg.type === 'ok' ? C.accentMuted : C.red + '18', borderRadius: 10, padding: 12, borderWidth: 1, borderColor: editMsg.type === 'ok' ? C.accentFg + '30' : C.red + '30' }}>
+                  <Text style={{ fontSize: 13, color: editMsg.type === 'ok' ? C.accentFg : C.red }}>{editMsg.text}</Text>
+                </View>
+              )}
+
+              {/* Save button */}
+              <TouchableOpacity
+                style={[{ backgroundColor: C.accent, borderRadius: 14, height: 50, alignItems: 'center', justifyContent: 'center' }, editSaving && { opacity: 0.6 }]}
+                onPress={async () => {
+                  if (!profile) return;
+                  const trimName  = editName.trim();
+                  const trimEmail = editEmail.trim().toLowerCase();
+                  if (!trimName)  { setEditMsg({ type: 'err', text: 'Name cannot be empty.' }); return; }
+                  if (!trimEmail) { setEditMsg({ type: 'err', text: 'Email cannot be empty.' }); return; }
+                  setEditSaving(true);
+                  setEditMsg(null);
+                  try {
+                    if (trimName !== profile.name) {
+                      await updateProfileName(profile.id!, trimName);
+                      setProfile({ ...profile, name: trimName });
+                    }
+                    if (trimEmail !== profile.email) {
+                      await updateEmail(trimEmail);
+                      setEditMsg({ type: 'ok', text: 'A confirmation link has been sent to ' + trimEmail + '. Check your inbox to complete the email change.' });
+                    } else {
+                      setEditMsg({ type: 'ok', text: 'Profile updated successfully.' });
+                    }
+                  } catch (e: any) {
+                    setEditMsg({ type: 'err', text: e?.message ?? 'Something went wrong. Please try again.' });
+                  } finally {
+                    setEditSaving(false);
+                  }
+                }}
+                disabled={editSaving}
+                activeOpacity={0.85}
+              >
+                {editSaving
+                  ? <ActivityIndicator color={C.onAccent} />
+                  : <Text style={{ fontSize: 15, fontWeight: '700', color: C.onAccent }}>Save Changes</Text>}
+              </TouchableOpacity>
+
+              {/* Reset Password */}
+              <View style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.border }}>
+                <TouchableOpacity
+                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16 }}
+                  onPress={async () => {
+                    if (!profile?.email) return;
+                    try {
+                      await requestPasswordReset(profile.email);
+                      setPwResetSent(true);
+                    } catch (e: any) {
+                      setEditMsg({ type: 'err', text: e?.message ?? 'Failed to send reset email.' });
+                    }
+                  }}
+                  activeOpacity={0.7}
+                  disabled={pwResetSent}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <MaterialCommunityIcons name="lock-reset" size={20} color={pwResetSent ? C.textMuted : C.textSub} />
+                    <View>
+                      <Text style={{ fontSize: 15, fontWeight: '600', color: pwResetSent ? C.textMuted : C.text }}>
+                        {pwResetSent ? 'Reset email sent' : 'Reset Password'}
+                      </Text>
+                      <Text style={{ fontSize: 12, color: C.textMuted, marginTop: 1 }}>
+                        {pwResetSent ? 'Check your inbox for the link' : 'Send a password reset link to your email'}
+                      </Text>
+                    </View>
+                  </View>
+                  {!pwResetSent && <MaterialCommunityIcons name="chevron-right" size={18} color={C.textMuted} />}
+                  {pwResetSent && <MaterialCommunityIcons name="check-circle" size={18} color={C.accentFg} />}
+                </TouchableOpacity>
+              </View>
+
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </View>
+      </Modal>
+
     </SafeAreaView>
   );
 }
@@ -1151,7 +1302,7 @@ function makeDashStyles(C: ColorSet) {
     // ── Active vehicle card ──
     vehicleCard:  { backgroundColor: C.card, borderRadius: R.xl, marginBottom: S.lg, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
     vehicleHero:  { height: 140, position: 'relative', overflow: 'hidden', backgroundColor: C.surface },
-    heroOverlay:  { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', padding: S.md, paddingTop: S['3xl'], backgroundColor: 'rgba(10,10,10,0.5)' },
+    heroOverlay:  { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', padding: S.md, paddingTop: 48 },
     vehicleName:  { ...T.titleSm, color: '#fff' },
     vehicleYear:  { ...T.caption, color: 'rgba(255,255,255,0.72)' },
     vehicleBody:  { padding: S.md },
@@ -1239,7 +1390,7 @@ function makeDashStyles(C: ColorSet) {
     sessionIcon:   { width: 34, height: 34, borderRadius: 9, backgroundColor: C.accentDim, alignItems: 'center', justifyContent: 'center' },
     sessionName:   { fontSize: 13, fontWeight: '600', color: C.text, marginBottom: 2 },
     sessionDetail: { fontSize: 11, color: C.textMuted },
-    sessionCost:   { fontSize: 14, fontWeight: '700', color: C.accent },
+    sessionCost:   { fontSize: 14, fontWeight: '700', color: C.accentFg },
 
     // Manual log modal
     manualModal:    { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, padding: 20, paddingBottom: 36, gap: 12 },

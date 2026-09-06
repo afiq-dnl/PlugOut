@@ -1,6 +1,8 @@
 export const OPEN_CHARGE_MAP_API_KEY = process.env.EXPO_PUBLIC_OCM_API_KEY ?? '';
+export const GOOGLE_API_KEY = process.env.EXPO_PUBLIC_GOOGLE_DIRECTIONS_KEY ?? '';
 
 export const OCM_BASE_URL = 'https://api.openchargemap.io/v3';
+export const GOOGLE_PLACES_BASE_URL = 'https://maps.googleapis.com/maps/api/place';
 
 export const DEFAULT_REGION = {
   latitude: 3.1390,
@@ -25,14 +27,14 @@ export const STATUS_COLORS = {
   available: '#22c55e',
   occupied: '#f59e0b',
   offline: '#ef4444',
-  unknown: '#3b82f6',
+  unknown: '#6B7280',
 };
 
 export const PIN_COLORS: Record<string, string> = {
   available: '#22c55e',
   occupied: '#f59e0b',
   offline: '#ef4444',
-  unknown: '#3b82f6',
+  unknown: '#6B7280',
 };
 
 export const LOW_BATTERY_THRESHOLD = 20; // % — warn user below this

@@ -27,7 +27,7 @@ export function Input({
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(secureEntry ?? false);
 
-  const borderColor = error ? C.red : focused ? C.accent : C.border;
+  const borderColor = error ? C.red : focused ? C.accentFg : C.border;
 
   return (
     <View style={{ gap: S.xs }}>
@@ -51,7 +51,7 @@ export function Input({
           <MaterialCommunityIcons
             name={icon}
             size={18}
-            color={focused ? C.accent : C.textMuted}
+            color={focused ? C.accentFg : C.textMuted}
           />
         )}
 

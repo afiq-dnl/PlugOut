@@ -3,7 +3,12 @@ import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   TextInput, KeyboardAvoidingView, Platform, Animated,
   ActivityIndicator, Alert, Dimensions, Image, Keyboard,
+  RefreshControl,
 } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
+import { Skeleton } from '../../components/ui';
+import { T, FontFamily } from '../../theme/typography';
+import { S, R } from '../../theme/spacing';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useStore } from '../../core/store';
@@ -57,10 +62,10 @@ function makeAtomStyles(C: ColorSet) {
     repTag:           { backgroundColor: C.border, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 },
     repTagText:       { fontSize: 9, color: C.textMuted, fontWeight: '600' },
     upvote:           { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.surface, borderRadius: 8, borderWidth: 1, borderColor: C.border, paddingHorizontal: 10, paddingVertical: 6 },
-    upvoteVoted:      { backgroundColor: C.accent + '18', borderColor: C.accent + '40' },
+    upvoteVoted:      { backgroundColor: C.accent + '18', borderColor: C.accentFg + '40' },
     upvoteSmall:      { paddingHorizontal: 8, paddingVertical: 5 },
     upvoteCount:      { fontSize: 13, fontWeight: '700', color: C.textMuted },
-    upvoteCountVoted: { color: C.accent },
+    upvoteCountVoted: { color: C.accentFg },
     upvoteCountSmall: { fontSize: 11 },
   });
 }
@@ -69,7 +74,7 @@ function makeSharedCardStyles(C: ColorSet) {
   return StyleSheet.create({
     authorRow:  { flexDirection: 'row', alignItems: 'center', gap: 8 },
     avatar:     { width: 28, height: 28, borderRadius: 14, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
-    avatarText: { fontSize: 12, fontWeight: '700', color: C.accent },
+    avatarText: { fontSize: 12, fontWeight: '700', color: C.accentFg },
     authorName: { fontSize: 11, color: C.textSub, fontWeight: '600', marginBottom: 3 },
     tagRow:     { flexDirection: 'row', gap: 4, flexWrap: 'wrap' },
     statsRow:   { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -120,11 +125,11 @@ function makeComposeStyles(C: ColorSet) {
     postBtn:          { backgroundColor: C.surface, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 7, borderWidth: 1, borderColor: C.border },
     postBtnReady:     { backgroundColor: C.accent, borderColor: C.accent },
     postBtnText:      { fontSize: 14, fontWeight: '700', color: C.textMuted },
-    postBtnTextReady: { color: '#fff' },
+    postBtnTextReady: { color: C.onAccent },
     body:             { padding: 16, paddingBottom: 32 },
     composeRow:       { flexDirection: 'row', gap: 12 },
     avatar:           { width: 38, height: 38, borderRadius: 19, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-    avatarText:       { fontSize: 15, fontWeight: '700', color: C.accent },
+    avatarText:       { fontSize: 15, fontWeight: '700', color: C.accentFg },
     fields:           { flex: 1, gap: 12 },
     catSelector:      { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 9 },
     catSelectorText:  { fontSize: 13, fontWeight: '700' },
@@ -146,7 +151,7 @@ function makeComposeStyles(C: ColorSet) {
     toolbarBtn:       { padding: 4 },
     toolbarDivider:   { flex: 1 },
     charCount:        { fontSize: 11, color: C.textMuted },
-    imageCount:       { fontSize: 11, color: C.accent, fontWeight: '600' },
+    imageCount:       { fontSize: 11, color: C.accentFg, fontWeight: '600' },
   });
 }
 
@@ -181,8 +186,8 @@ function makeDetailStyles(C: ColorSet) {
     opTitle:           { fontSize: 17, fontWeight: '800', color: C.text, lineHeight: 24 },
     opContent:         { fontSize: 14, color: C.textSub, lineHeight: 22 },
     opFooter:          { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 4 },
-    statusSummary:     { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.accent + '10', borderRadius: 8, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: C.accent + '20' },
-    statusSummaryText: { fontSize: 12, color: C.accent },
+    statusSummary:     { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.accent + '10', borderRadius: 8, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: C.accentFg + '20' },
+    statusSummaryText: { fontSize: 12, color: C.accentFg },
     repliesHeader:     { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
     repliesCount:      { fontSize: 11, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 0.8 },
     noReplies:         { alignItems: 'center', paddingVertical: 32, gap: 10 },
@@ -203,10 +208,13 @@ function makeListStyles(C: ColorSet) {
     statText:    { fontSize: 10, color: C.textMuted, fontWeight: '600' },
     statDivider: { width: 1, height: 16, backgroundColor: C.border },
     sectionLabel:{ fontSize: 10, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8, marginTop: 4 },
-    empty:       { alignItems: 'center', paddingVertical: 60, gap: 10 },
-    emptyTitle:  { fontSize: 15, fontWeight: '700', color: C.textMuted },
-    emptyHint:   { fontSize: 12, color: C.textMuted, textAlign: 'center' },
-    fab:         { position: 'absolute', bottom: 16, right: 20, width: 58, height: 58, borderRadius: 29, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', shadowColor: C.accent, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.5, shadowRadius: 12, elevation: 10 },
+    empty:       { alignItems: 'center', paddingVertical: 60, paddingHorizontal: 32, gap: 12 },
+    emptyRing:   { width: 64, height: 64, borderRadius: 32, borderWidth: 1.5, borderColor: C.accent + '55', alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+    emptyTitle:  { fontSize: 17, fontWeight: '800', color: C.text, textAlign: 'center' },
+    emptyHint:   { fontSize: 13, color: C.textMuted, textAlign: 'center', lineHeight: 20 },
+    emptyBtn:    { backgroundColor: C.accent, paddingHorizontal: 22, paddingVertical: 11, borderRadius: 12, marginTop: 4 },
+    emptyBtnTxt: { fontSize: 14, fontWeight: '700', color: C.onAccent },
+    fab:         { position: 'absolute', bottom: 16, right: 20, width: 58, height: 58, borderRadius: 29, backgroundColor: C.charcoal, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.35, shadowRadius: 10, elevation: 10 },
   });
 }
 
@@ -239,7 +247,7 @@ function UpvoteButton({ count, voted, onPress, small }: { count: number; voted: 
   const atom = React.useMemo(() => makeAtomStyles(C), [C]);
   return (
     <TouchableOpacity style={[atom.upvote, voted && atom.upvoteVoted, small && atom.upvoteSmall]} onPress={onPress} activeOpacity={0.75}>
-      <MaterialCommunityIcons name="arrow-up" size={small ? 12 : 14} color={voted ? C.accent : C.textMuted} />
+      <MaterialCommunityIcons name="arrow-up" size={small ? 12 : 14} color={voted ? C.accentFg : C.textMuted} />
       <Text style={[atom.upvoteCount, voted && atom.upvoteCountVoted, small && atom.upvoteCountSmall]}>{count}</Text>
     </TouchableOpacity>
   );
@@ -400,7 +408,7 @@ function ComposeScreen({ onClose, onSubmit }: {
       const IP = require('expo-image-picker');
       if (!await requestPerm()) return;
       const result = await IP.launchImageLibraryAsync({
-        mediaTypes: IP.MediaTypeOptions.Images,
+        mediaTypes: ['images'],
         allowsMultipleSelection: true,
         quality: 0.8,
         selectionLimit: 4 - mediaCount,
@@ -419,7 +427,7 @@ function ComposeScreen({ onClose, onSubmit }: {
       const IP = require('expo-image-picker');
       if (!await requestPerm()) return;
       const result = await IP.launchImageLibraryAsync({
-        mediaTypes: IP.MediaTypeOptions.Videos,
+        mediaTypes: ['videos'],
         allowsMultipleSelection: false,
         videoMaxDuration: 60,
       });
@@ -470,13 +478,13 @@ function ComposeScreen({ onClose, onSubmit }: {
 
             <View style={cs.fields}>
               <TouchableOpacity
-                style={[cs.catSelector, { borderColor: activeCat.color + '60' }]}
+                style={[cs.catSelector, { borderColor: C.accent + '60' }]}
                 onPress={() => setDropOpen((v) => !v)}
                 activeOpacity={0.8}
               >
-                <MaterialCommunityIcons name={activeCat.icon as any} size={13} color={activeCat.color} />
-                <Text style={[cs.catSelectorText, { color: activeCat.color }]}>{activeCat.label}</Text>
-                <MaterialCommunityIcons name={dropOpen ? 'chevron-up' : 'chevron-down'} size={13} color={activeCat.color} style={{ marginLeft: 'auto' }} />
+                <MaterialCommunityIcons name={activeCat.icon as any} size={13} color={C.accent} />
+                <Text style={[cs.catSelectorText, { color: C.text }]}>{activeCat.label}</Text>
+                <MaterialCommunityIcons name={dropOpen ? 'chevron-up' : 'chevron-down'} size={13} color={C.accent} style={{ marginLeft: 'auto' }} />
               </TouchableOpacity>
 
               {dropOpen && (
@@ -553,10 +561,10 @@ function ComposeScreen({ onClose, onSubmit }: {
 
         <View style={cs.toolbar}>
           <TouchableOpacity style={cs.toolbarBtn} onPress={pickImages} disabled={mediaCount >= 4} activeOpacity={0.75}>
-            <MaterialCommunityIcons name="image" size={20} color={mediaCount >= 4 ? C.textMuted : C.accent} />
+            <MaterialCommunityIcons name="image" size={20} color={mediaCount >= 4 ? C.textMuted : C.accentFg} />
           </TouchableOpacity>
           <TouchableOpacity style={cs.toolbarBtn} onPress={pickVideo} disabled={mediaCount >= 4} activeOpacity={0.75}>
-            <MaterialCommunityIcons name="video" size={20} color={mediaCount >= 4 ? C.textMuted : C.accent} />
+            <MaterialCommunityIcons name="video" size={20} color={mediaCount >= 4 ? C.textMuted : C.accentFg} />
           </TouchableOpacity>
           <View style={cs.toolbarDivider} />
           <Text style={cs.charCount}>{content.length > 0 ? `${content.length}/2000` : ''}</Text>
@@ -721,7 +729,7 @@ function ThreadDetailView({ threadId, userId, authorName, reputationTags, vehicl
 
       <View style={{ flex: 1, paddingBottom: keyboardHeight }}>
         {loading ? (
-          <View style={dv.loadingWrap}><ActivityIndicator color={C.accent} size="large" /></View>
+          <View style={dv.loadingWrap}><ActivityIndicator color={C.accentFg} size="large" /></View>
         ) : !thread ? (
           <View style={dv.loadingWrap}><Text style={{ color: C.textMuted }}>Thread not found</Text></View>
         ) : (
@@ -757,7 +765,7 @@ function ThreadDetailView({ threadId, userId, authorName, reputationTags, vehicl
 
               {thread.category === 'local_updates' && replies.some((r) => r.isStatusReport) && (
                 <View style={dv.statusSummary}>
-                  <MaterialCommunityIcons name="lightning-bolt" size={12} color={C.accent} />
+                  <MaterialCommunityIcons name="lightning-bolt" size={12} color={C.accentFg} />
                   <Text style={dv.statusSummaryText}>
                     {replies.filter((r) => r.isStatusReport).length} community status report{replies.filter((r) => r.isStatusReport).length !== 1 ? 's' : ''} below
                   </Text>
@@ -868,7 +876,7 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
       </View>
 
       {loading ? (
-        <View style={lv.loadingWrap}><ActivityIndicator color={C.accent} /></View>
+        <View style={lv.loadingWrap}><ActivityIndicator color={C.accentFg} /></View>
       ) : (
         <ScrollView
           style={{ flex: 1 }}
@@ -876,7 +884,7 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
           showsVerticalScrollIndicator={false}
         >
           <View style={lv.statsBar}>
-            <View style={lv.stat}><MaterialCommunityIcons name="account-group" size={12} color={C.accent} /><Text style={lv.statText}>{threads.length} threads</Text></View>
+            <View style={lv.stat}><MaterialCommunityIcons name="account-group" size={12} color={C.accentFg} /><Text style={lv.statText}>{threads.length} threads</Text></View>
             <View style={lv.statDivider} />
             <View style={lv.stat}><MaterialCommunityIcons name="lightning-bolt" size={12} color="#22c55e" /><Text style={lv.statText}>Malaysian EV Community</Text></View>
             <View style={lv.statDivider} />
@@ -899,22 +907,33 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
 
           {threads.length === 0 && (
             <View style={lv.empty}>
-              <MaterialCommunityIcons name="forum" size={36} color={C.border} />
-              <Text style={lv.emptyTitle}>No threads yet</Text>
-              <Text style={lv.emptyHint}>Be the first to post in this category</Text>
+              <View style={lv.emptyRing}>
+                <MaterialCommunityIcons name="lightning-bolt" size={28} color={C.accentFg} />
+              </View>
+              <Text style={lv.emptyTitle}>Start the conversation</Text>
+              <Text style={lv.emptyHint}>
+                {activeCategory === 'all'
+                  ? 'No threads yet. Be the first Malaysian EV owner to post.'
+                  : `No threads in this category yet. Open the discussion.`}
+              </Text>
+              <TouchableOpacity style={lv.emptyBtn} onPress={openCompose} activeOpacity={0.8}>
+                <Text style={lv.emptyBtnTxt}>+ New Thread</Text>
+              </TouchableOpacity>
             </View>
           )}
           <View style={{ height: 100 }} />
         </ScrollView>
       )}
 
-      <TouchableOpacity
-        style={[lv.fab, { bottom: 16 + insets.bottom }]}
-        onPress={openCompose}
-        activeOpacity={0.85}
-      >
-        <MaterialCommunityIcons name="pencil" size={22} color="#fff" />
-      </TouchableOpacity>
+      {threads.length > 0 && (
+        <TouchableOpacity
+          style={[lv.fab, { bottom: 16 + insets.bottom }]}
+          onPress={openCompose}
+          activeOpacity={0.85}
+        >
+          <MaterialCommunityIcons name="pencil" size={22} color={C.accent} />
+        </TouchableOpacity>
+      )}
 
       {showCompose && (
         <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: composeY }], zIndex: 20 }]}>
@@ -925,19 +944,157 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
   );
 }
 
+// ─── News types & helpers ─────────────────────────────────────────────────────
+
+interface NewsItem {
+  title: string;
+  source: { name: string };
+  publishedAt: string;
+  image: string | null;
+  url: string;
+}
+
+function newsTimeAgo(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const h = Math.floor(diff / 3_600_000);
+  const d = Math.floor(diff / 86_400_000);
+  if (h < 1)  return 'Just now';
+  if (h < 24) return `${h}h ago`;
+  return `${d}d ago`;
+}
+
+// ─── News feed view ───────────────────────────────────────────────────────────
+
+function NewsView({ C }: { C: ReturnType<typeof useThemeColors> }) {
+  const s = React.useMemo(() => makeNewsStyles(C), [C]);
+  const [news, setNews]           = useState<NewsItem[]>([]);
+  const [loading, setLoading]     = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const fetchNews = useCallback((isRefresh = false) => {
+    const key = process.env.EXPO_PUBLIC_GNEWS_API_KEY;
+    if (!key) return;
+    isRefresh ? setRefreshing(true) : setLoading(true);
+    fetch(`https://gnews.io/api/v4/search?q=electric+vehicle+malaysia+EV&lang=en&max=10&apikey=${key}`)
+      .then(r => r.json())
+      .then(j => { if (j.articles?.length) setNews(j.articles.slice(0, 10)); })
+      .catch(() => {})
+      .finally(() => { setLoading(false); setRefreshing(false); });
+  }, []);
+
+  useEffect(() => { fetchNews(); }, [fetchNews]);
+
+  return (
+    <ScrollView
+      style={{ flex: 1 }}
+      contentContainerStyle={s.scroll}
+      showsVerticalScrollIndicator={false}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchNews(true)} tintColor={C.accentFg} />}
+    >
+      {/* Header row */}
+      <View style={s.headerRow}>
+        <Text style={s.headerTitle}>EV News</Text>
+        <TouchableOpacity
+          style={s.viewAllBtn}
+          onPress={() => WebBrowser.openBrowserAsync('https://news.google.com/search?q=EV+Malaysia+electric+car')}
+        >
+          <Text style={s.viewAllTxt}>View All</Text>
+          <MaterialCommunityIcons name="open-in-new" size={12} color={C.accentFg} />
+        </TouchableOpacity>
+      </View>
+
+      {loading ? (
+        [0, 1, 2].map(i => (
+          <View key={i} style={s.card}>
+            <Skeleton width="100%" height={160} radius={R.lg} />
+            <View style={{ gap: S.sm, paddingTop: S.md }}>
+              <Skeleton width="85%" height={14} />
+              <Skeleton width="60%" height={14} />
+              <Skeleton width="40%" height={11} />
+            </View>
+          </View>
+        ))
+      ) : news.length === 0 ? (
+        <View style={s.empty}>
+          <MaterialCommunityIcons name="newspaper-variant-outline" size={40} color={C.textMuted} />
+          <Text style={s.emptyTitle}>No news available</Text>
+          <Text style={s.emptySub}>Add a GNews API key to enable the news feed</Text>
+        </View>
+      ) : (
+        news.map((item, i) => (
+          <TouchableOpacity
+            key={i}
+            style={s.card}
+            activeOpacity={0.8}
+            onPress={() => item.url ? WebBrowser.openBrowserAsync(item.url) : undefined}
+          >
+            <View style={s.cardThumb}>
+              {item.image ? (
+                <Image source={{ uri: item.image }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+              ) : (
+                <View style={s.cardThumbFallback}>
+                  <MaterialCommunityIcons name="newspaper-variant" size={32} color={C.textMuted} />
+                </View>
+              )}
+              <View style={s.sourcePill}>
+                <Text style={s.sourcePillTxt} numberOfLines={1}>{item.source.name}</Text>
+              </View>
+            </View>
+            <View style={s.cardBody}>
+              <Text style={s.cardTitle} numberOfLines={3}>{item.title}</Text>
+              <View style={s.cardMeta}>
+                <MaterialCommunityIcons name="clock-outline" size={11} color={C.textMuted} />
+                <Text style={s.cardMetaTxt}>{newsTimeAgo(item.publishedAt)}</Text>
+                <MaterialCommunityIcons name="open-in-new" size={11} color={C.textMuted} style={{ marginLeft: 'auto' }} />
+              </View>
+            </View>
+          </TouchableOpacity>
+        ))
+      )}
+    </ScrollView>
+  );
+}
+
+function makeNewsStyles(C: ReturnType<typeof useThemeColors>) {
+  return StyleSheet.create({
+    scroll:       { paddingHorizontal: S.lg, paddingTop: S.md, paddingBottom: S['4xl'] },
+    headerRow:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: S.lg },
+    headerTitle:  { ...T.titleMd, color: C.text },
+    viewAllBtn:   { flexDirection: 'row', alignItems: 'center', gap: S.xs },
+    viewAllTxt:   { ...T.label, color: C.accentFg },
+
+    card:         { backgroundColor: C.card, borderRadius: R.xl, borderWidth: 1, borderColor: C.border, overflow: 'hidden', marginBottom: S.md },
+    cardThumb:    { height: 160, backgroundColor: C.surface, position: 'relative' },
+    cardThumbFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    sourcePill:   { position: 'absolute', bottom: S.sm, left: S.sm, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: R.full, paddingHorizontal: S.sm, paddingVertical: 3, maxWidth: '70%' },
+    sourcePillTxt:{ fontSize: 10, fontFamily: FontFamily.poppinsMedium, color: '#fff', letterSpacing: 0.2 },
+    cardBody:     { padding: S.md, gap: S.sm },
+    cardTitle:    { ...T.bodySm, fontFamily: FontFamily.poppinsMedium, color: C.text, lineHeight: 20 },
+    cardMeta:     { flexDirection: 'row', alignItems: 'center', gap: S.xs },
+    cardMetaTxt:  { ...T.caption, color: C.textMuted },
+
+    empty:        { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 80, gap: S.md },
+    emptyTitle:   { ...T.titleSm, color: C.textSub },
+    emptySub:     { ...T.caption, color: C.textMuted, textAlign: 'center', maxWidth: 240 },
+  });
+}
+
 // ─── Root screen ──────────────────────────────────────────────────────────────
 
 export function ForumScreen() {
   const C = useThemeColors();
-  const profile  = useStore((s) => s.profile);
-  const vehicle  = useStore((s) => s.vehicle);
-  const sessions = useStore((s) => s.chargingSessions);
+  const s = React.useMemo(() => makeShellStyles(C), [C]);
+
+  const profile  = useStore((st) => st.profile);
+  const vehicle  = useStore((st) => st.vehicle);
+  const sessions = useStore((st) => st.chargingSessions);
 
   const userId         = profile?.id ?? '';
   const authorName     = profile?.name ?? 'Anonymous';
   const reputationTags = computeReputationTags(vehicle, sessions);
   const vehicleTag     = vehicle ? `${vehicle.make} ${vehicle.model}` : undefined;
 
+  const [communityTab, setCommunityTab] = useState<'forum' | 'news'>('forum');
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const slideX = useRef(new Animated.Value(SCREEN_W)).current;
 
@@ -955,13 +1112,38 @@ export function ForumScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <ForumListView
-        userId={userId}
-        authorName={authorName}
-        reputationTags={reputationTags}
-        vehicleTag={vehicleTag}
-        onSelectThread={navigateToThread}
-      />
+      {/* Tab switcher */}
+      <View style={s.tabBar}>
+        {(['forum', 'news'] as const).map((key) => (
+          <TouchableOpacity
+            key={key}
+            style={[s.tab, communityTab === key && s.tabActive]}
+            onPress={() => setCommunityTab(key)}
+            activeOpacity={0.8}
+          >
+            <MaterialCommunityIcons
+              name={key === 'forum' ? 'forum-outline' : 'newspaper-variant-outline'}
+              size={15}
+              color={communityTab === key ? C.onAccent : C.textSub}
+            />
+            <Text style={[s.tabTxt, communityTab === key && s.tabTxtActive]}>
+              {key === 'forum' ? 'Forum' : 'EV News'}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {communityTab === 'forum' ? (
+        <ForumListView
+          userId={userId}
+          authorName={authorName}
+          reputationTags={reputationTags}
+          vehicleTag={vehicleTag}
+          onSelectThread={navigateToThread}
+        />
+      ) : (
+        <NewsView C={C} />
+      )}
 
       {activeThreadId && (
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, zIndex: 10, transform: [{ translateX: slideX }] }]}>
@@ -977,4 +1159,14 @@ export function ForumScreen() {
       )}
     </View>
   );
+}
+
+function makeShellStyles(C: ReturnType<typeof useThemeColors>) {
+  return StyleSheet.create({
+    tabBar:       { flexDirection: 'row', paddingHorizontal: S.lg, paddingVertical: S.sm, gap: S.sm, borderBottomWidth: 1, borderBottomColor: C.border, backgroundColor: C.bg },
+    tab:          { flexDirection: 'row', alignItems: 'center', gap: S.xs, paddingVertical: S.sm - 1, paddingHorizontal: S.md, borderRadius: R.full, borderWidth: 1, borderColor: C.border },
+    tabActive:    { backgroundColor: C.accent, borderColor: C.accent },
+    tabTxt:       { ...T.label, color: C.textSub },
+    tabTxtActive: { color: C.onAccent },
+  });
 }

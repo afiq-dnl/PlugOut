@@ -1,23 +1,35 @@
-// Imagin.studio car imagery API
-// demo customer "img" works for dev/MVP; replace with a real customer ID before launch
-// signup: https://www.imagin.studio/car-image-api
-const IMAGIN_CUSTOMER = 'img';
+const CAR_IMAGES: Record<string, string> = {
+  // Clean press/auto-show shots — no license plates
+  'tesla':         'https://upload.wikimedia.org/wikipedia/commons/3/3c/Tesla_Model_3_Highland_Dual_Motor_Pearl_White_Multi-Coat_%282%29.jpg',
+  'byd':           'https://upload.wikimedia.org/wikipedia/commons/3/32/BYD_Seal_at_the_Auto_Show_%28front%29.jpg',
+  'hyundai':       'https://upload.wikimedia.org/wikipedia/commons/8/85/Hyundai_Ioniq_5_AWD_Techniq-Paket_%E2%80%93_f_31122024.jpg',
+  'kia':           'https://upload.wikimedia.org/wikipedia/commons/d/d9/2021_Kia_EV6_GT-Line_S.jpg',
+  'bmw':           'https://upload.wikimedia.org/wikipedia/commons/b/b2/BMW_iX_IAA_2021_1X7A0204.jpg',
+  'mercedes-benz': 'https://upload.wikimedia.org/wikipedia/commons/e/ef/Mercedes-Benz_V297_Classic-Days_2022_DSC_0016.jpg',
+  'volvo':         'https://upload.wikimedia.org/wikipedia/commons/e/eb/Volvo_EX30_IMG_8923.jpg',
+  'porsche':       'https://upload.wikimedia.org/wikipedia/commons/d/dc/2020_Porsche_Taycan_4S_79kWh_Front.jpg',
+  'audi':          'https://upload.wikimedia.org/wikipedia/commons/d/d5/Audi_e-tron_GT_IMG_5689.jpg',
+  'mg':            'https://upload.wikimedia.org/wikipedia/commons/1/12/MG4_Electric_%E2%80%93_f_21042025.jpg',
+  'mini':          'https://upload.wikimedia.org/wikipedia/commons/4/45/Mini_Hatch_%28F56%29_Electric_Pacesetter_IAA_2021_1X7A0049.jpg',
+  'smart':         'https://upload.wikimedia.org/wikipedia/commons/4/4b/Smart_%E2%99%AF1_Pro_%E2%80%93_f_11102025.jpg',
+  'zeekr':         'https://upload.wikimedia.org/wikipedia/commons/3/34/2023_Zeekr_X_%28front%29.jpg',
+  'deepal':        'https://upload.wikimedia.org/wikipedia/commons/c/c8/Deepal_S7_BEV_at_Auto_Guangzhou_2023_20231126.jpg',
+  'gac aion':      'https://upload.wikimedia.org/wikipedia/commons/6/6c/2021_GAC_Aion_Y_%28front%29.jpg',
+  'chery':         'https://upload.wikimedia.org/wikipedia/commons/6/68/2025_Chery_Omoda_E5_front.jpg',
+  'proton':        'https://upload.wikimedia.org/wikipedia/commons/e/e6/KLIMS_2024_Proton_eMas_7_EV_1.jpg',
+  'volkswagen':    'https://upload.wikimedia.org/wikipedia/commons/8/8b/2021_SAIC-Volkswagen_ID.4_Crozz_%28front%29.jpg',
+  'honda':         'https://upload.wikimedia.org/wikipedia/commons/4/4d/Honda_e-Ny1_IAA_2023_1X7A0562.jpg',
+  'toyota':        'https://upload.wikimedia.org/wikipedia/commons/e/ea/Toyota_bZ4X_Automesse_Ludwigsburg_2022_1X7A5895.jpg',
+  'lexus':         'https://upload.wikimedia.org/wikipedia/commons/8/81/Lexus_RZ_300e_%28XEBM10%29_IMG_6622.jpg',
+  'polestar':      'https://upload.wikimedia.org/wikipedia/commons/c/ca/Polestar_2_%E2%80%93_f_02042021.jpg',
+  'nissan':        'https://upload.wikimedia.org/wikipedia/commons/6/64/2023_Nissan_Ariya_Advance_Front.jpg',
+  'jaguar':        'https://upload.wikimedia.org/wikipedia/commons/3/37/2018_Jaguar_I-Pace_EV400_AWD_Front.jpg',
+};
 
-export function getCarImageUrl(make: string, model: string): string {
-  const m   = encodeURIComponent(make.toLowerCase().trim());
-  const mod = encodeURIComponent(model.toLowerCase().trim().replace(/\s+/g, '-'));
-  return (
-    `https://cdn.imagin.studio/getimage` +
-    `?customer=${IMAGIN_CUSTOMER}` +
-    `&make=${m}` +
-    `&modelFamily=${mod}` +
-    `&angle=23` +
-    `&width=600` +
-    `&zoomType=cutout`
-  );
+export function getCarImageUrl(make: string, _model: string): string {
+  return CAR_IMAGES[make.toLowerCase().trim()] ?? '';
 }
 
-// Brand accent colours used as fallback backgrounds when no image loads
 export const BRAND_COLORS: Record<string, string> = {
   byd:            '#1565C0',
   tesla:          '#CC0000',

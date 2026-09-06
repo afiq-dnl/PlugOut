@@ -102,6 +102,11 @@ export async function updateProfileName(userId: string, name: string): Promise<v
   if (error) throw error;
 }
 
+export async function updateEmail(newEmail: string): Promise<void> {
+  const { error } = await supabase.auth.updateUser({ email: newEmail });
+  if (error) throw error;
+}
+
 export async function saveVehicles(userId: string, vehicles: VehicleInput[]): Promise<void> {
   const rows = vehicles.map(v => ({
     user_id:                  userId,

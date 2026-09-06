@@ -139,7 +139,7 @@ export function AppNavigator() {
           resizeMode="cover"
         />
         <Text style={s.splashTitle}>PlugOut</Text>
-        <ActivityIndicator color={C.accent} style={{ marginTop: 32 }} />
+        <ActivityIndicator color={C.accentFg} style={{ marginTop: 32 }} />
       </View>
     );
   }
@@ -208,7 +208,7 @@ export function AppNavigator() {
 
       {isConnected === false && <OfflineBanner />}
 
-      <View style={s.tabBar}>
+      <View style={[s.tabBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
         {canGoBack && (
           <TouchableOpacity
             style={s.tabBackBtn}
@@ -216,7 +216,7 @@ export function AppNavigator() {
             activeOpacity={0.7}
           >
             <View style={s.tabBackIconWrap}>
-              <MaterialCommunityIcons name="arrow-left" size={20} color={C.text} />
+              <MaterialCommunityIcons name="arrow-left" size={22} color={C.text} />
             </View>
             <Text style={s.tabBackLabel}>Back</Text>
           </TouchableOpacity>
@@ -233,8 +233,8 @@ export function AppNavigator() {
               <View style={[s.tabIconWrap, active && s.tabIconWrapActive]}>
                 <MaterialCommunityIcons
                   name={tab.icon}
-                  size={20}
-                  color={active ? C.accent : C.textMuted}
+                  size={22}
+                  color={active ? C.accentFg : C.textMuted}
                 />
               </View>
               <Text style={[s.tabLabel, active && s.tabLabelActive]}>
@@ -262,18 +262,17 @@ function makeStyles(C: ColorSet) {
       backgroundColor: C.card,
       borderTopWidth: 1,
       borderTopColor: C.border,
-      paddingBottom: 24,
       paddingTop: S.sm,
     },
     tabBackBtn:      { alignItems: 'center', gap: S.xs, paddingHorizontal: S.sm },
     tabBackIconWrap: { width: 36, height: 36, borderRadius: R.md, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
     tabBackLabel:    { ...T.caption, color: C.textSub },
 
-    tabItem:           { flex: 1, alignItems: 'center', gap: S.xs },
-    tabIconWrap:       { width: 36, height: 36, borderRadius: R.md, alignItems: 'center', justifyContent: 'center' },
-    tabIconWrapActive: { backgroundColor: C.accentDim },
+    tabItem:           { flex: 1, alignItems: 'center', gap: S.xs, paddingVertical: 4 },
+    tabIconWrap:       { width: 40, height: 32, borderRadius: R.md, alignItems: 'center', justifyContent: 'center' },
+    tabIconWrapActive: { backgroundColor: C.accent + '22' },
     tabLabel:          { ...T.caption, color: C.textMuted },
-    tabLabelActive:    { color: C.accent },
+    tabLabelActive:    { color: C.accentFg, fontWeight: '700' },
 
     // T&C screen
     tcRoot:       { flex: 1, backgroundColor: C.bg, paddingHorizontal: S.lg, paddingTop: 64, paddingBottom: 40 },

@@ -50,7 +50,8 @@
         }
       ],
       "@rnmapbox/maps",
-      "@sentry/react-native"
+      "@sentry/react-native",
+      "expo-web-browser"
     ],
     "extra": {
       "eas": {
