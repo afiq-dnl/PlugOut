@@ -827,20 +827,18 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
 
         <Mapbox.Images>
           <Mapbox.Image name="icon-ccs">
-            {/* Dark mode: white icon — visible on lime-green circle regardless of snapshot bg */}
             <View style={{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center' }}>
-              <MaterialCommunityIcons name="lightning-bolt" size={14} color={isDark ? '#FFFFFF' : '#080808'} />
+              <MaterialCommunityIcons name="lightning-bolt" size={14} color="#080808" />
             </View>
           </Mapbox.Image>
           <Mapbox.Image name="icon-type2">
-            {/* Dark mode: force white bg so dark icon stays visible on white circle */}
-            <View style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center', ...(isDark ? { backgroundColor: '#FFFFFF', borderRadius: 9 } : {}) }}>
+            <View style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}>
               <MaterialCommunityIcons name="power-plug" size={12} color="#080808" />
             </View>
           </Mapbox.Image>
           <Mapbox.Image name="icon-other">
             <View style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>
-              <MaterialCommunityIcons name="lightning-bolt-outline" size={10} color={isDark ? '#CCCCCC' : '#555555'} />
+              <MaterialCommunityIcons name="lightning-bolt-outline" size={10} color="#555555" />
             </View>
           </Mapbox.Image>
         </Mapbox.Images>
