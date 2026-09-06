@@ -822,15 +822,20 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           }}
         />
 
-        {/* Navigation puck — Text ▲ unicode triangle renders reliably in PointAnnotation */}
+        {/* Navigation arrow — lime-green navigation icon, rotates with heading */}
         {userLocation && (
           <Mapbox.PointAnnotation
             id="userNavArrow"
             coordinate={[userLocation.longitude, userLocation.latitude]}
             anchor={{ x: 0.5, y: 0.5 }}
           >
-            <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: '#C1FF72', borderWidth: 2.5, borderColor: '#080808', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.6, shadowRadius: 6, elevation: 12 }}>
-              <Text style={{ fontSize: 20, color: '#080808', lineHeight: 24, includeFontPadding: false, transform: [{ rotate: `${userHeading}deg` }] }}>▲</Text>
+            <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+              <MaterialCommunityIcons
+                name="navigation"
+                size={32}
+                color="#C1FF72"
+                style={{ transform: [{ rotate: `${userHeading}deg` }] }}
+              />
             </View>
           </Mapbox.PointAnnotation>
         )}
