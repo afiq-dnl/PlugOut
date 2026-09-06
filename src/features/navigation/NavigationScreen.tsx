@@ -3,19 +3,13 @@ import type { AppTab } from '../../navigation/AppNavigator';
 import { TripPlannerScreen } from '../trip_planner/TripPlannerScreen';
 
 const TAB_BAR_HEIGHT = 96;
-const NAV_TABS: { key: AppTab; icon: React.ComponentProps<typeof MaterialCommunityIcons>['name']; label: string }[] = [
-  { key: 'Home',       icon: 'home',               label: 'Home'      },
-  { key: 'Navigation', icon: 'navigation-variant', label: 'Navigate'  },
-  { key: 'Service',    icon: 'tools',              label: 'Service'   },
-  { key: 'Community',  icon: 'account-group',      label: 'Community' },
-  { key: 'Profile',    icon: 'account',            label: 'Profile'   },
-];
 
 import {
   View, Text, StyleSheet, TouchableOpacity, TextInput,
   ActivityIndicator, ScrollView, Keyboard, Platform, Alert,
   Modal, KeyboardAvoidingView,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { uuidv4 } from '../../core/utils';
 import { useKeepAwake } from 'expo-keep-awake';
 import Mapbox, { Camera, UserTrackingMode } from '@rnmapbox/maps';
@@ -28,19 +22,21 @@ import {
 import { searchPlaces, GeoResult } from '../../core/services/geocodingService';
 import { analyzeRoute, SmartRouteAnalysis } from '../../core/services/smartRouteService';
 import { getRoute, RouteStep } from '../../core/services/routeService';
-import { Coordinates, EVCharger, ConnectorType } from '../../core/types';
+import { Coordinates, EVCharger, ConnectorType, EVWorkshop, TyreShop } from '../../core/types';
 import { DEFAULT_REGION, STATUS_COLORS } from '../../core/constants';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
 import { useVoiceNavigation } from '../../core/hooks/useVoiceNavigation';
+import { useNearbyWorkshops } from '../../core/hooks/useNearbyWorkshops';
+import { useNearbyTyreShops } from '../../core/hooks/useNearbyTyreShops';
 import {
   saveDestination as saveRecentDest,
   getRecentDestinations,
 } from '../../core/services/recentDestinations';
+import { kwhToPct } from '../../core/utils/evBatteryCapacity';
 import type { ColorSet } from '../../theme/themes';
 
-const DAY_STYLE   = 'mapbox://styles/mapbox/outdoors-v12';
-const NIGHT_STYLE = 'mapbox://styles/mapbox/navigation-night-v1';
-
+const DAY_STYLE    = 'mapbox://styles/mapbox/outdoors-v12';
+const NIGHT_STYLE  = 'mapbox://styles/mapbox/navigation-night-v1';
 // Day: 6 am – 7 pm
 function isDay(): boolean {
   const h = new Date().getHours();
@@ -59,10 +55,10 @@ function msUntilNextTransition(): number {
 }
 
 const FILTERS = [
-  { key: 'ccs',   label: 'CCS (DC Fast)' },
-  { key: 'type2', label: 'Type 2 (AC)' },
-  { key: 'rnr',   label: 'R&R' },
-  { key: 'mall',  label: 'Town / Mall' },
+  { key: 'ccs',        label: 'CCS (DC Fast)', divider: false },
+  { key: 'type2',      label: 'Type 2 (AC)',   divider: false },
+  { key: 'workshops',  label: 'Workshops',     divider: true  },
+  { key: 'tyre_shops', label: 'Tyre Shops',    divider: false },
 ] as const;
 
 type FilterKey = typeof FILTERS[number]['key'];
@@ -105,7 +101,7 @@ const bi = StyleSheet.create({
 
 function BatteryIndicator({ pct }: { pct: number }) {
   const C = useThemeColors();
-  const color = pct > 50 ? C.accent : pct > 20 ? C.yellow : C.red;
+  const color = pct > 50 ? C.accentFg : pct > 20 ? C.yellow : C.red;
   return (
     <View style={bi.wrap}>
       <View style={bi.body}>
@@ -130,6 +126,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const vehicle            = useStore(st => st.vehicle);
   const vehicleBatteries   = useStore(st => st.vehicleBatteries);
   const _batteryPct        = useStore(st => st.batteryPct);
+  const setBatteryPct      = useStore(st => st.setBatteryPct);
+  const setVehicleBattery  = useStore(st => st.setVehicleBattery);
   // Use per-vehicle battery level (same source as HomeScreen) so arrival
   // battery is calculated from the user's actual current charge, not the default 80%.
   const batteryPct = vehicle
@@ -190,6 +188,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const [arrivalModalVisible, setArrivalModalVisible] = useState(false);
   // Priority 3: charger info sheet
   const [selectedCharger, setSelectedCharger] = useState<EVCharger | null>(null);
+  const [selectedServicePOI, setSelectedServicePOI] = useState<{ kind: 'workshop' | 'tyre_shop'; item: EVWorkshop | TyreShop } | null>(null);
   // Priority 4: recent destinations
   const [recentDests,     setRecentDests]     = useState<GeoResult[]>([]);
   const [searchFocused,   setSearchFocused]   = useState(false);
@@ -206,6 +205,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const remainingRouteRef   = useRef<Coordinates[]>([]);
 
   const [keyboardOffset, setKeyboardOffset] = useState(0);
+  const [nearbyAtEnd, setNearbyAtEnd] = useState(false);
 
   const origin: Coordinates = customOrigin?.coordinates ?? userLocation ?? {
     latitude:  DEFAULT_REGION.latitude,
@@ -360,6 +360,11 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     }).catch(() => {}).finally(() => setLoading(false));
   }, [destination]);
 
+  const { workshops }        = useNearbyWorkshops();
+  const { shops: tyreShops } = useNearbyTyreShops();
+  const showWorkshops  = activeFilters.has('workshops');
+  const showTyreShops  = activeFilters.has('tyre_shops');
+
   // Priority 1: voice guidance
   useVoiceNavigation({
     routeSteps,
@@ -438,7 +443,12 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     features: visibleChargers.map(c => ({
       type: 'Feature' as const,
       id: c.id,
-      properties: { id: c.id, name: c.name, status: c.status },
+      properties: {
+        id: c.id,
+        name: c.name,
+        status: c.status,
+        connectorType: c.connectors.length > 0 ? c.connectors[0].type : 'unknown',
+      },
       geometry: {
         type: 'Point' as const,
         coordinates: [c.coordinates.longitude, c.coordinates.latitude],
@@ -688,6 +698,14 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       connectorType: sessionConnector,
       distanceKm:    isNaN(dist) || sessionDistText === '' ? undefined : dist,
     });
+    // Auto-compute battery % from kWh using vehicle capacity lookup
+    if (vehicle && kwh > 0) {
+      const key = `${vehicle.make}:${vehicle.model}`;
+      const pctAdded = kwhToPct(kwh, vehicle.make, vehicle.model);
+      const newPct = Math.min(100, batteryPct + pctAdded);
+      setVehicleBattery(key, newPct);
+      setBatteryPct(newPct);
+    }
     endChargerSession();
     setEndSessionVisible(false);
     setSessionKwhText('');
@@ -809,6 +827,15 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           </Mapbox.PointAnnotation>
         )}
 
+        {/* Lightning bolt icon registered as a map sprite for charger pins */}
+        <Mapbox.Images>
+          <Mapbox.Image name="lightning-bolt-icon">
+            <View style={{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center' }}>
+              <MaterialCommunityIcons name="lightning-bolt" size={14} color="#080808" />
+            </View>
+          </Mapbox.Image>
+        </Mapbox.Images>
+
         {/* Charger markers — tap opens info sheet (priority 3) */}
         {/* onPress omitted when route summary is visible; the ShapeSource handler consumes */}
         {/* ALL taps in the MapView frame (even misses), blocking overlaid RN views.        */}
@@ -826,16 +853,50 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             <Mapbox.CircleLayer
               id="chargersLayer"
               style={{
-                circleRadius: 8,
+                circleRadius: [
+                  'match', ['get', 'connectorType'],
+                  'CCS',   10,
+                  'Type2', 8,
+                  7,
+                ],
                 circleColor: [
-                  'match', ['get', 'status'],
-                  'available', STATUS_COLORS.available,
-                  'occupied',  STATUS_COLORS.occupied,
-                  'offline',   STATUS_COLORS.offline,
-                  STATUS_COLORS.unknown,
+                  'case',
+                  ['==', ['get', 'status'], 'offline'],
+                  '#6B7280',
+                  [
+                    'match', ['get', 'connectorType'],
+                    'CCS',   '#C1FF72',
+                    'Type2', '#FFFFFF',
+                    '#9CA3AF',
+                  ],
+                ],
+                circleOpacity: [
+                  'case',
+                  ['==', ['get', 'status'], 'offline'], 0.45,
+                  1,
                 ],
                 circleStrokeWidth: 1.5,
-                circleStrokeColor: 'rgba(255,255,255,0.7)',
+                circleStrokeColor: 'rgba(0,0,0,0.6)',
+              }}
+            />
+            <Mapbox.SymbolLayer
+              id="chargerBolts"
+              aboveLayerID="chargersLayer"
+              style={{
+                iconImage: 'lightning-bolt-icon',
+                iconSize: [
+                  'match', ['get', 'connectorType'],
+                  'CCS',   1.0,
+                  'Type2', 0.75,
+                  0.65,
+                ],
+                iconOpacity: [
+                  'case',
+                  ['==', ['get', 'status'], 'offline'], 0.45,
+                  1,
+                ],
+                iconAllowOverlap: true,
+                iconIgnorePlacement: true,
               }}
             />
           </Mapbox.ShapeSource>
@@ -876,7 +937,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             />
             <Mapbox.LineLayer
               id="routeLayer"
-              style={{ lineColor: '#1E82E0', lineWidth: 7, lineCap: 'round', lineJoin: 'round' }}
+              style={{ lineColor: '#C1FF72', lineWidth: 7, lineCap: 'round', lineJoin: 'round' }}
             />
           </Mapbox.ShapeSource>
         )}
@@ -985,11 +1046,11 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             </View>
             {/* Active charging session row */}
             {activeChargerSession && (
-              <View style={[s.chargingRow, { backgroundColor: C.accent + '15', borderColor: C.accent + '33', marginBottom: 10 }]}>
-                <MaterialCommunityIcons name="lightning-bolt" size={16} color={C.accent} />
+              <View style={[s.chargingRow, { backgroundColor: C.accent + '15', borderColor: C.accentFg + '33', marginBottom: 10 }]}>
+                <MaterialCommunityIcons name="lightning-bolt" size={16} color={C.accentFg} />
                 <View style={{ flex: 1 }}>
-                  <Text style={[s.chargingRowTxt, { color: C.accent }]} numberOfLines={1}>{activeChargerSession.chargerName}</Text>
-                  <Text style={[s.chargingRowSub, { color: C.accent }]}>Charging · {fmtElapsed(elapsedSec)}</Text>
+                  <Text style={[s.chargingRowTxt, { color: C.accentFg }]} numberOfLines={1}>{activeChargerSession.chargerName}</Text>
+                  <Text style={[s.chargingRowSub, { color: C.accentFg }]}>Charging · {fmtElapsed(elapsedSec)}</Text>
                 </View>
                 <TouchableOpacity
                   style={[s.stopChargingBtn, { backgroundColor: C.red }]}
@@ -1033,7 +1094,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                   <View style={s.dot} />
                   <Text style={s.originText} numberOfLines={1}>{customOrigin?.label ?? 'My Location'}</Text>
                   <TouchableOpacity style={s.swapBtn} onPress={handleSwap} disabled={!destination}>
-                    <MaterialCommunityIcons name="refresh" size={14} color={destination ? C.accent : C.textSub} />
+                    <MaterialCommunityIcons name="refresh" size={14} color={destination ? C.accentFg : C.textSub} />
                   </TouchableOpacity>
                 </View>
                 <View style={s.inputDivider} />
@@ -1054,7 +1115,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                       blurTimeoutRef.current = setTimeout(() => setSearchFocused(false), 200);
                     }}
                   />
-                  {destLoading && <ActivityIndicator size="small" color={C.accent} />}
+                  {destLoading && <ActivityIndicator size="small" color={C.accentFg} />}
                   {destText.length > 0 && !destLoading && (
                     <TouchableOpacity onPress={() => { setDestText(''); setDestination(null); setCustomOrigin(null); setDestResults([]); }}>
                       <MaterialCommunityIcons name="close" size={14} color={C.textMuted} />
@@ -1066,13 +1127,15 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
               {/* 2nd — filter chips */}
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.filtersScroll} contentContainerStyle={s.filtersContent}>
                 {FILTERS.map(f => (
-                  <TouchableOpacity
-                    key={f.key}
-                    style={[s.chip, activeFilters.has(f.key) && s.chipActive]}
-                    onPress={() => toggleFilter(f.key)}
-                  >
-                    <Text style={[s.chipTxt, activeFilters.has(f.key) && s.chipTxtActive]}>{f.label}</Text>
-                  </TouchableOpacity>
+                  <React.Fragment key={f.key}>
+                    {f.divider && <View style={s.chipDivider} />}
+                    <TouchableOpacity
+                      style={[s.chip, activeFilters.has(f.key) && s.chipActive]}
+                      onPress={() => toggleFilter(f.key)}
+                    >
+                      <Text style={[s.chipTxt, activeFilters.has(f.key) && s.chipTxtActive]}>{f.label}</Text>
+                    </TouchableOpacity>
+                  </React.Fragment>
                 ))}
               </ScrollView>
 
@@ -1085,7 +1148,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                       style={[s.dropItem, i < destResults.length - 1 && s.dropDivider]}
                       onPress={() => handleSelect(r)}
                     >
-                      <MaterialCommunityIcons name="map-marker" size={13} color={C.accent} />
+                      <MaterialCommunityIcons name="map-marker" size={13} color={C.accentFg} />
                       <Text style={s.dropText} numberOfLines={1}>{r.label}</Text>
                     </TouchableOpacity>
                   ))}
@@ -1108,6 +1171,116 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                   ))}
                 </View>
               )}
+
+              {/* Nearby POIs — horizontal cards, idle state only */}
+              {!searchFocused && !destText.trim() && !destination && (() => {
+                type NearbyItem =
+                  | { kind: 'charger';   data: EVCharger   }
+                  | { kind: 'workshop';  data: EVWorkshop  }
+                  | { kind: 'tyre_shop'; data: TyreShop    };
+                const allItems: NearbyItem[] = [
+                  ...nearbyChargers.map(c => ({ kind: 'charger'  as const, data: c })),
+                  ...(showWorkshops  ? workshops.map(w  => ({ kind: 'workshop'  as const, data: w })) : []),
+                  ...(showTyreShops  ? tyreShops.map(s  => ({ kind: 'tyre_shop' as const, data: s })) : []),
+                ];
+                if (allItems.length === 0) return null;
+                const sorted = userLocation
+                  ? [...allItems].sort((a, b) => haversineKm(userLocation, a.data.coordinates) - haversineKm(userLocation, b.data.coordinates))
+                  : allItems;
+                const topItems = sorted.slice(0, 5);
+                return (
+                  <View style={s.nearbyWrapper}>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      style={s.nearbyScroll}
+                      contentContainerStyle={s.nearbyScrollContent}
+                      scrollEventThrottle={16}
+                      onScroll={(e) => {
+                        const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+                        setNearbyAtEnd(contentOffset.x + layoutMeasurement.width >= contentSize.width - 8);
+                      }}
+                    >
+                      {topItems.map((item) => {
+                        const distKm  = userLocation ? haversineKm(userLocation, item.data.coordinates) : null;
+                        const distLabel = distKm != null
+                          ? (distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(1)} km`)
+                          : null;
+
+                        if (item.kind === 'charger') {
+                          const c = item.data;
+                          const topConn   = c.connectors[0];
+                          const typeLabel = topConn ? `${topConn.type} · ${topConn.powerKw} kW` : c.network ?? 'Charger';
+                          const connColor = topConn?.type === 'CCS' ? '#F59E0B' : topConn?.type === 'Type2' ? '#3B82F6' : C.textMuted;
+                          return (
+                            <TouchableOpacity key={c.id} style={s.nearbyCard} onPress={() => setSelectedCharger(c)} activeOpacity={0.75}>
+                              <View style={[s.nearbyCardIconWrap, { backgroundColor: connColor + '22' }]}>
+                                <MaterialCommunityIcons name="lightning-bolt" size={14} color={connColor} />
+                              </View>
+                              <Text style={s.nearbyCardName} numberOfLines={2}>{c.name}</Text>
+                              <Text style={s.nearbyCardMeta} numberOfLines={1}>{typeLabel}</Text>
+                              {distLabel && (
+                                <View style={s.nearbyCardDistRow}>
+                                  <MaterialCommunityIcons name="map-marker" size={10} color={connColor} />
+                                  <Text style={[s.nearbyCardDistTxt, { color: connColor }]}>{distLabel}</Text>
+                                </View>
+                              )}
+                            </TouchableOpacity>
+                          );
+                        }
+
+                        if (item.kind === 'workshop') {
+                          const w = item.data as EVWorkshop;
+                          const color = '#22C55E';
+                          return (
+                            <TouchableOpacity key={w.id} style={s.nearbyCard} onPress={() => { setSelectedServicePOI({ kind: 'workshop', item: w }); cameraRef.current?.setCamera({ centerCoordinate: [w.coordinates.longitude, w.coordinates.latitude], zoomLevel: 15, animationDuration: 600 }); }} activeOpacity={0.75}>
+                              <View style={[s.nearbyCardIconWrap, { backgroundColor: color + '22' }]}>
+                                <MaterialCommunityIcons name="wrench" size={14} color={color} />
+                              </View>
+                              <Text style={s.nearbyCardName} numberOfLines={2}>{w.name}</Text>
+                              <Text style={s.nearbyCardMeta} numberOfLines={1}>{w.isEvCertified ? 'EV Certified' : 'Workshop'}</Text>
+                              {distLabel && (
+                                <View style={s.nearbyCardDistRow}>
+                                  <MaterialCommunityIcons name="map-marker" size={10} color={color} />
+                                  <Text style={[s.nearbyCardDistTxt, { color }]}>{distLabel}</Text>
+                                </View>
+                              )}
+                            </TouchableOpacity>
+                          );
+                        }
+
+                        const s2 = item.data as TyreShop;
+                        const color = '#F97316';
+                        const meta  = s2.serviceTypes[0] ?? 'Tyre Shop';
+                        return (
+                          <TouchableOpacity key={s2.id} style={s.nearbyCard} onPress={() => { setSelectedServicePOI({ kind: 'tyre_shop', item: s2 }); cameraRef.current?.setCamera({ centerCoordinate: [s2.coordinates.longitude, s2.coordinates.latitude], zoomLevel: 15, animationDuration: 600 }); }} activeOpacity={0.75}>
+                            <View style={[s.nearbyCardIconWrap, { backgroundColor: color + '22' }]}>
+                              <MaterialCommunityIcons name="car-tire-alert" size={14} color={color} />
+                            </View>
+                            <Text style={s.nearbyCardName} numberOfLines={2}>{s2.name}</Text>
+                            <Text style={s.nearbyCardMeta} numberOfLines={1}>{meta}</Text>
+                            {distLabel && (
+                              <View style={s.nearbyCardDistRow}>
+                                <MaterialCommunityIcons name="map-marker" size={10} color={color} />
+                                <Text style={[s.nearbyCardDistTxt, { color }]}>{distLabel}</Text>
+                              </View>
+                            )}
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+                    {!nearbyAtEnd && (
+                      <LinearGradient
+                        colors={['transparent', C.card]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={s.nearbyFadeMask}
+                        pointerEvents="none"
+                      />
+                    )}
+                  </View>
+                );
+              })()}
             </SafeAreaView>
 
         </View>
@@ -1125,7 +1298,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             </View>
           {loading ? (
             <View style={s.loadingRow}>
-              <ActivityIndicator color={C.accent} />
+              <ActivityIndicator color={C.accentFg} />
               <Text style={s.loadingTxt}>Calculating route…</Text>
             </View>
           ) : analysis ? (
@@ -1226,10 +1399,10 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       {activeChargerSession && !isNavigating && (
         <View style={[s.sessionBanner, { backgroundColor: C.card, borderColor: C.border }]}>
           <View style={[s.sessionBannerIcon, { backgroundColor: C.accent + '22' }]}>
-            <MaterialCommunityIcons name="lightning-bolt" size={18} color={C.accent} />
+            <MaterialCommunityIcons name="lightning-bolt" size={18} color={C.accentFg} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={[s.sessionBannerName, { color: C.accent }]} numberOfLines={1}>
+            <Text style={[s.sessionBannerName, { color: C.accentFg }]} numberOfLines={1}>
               {activeChargerSession.chargerName}
             </Text>
             <Text style={[s.sessionBannerSub, { color: C.textMuted }]}>Charging · {fmtElapsed(elapsedSec)}</Text>
@@ -1256,10 +1429,10 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
         <View style={s.arrivalOverlay}>
           <View style={[s.arrivalCard, { backgroundColor: C.card, borderColor: C.border }]}>
             <View style={[s.arrivalIconWrap, { backgroundColor: C.accent + '22' }]}>
-              <MaterialCommunityIcons name="map-marker-check" size={32} color={C.accent} />
+              <MaterialCommunityIcons name="map-marker-check" size={32} color={C.accentFg} />
             </View>
             <Text style={[s.arrivalTitle, { color: C.text }]}>You've arrived!</Text>
-            <Text style={[s.arrivalCharger, { color: C.accent }]} numberOfLines={2}>
+            <Text style={[s.arrivalCharger, { color: C.accentFg }]} numberOfLines={2}>
               {destinationCharger?.name ?? destination?.label ?? 'Your destination'}
             </Text>
             <Text style={[s.arrivalHint, { color: C.textMuted }]}>
@@ -1299,7 +1472,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
 
             {/* Charger (read-only) */}
             <View style={[s.endModalRow, { backgroundColor: C.surface, borderColor: C.border }]}>
-              <MaterialCommunityIcons name="map-marker" size={15} color={C.accent} />
+              <MaterialCommunityIcons name="map-marker" size={15} color={C.accentFg} />
               <Text style={[s.endModalFixed, { color: C.text }]} numberOfLines={1}>
                 {activeChargerSession?.chargerName ?? ''}
               </Text>
@@ -1318,10 +1491,10 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
               {(['CCS', 'Type2', 'CHAdeMO'] as const).map(ct => (
                 <TouchableOpacity
                   key={ct}
-                  style={[s.connChip, { borderColor: sessionConnector === ct ? C.accent : C.border, backgroundColor: sessionConnector === ct ? C.accent + '22' : C.surface, flex: 1 }]}
+                  style={[s.connChip, { borderColor: sessionConnector === ct ? C.accentFg : C.border, backgroundColor: sessionConnector === ct ? C.accentFg + '22' : C.surface, flex: 1 }]}
                   onPress={() => setSessionConnector(ct)}
                 >
-                  <Text style={[s.connChipTxt, { color: sessionConnector === ct ? C.accent : C.textMuted }]}>{ct}</Text>
+                  <Text style={[s.connChipTxt, { color: sessionConnector === ct ? C.accentFg : C.textMuted }]}>{ct}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -1461,6 +1634,69 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           </View>
         </View>
       )}
+
+      {/* ── Service POI sheet (workshop / tyre shop) ─────────────────────────── */}
+      {selectedServicePOI && (() => {
+        const poi = selectedServicePOI.item;
+        const isWorkshop = selectedServicePOI.kind === 'workshop';
+        const color      = isWorkshop ? '#22C55E' : '#F97316';
+        const icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'] = isWorkshop ? 'wrench' : 'car-tire-alert';
+        const distKm  = userLocation ? haversineKm(userLocation, poi.coordinates) : null;
+        const distLabel = distKm != null
+          ? (distKm < 1 ? `${Math.round(distKm * 1000)} m away` : `${distKm.toFixed(1)} km away`)
+          : null;
+        const workshopPOI = isWorkshop ? (poi as EVWorkshop) : null;
+        return (
+          <View style={s.overlay}>
+            <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setSelectedServicePOI(null)} />
+            <View style={s.chargerSheet}>
+              <View style={s.sheetHandle} />
+              <View style={s.sheetHeaderRow}>
+                <View style={[s.sheetIconCircle, { backgroundColor: color + '22' }]}>
+                  <MaterialCommunityIcons name={icon} size={22} color={color} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.sheetName} numberOfLines={2}>{poi.name}</Text>
+                  {!!poi.address && <Text style={s.sheetAddr} numberOfLines={2}>{poi.address}</Text>}
+                </View>
+                {workshopPOI?.isEvCertified && (
+                  <View style={[s.statusBadge, { borderColor: '#22C55E66' }]}>
+                    <View style={[s.statusDot, { backgroundColor: '#22C55E' }]} />
+                    <Text style={[s.statusTxt, { color: '#22C55E' }]}>EV Certified</Text>
+                  </View>
+                )}
+              </View>
+              {(distLabel || poi.phone) && (
+                <View style={s.sheetInfoRow}>
+                  {distLabel && (
+                    <View style={s.sheetInfoChip}>
+                      <MaterialCommunityIcons name="map-marker" size={13} color={C.textMuted} />
+                      <Text style={s.sheetInfoTxt}>{distLabel}</Text>
+                    </View>
+                  )}
+                  {poi.phone && (
+                    <View style={s.sheetInfoChip}>
+                      <MaterialCommunityIcons name="phone" size={13} color={C.textMuted} />
+                      <Text style={s.sheetInfoTxt}>{poi.phone}</Text>
+                    </View>
+                  )}
+                </View>
+              )}
+              <TouchableOpacity
+                style={s.sheetNavBtn}
+                onPress={() => {
+                  setDestination({ label: poi.name, coordinates: poi.coordinates });
+                  setDestText(poi.name);
+                  setSelectedServicePOI(null);
+                }}
+              >
+                <MaterialCommunityIcons name="navigation" size={15} color="#000" />
+                <Text style={s.sheetNavTxt}>Navigate Here</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        );
+      })()}
     </View>
   );
 }
@@ -1485,7 +1721,7 @@ function makeStyles(C: ColorSet) {
     tabIconWrap:      { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
     tabIconWrapActive:{ backgroundColor: C.accentDim },
     tabLabel:         { fontSize: 10, fontWeight: '600', color: C.textMuted },
-    tabLabelActive:   { color: C.accent },
+    tabLabelActive:   { color: C.accentFg },
 
     inputCard:    { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
     inputRow:     { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
@@ -1517,9 +1753,10 @@ function makeStyles(C: ColorSet) {
     chipActive:   { backgroundColor: C.accent, borderColor: C.accent },
     chipTxt:      { fontSize: 13, fontWeight: '600', color: C.textSub },
     chipTxtActive:{ color: C.onAccent },
+    chipDivider:  { width: 1, height: 20, backgroundColor: C.border, alignSelf: 'center', marginHorizontal: 2 },
 
-    destMarker: { width: 16, height: 16, borderRadius: 8, backgroundColor: C.red, borderWidth: 2.5, borderColor: '#fff' },
-    stopMarker: { width: 26, height: 26, borderRadius: 13, backgroundColor: C.yellow, alignItems: 'center', justifyContent: 'center' },
+    destMarker:  { width: 16, height: 16, borderRadius: 8, backgroundColor: C.red, borderWidth: 2.5, borderColor: '#fff' },
+    stopMarker:  { width: 26, height: 26, borderRadius: 13, backgroundColor: C.yellow, alignItems: 'center', justifyContent: 'center' },
 
     // Priority 2: recenter button
     recenterBtn: {
@@ -1564,7 +1801,7 @@ function makeStyles(C: ColorSet) {
     stepSub:   { fontSize: 11, color: C.textMuted },
 
     chargeTime:       { fontSize: 12, fontWeight: '700', color: C.text },
-    chargeAdded:      { fontSize: 11, color: C.accent },
+    chargeAdded:      { fontSize: 11, color: C.accentFg },
     stopPrice:        { fontSize: 11, color: C.yellow, marginTop: 2 },
     addStopBtn:       { borderWidth: 1, borderColor: C.yellow, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, minWidth: 72, alignItems: 'center' },
     addStopBtnActive: { backgroundColor: C.yellow, borderColor: C.yellow },
@@ -1614,7 +1851,8 @@ function makeStyles(C: ColorSet) {
       borderColor: C.border,
     },
     sheetHandle:    { width: 36, height: 4, borderRadius: 2, backgroundColor: C.border, alignSelf: 'center', marginBottom: 16 },
-    sheetHeaderRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 14 },
+    sheetHeaderRow:  { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 14 },
+    sheetIconCircle: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
     sheetName:      { fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 3 },
     sheetAddr:      { fontSize: 12, color: C.textMuted, lineHeight: 17 },
     statusBadge:    { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, borderWidth: 1 },
@@ -1625,6 +1863,7 @@ function makeStyles(C: ColorSet) {
     connectorPillType: { fontSize: 12, fontWeight: '700', color: C.text },
     connectorPillPower:{ fontSize: 11, color: C.textMuted },
     sheetInfoRow:   { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
+    sheetInfoChip:  { flexDirection: 'row', alignItems: 'center', gap: 4 },
     sheetInfoTxt:   { fontSize: 13, color: C.textSub },
     sheetBtnRow:    { flexDirection: 'row', gap: 10, marginTop: 18 },
     sheetCloseBtn:  { flex: 1, paddingVertical: 13, borderRadius: 14, borderWidth: 1, borderColor: C.border, alignItems: 'center' },
@@ -1686,5 +1925,16 @@ function makeStyles(C: ColorSet) {
     connChipTxt:      { fontSize: 13, fontWeight: '700' },
     endModalSaveBtn:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50, borderRadius: 14, marginTop: 4 },
     endModalSaveTxt:  { fontSize: 15, fontWeight: '800' },
+
+    nearbyWrapper:       { position: 'relative' },
+    nearbyScroll:        { flexGrow: 0 },
+    nearbyScrollContent: { paddingRight: 48, gap: 8 },
+    nearbyCard:          { width: 155, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 12, gap: 4 },
+    nearbyCardIconWrap:  { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
+    nearbyCardName:      { fontSize: 13, fontWeight: '600', color: C.text, lineHeight: 17 },
+    nearbyCardMeta:      { fontSize: 11, color: C.textMuted },
+    nearbyCardDistRow:   { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 },
+    nearbyCardDistTxt:   { fontSize: 11, fontWeight: '600' },
+    nearbyFadeMask:      { position: 'absolute', right: 0, top: 0, bottom: 0, width: 56, pointerEvents: 'none' },
   });
 }
