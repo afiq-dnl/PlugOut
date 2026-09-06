@@ -1150,10 +1150,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                   | { kind: 'charger';   data: EVCharger   }
                   | { kind: 'workshop';  data: EVWorkshop  }
                   | { kind: 'tyre_shop'; data: TyreShop    };
-                const hasChargerFilter = activeFilters.has('dcfast') || activeFilters.has('ac') || activeFilters.has('regional');
-                const filteredChargers = hasChargerFilter ? visibleChargers : nearbyChargers;
                 const allItems: NearbyItem[] = [
-                  ...filteredChargers.map(c => ({ kind: 'charger'  as const, data: c })),
+                  ...visibleChargers.map(c => ({ kind: 'charger'  as const, data: c })),
                   ...(showWorkshops  ? workshops.map(w  => ({ kind: 'workshop'  as const, data: w })) : []),
                   ...(showTyreShops  ? tyreShops.map(s  => ({ kind: 'tyre_shop' as const, data: s })) : []),
                 ];
