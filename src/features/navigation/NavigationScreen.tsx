@@ -827,11 +827,21 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           </Mapbox.PointAnnotation>
         )}
 
-        {/* Lightning bolt icon registered as a map sprite for charger pins */}
+        {/* Charger type icons registered as map sprites */}
         <Mapbox.Images>
-          <Mapbox.Image name="lightning-bolt-icon">
+          <Mapbox.Image name="icon-ccs">
             <View style={{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center' }}>
               <MaterialCommunityIcons name="lightning-bolt" size={14} color="#080808" />
+            </View>
+          </Mapbox.Image>
+          <Mapbox.Image name="icon-type2">
+            <View style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}>
+              <MaterialCommunityIcons name="ev-plug-type2" size={12} color="#080808" />
+            </View>
+          </Mapbox.Image>
+          <Mapbox.Image name="icon-other">
+            <View style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>
+              <MaterialCommunityIcons name="lightning-bolt-outline" size={10} color="#555555" />
             </View>
           </Mapbox.Image>
         </Mapbox.Images>
@@ -880,15 +890,20 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
               }}
             />
             <Mapbox.SymbolLayer
-              id="chargerBolts"
+              id="chargerIcons"
               aboveLayerID="chargersLayer"
               style={{
-                iconImage: 'lightning-bolt-icon',
+                iconImage: [
+                  'match', ['get', 'connectorType'],
+                  'CCS',   'icon-ccs',
+                  'Type2', 'icon-type2',
+                  'icon-other',
+                ],
                 iconSize: [
                   'match', ['get', 'connectorType'],
                   'CCS',   1.0,
-                  'Type2', 0.75,
-                  0.65,
+                  'Type2', 0.9,
+                  0.75,
                 ],
                 iconOpacity: [
                   'case',
