@@ -438,23 +438,34 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     });
   });
 
-  const chargersGeoJSON = React.useMemo(() => ({
-    type: 'FeatureCollection' as const,
-    features: visibleChargers.map(c => ({
-      type: 'Feature' as const,
-      id: c.id,
-      properties: {
+  const chargersGeoJSON = React.useMemo(() => {
+    // When only one connector filter is active, use the matching connector type for display
+    // so a CCS+Type2 station shows as Type2 when filtered by Type2 (and vice versa).
+    const onlyType2 = activeFilters.has('type2') && !activeFilters.has('ccs');
+    const onlyCCS   = activeFilters.has('ccs')   && !activeFilters.has('type2');
+    const getDisplayType = (c: EVCharger): string => {
+      if (onlyType2 && c.connectors.some(con => con.type === 'Type2')) return 'Type2';
+      if (onlyCCS   && c.connectors.some(con => con.type === 'CCS'))   return 'CCS';
+      return c.connectors.length > 0 ? c.connectors[0].type : 'unknown';
+    };
+    return {
+      type: 'FeatureCollection' as const,
+      features: visibleChargers.map(c => ({
+        type: 'Feature' as const,
         id: c.id,
-        name: c.name,
-        status: c.status,
-        connectorType: c.connectors.length > 0 ? c.connectors[0].type : 'unknown',
-      },
-      geometry: {
-        type: 'Point' as const,
-        coordinates: [c.coordinates.longitude, c.coordinates.latitude],
-      },
-    })),
-  }), [visibleChargers]);
+        properties: {
+          id: c.id,
+          name: c.name,
+          status: c.status,
+          connectorType: getDisplayType(c),
+        },
+        geometry: {
+          type: 'Point' as const,
+          coordinates: [c.coordinates.longitude, c.coordinates.latitude],
+        },
+      })),
+    };
+  }, [visibleChargers, activeFilters]);
 
   function haversineKm(a: Coordinates, b: Coordinates): number {
     const R = 6371;
@@ -836,12 +847,12 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           </Mapbox.Image>
           <Mapbox.Image name="icon-type2">
             <View style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}>
-              <MaterialCommunityIcons name="ev-plug-type2" size={12} color="#080808" />
+              <MaterialCommunityIcons name="lightning-bolt-outline" size={12} color="#080808" />
             </View>
           </Mapbox.Image>
           <Mapbox.Image name="icon-other">
             <View style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>
-              <MaterialCommunityIcons name="lightning-bolt-outline" size={10} color="#555555" />
+              <MaterialCommunityIcons name="lightning-bolt-outline" size={9} color="#444444" />
             </View>
           </Mapbox.Image>
         </Mapbox.Images>
