@@ -889,7 +889,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                 textField: [
                   'match', ['get', 'connectorType'],
                   'CCS',   '⚡',
-                  'Type2', '○',
+                  'Type2', '⚡',
                   '',
                 ],
                 textSize: [
