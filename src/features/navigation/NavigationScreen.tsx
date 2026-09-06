@@ -775,6 +775,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             followUserMode={UserTrackingMode.FollowWithCourse}
             followZoomLevel={17}
             followPitch={45}
+            followHeading={userHeading}
           />
         ) : (
           <Camera
