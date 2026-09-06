@@ -17,6 +17,7 @@ export interface EVCharger {
   totalReviews?: number;
   amenities?: string[];
   lastUpdated: string;
+  source?: 'ocm' | 'google';
 }
 
 export interface Connector {
@@ -155,6 +156,7 @@ export interface ChargerReport {
 
 export interface ChargingSession {
   id: string;
+  vehicleId?: string;
   chargerId: string;
   chargerName: string;
   startTime: string;

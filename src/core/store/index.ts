@@ -29,14 +29,18 @@ const VEHICLE_BATTERIES_KEY = '@plugout/vehicle_batteries';
 const THEME_PREF_KEY        = '@plugout/theme_pref';
 const VEHICLE_KEY           = '@plugout/vehicle';
 const FLEET_KEY             = '@plugout/fleet';
-const SESSIONS_KEY          = '@plugout_sessions_v1';
+const SESSIONS_KEY_PREFIX   = '@plugout_sessions_v1';
+
+function sessionsKey(vehicleId?: string) {
+  return vehicleId ? `${SESSIONS_KEY_PREFIX}_${vehicleId}` : SESSIONS_KEY_PREFIX;
+}
 
 function saveFleetLocally(fleet: EVVehicle[]) {
   AsyncStorage.setItem(FLEET_KEY, JSON.stringify(fleet)).catch(() => {});
 }
 
-function cacheSessionsLocally(sessions: ChargingSession[]) {
-  AsyncStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions)).catch(() => {});
+function cacheSessionsLocally(sessions: ChargingSession[], vehicleId?: string) {
+  AsyncStorage.setItem(sessionsKey(vehicleId), JSON.stringify(sessions)).catch(() => {});
 }
 
 export interface UserProfile {
@@ -172,15 +176,15 @@ export const useStore = create<PlugOutState>((set, get) => ({
           } catch {}
         })
         .catch((e) => logger.error('fetchFleet on login', e));
-      fetchChargingSessions(profile.id)
+      fetchChargingSessions(profile.id, get().vehicle?.id)
         .then(async (sessions) => {
           set({ chargingSessions: sessions });
-          cacheSessionsLocally(sessions);
+          cacheSessionsLocally(sessions, get().vehicle?.id);
         })
         .catch(async (e) => {
           logger.error('fetchSessions on login', e);
           try {
-            const raw = await AsyncStorage.getItem(SESSIONS_KEY);
+            const raw = await AsyncStorage.getItem(sessionsKey(get().vehicle?.id));
             if (raw) {
               const local = JSON.parse(raw) as ChargingSession[];
               if (local.length) set({ chargingSessions: local });
@@ -374,12 +378,14 @@ export const useStore = create<PlugOutState>((set, get) => ({
     const { vehicleBatteries, batteryPct } = get();
     const key = `${vehicle.make}:${vehicle.model}`;
     const pct = vehicleBatteries[key] ?? batteryPct;
-    set({ vehicle, batteryPct: pct });
+    set({ vehicle, batteryPct: pct, chargingSessions: [] });
     // Local backup — survives Supabase failures across relaunches
     AsyncStorage.setItem(VEHICLE_KEY, JSON.stringify(vehicle)).catch(() => {});
     const { profile } = get();
     if (profile?.id) {
       saveVehicle(profile.id, vehicle).catch((e) => logger.error('saveVehicle', e));
+      // Reload sessions scoped to the newly selected vehicle
+      get().loadChargingSessions();
     }
   },
   setBatteryPct: (batteryPct) => {
@@ -427,32 +433,33 @@ export const useStore = create<PlugOutState>((set, get) => ({
   chargingSessions: [],
 
   addChargingSession: (session) => {
+    const vehicleId = get().vehicle?.id;
+    const sessionWithVehicle = { ...session, vehicleId: session.vehicleId ?? vehicleId };
     set((state) => {
-      const updated = [session, ...state.chargingSessions];
-      cacheSessionsLocally(updated);
+      const updated = [sessionWithVehicle, ...state.chargingSessions];
+      cacheSessionsLocally(updated, vehicleId);
       return { chargingSessions: updated };
     });
     const { profile } = get();
     if (profile?.id) {
-      saveChargingSession(profile.id, session).catch((e) => {
+      saveChargingSession(profile.id, sessionWithVehicle).catch((e) => {
         logger.error('saveChargingSession', e);
-        // Queue a retry on next loadChargingSessions call — local cache preserves
-        // the session in memory and on-device until Supabase is reachable.
       });
     }
   },
 
   loadChargingSessions: async () => {
-    const { profile } = get();
+    const { profile, vehicle } = get();
     if (!profile?.id) return;
+    const vehicleId = vehicle?.id;
     try {
-      const sessions = await fetchChargingSessions(profile.id);
+      const sessions = await fetchChargingSessions(profile.id, vehicleId);
       set({ chargingSessions: sessions });
-      cacheSessionsLocally(sessions);
+      cacheSessionsLocally(sessions, vehicleId);
     } catch (e) {
       logger.error('loadChargingSessions', e);
       try {
-        const raw = await AsyncStorage.getItem(SESSIONS_KEY);
+        const raw = await AsyncStorage.getItem(sessionsKey(vehicleId));
         if (raw) {
           const local = JSON.parse(raw) as ChargingSession[];
           if (local.length) set({ chargingSessions: local });

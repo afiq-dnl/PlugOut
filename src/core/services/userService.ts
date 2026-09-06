@@ -116,6 +116,7 @@ export async function saveChargingSession(userId: string, session: ChargingSessi
   const { error } = await supabase.from('charging_sessions').upsert({
     id:             session.id,
     user_id:        userId,
+    vehicle_id:     session.vehicleId ?? null,
     charger_id:     session.chargerId,
     charger_name:   session.chargerName,
     start_time:     session.startTime,
@@ -128,17 +129,21 @@ export async function saveChargingSession(userId: string, session: ChargingSessi
   if (error) { logger.error('saveChargingSession', error); throw error; }
 }
 
-export async function fetchChargingSessions(userId: string): Promise<ChargingSession[]> {
-  const { data, error } = await supabase
+export async function fetchChargingSessions(userId: string, vehicleId?: string): Promise<ChargingSession[]> {
+  let query = supabase
     .from('charging_sessions')
     .select('*')
     .eq('user_id', userId)
     .order('start_time', { ascending: false });
 
+  if (vehicleId) query = query.eq('vehicle_id', vehicleId);
+
+  const { data, error } = await query;
   if (error) { logger.error('fetchChargingSessions', error); return []; }
 
   return (data ?? []).map((r) => ({
     id:            r.id,
+    vehicleId:     r.vehicle_id ?? undefined,
     chargerId:     r.charger_id,
     chargerName:   r.charger_name,
     startTime:     r.start_time,
