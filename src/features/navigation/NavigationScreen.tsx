@@ -1122,7 +1122,13 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                 return (
                   <View style={s.nearbyWrapper}>
                     <View style={s.nearbyHeader}>
-                      <Text style={s.nearbyHeaderTxt}>Nearby</Text>
+                      <TouchableOpacity style={[s.layersBtn, activeFilters.size > 0 && s.layersBtnActive]} onPress={() => setLayersVisible(true)}>
+                        <MaterialCommunityIcons name="tune-variant" size={15} color={activeFilters.size > 0 ? C.onAccent : C.textSub} />
+                        <Text style={[s.layersBtnTxt, activeFilters.size > 0 && s.layersBtnTxtActive]}>Filter</Text>
+                        {activeFilters.size > 0 && (
+                          <View style={s.layersBadge}><Text style={s.layersBadgeTxt}>{activeFilters.size}</Text></View>
+                        )}
+                      </TouchableOpacity>
                       <Text style={s.nearbyHeaderCount}>{allItems.length} nearby</Text>
                     </View>
                     <ScrollView
@@ -1174,13 +1180,13 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                             key={`${item.kind}-${item.data.id}`}
                             style={[s.nearbyCard, { borderColor: C.border }]}
                             onPress={onPress}
-                            activeOpacity={0.8}
+                            activeOpacity={0.75}
                           >
-                            <View style={[s.nearbyCardIcon, { backgroundColor: iconBg }]}>
-                              <MaterialCommunityIcons name={iconName as any} size={24} color={iconFg} />
+                            <View style={[s.nearbyCardIconTile, { backgroundColor: iconBg }]}>
+                              <MaterialCommunityIcons name={iconName as any} size={18} color={iconFg} />
                             </View>
                             <View style={s.nearbyCardInfo}>
-                              <Text style={s.nearbyCardName} numberOfLines={2}>{itemName}</Text>
+                              <Text style={s.nearbyCardName} numberOfLines={1}>{itemName}</Text>
                               {distLabel && <Text style={s.nearbyCardDist}>{distLabel}</Text>}
                             </View>
                           </TouchableOpacity>
@@ -1191,18 +1197,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                 );
               })()}
 
-              {/* 4th — Filter button (last in column-reverse = visually topmost) */}
-              <View style={s.layersRow}>
-                <TouchableOpacity style={[s.layersBtn, activeFilters.size > 0 && s.layersBtnActive]} onPress={() => setLayersVisible(true)}>
-                  <MaterialCommunityIcons name="tune-variant" size={15} color={activeFilters.size > 0 ? C.onAccent : C.textSub} />
-                  <Text style={[s.layersBtnTxt, activeFilters.size > 0 && s.layersBtnTxtActive]}>Filter</Text>
-                  {activeFilters.size > 0 && (
-                    <View style={s.layersBadge}>
-                      <Text style={s.layersBadgeTxt}>{activeFilters.size}</Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-              </View>
+              {/* Filter moved into nearbyHeader */}
             </SafeAreaView>
 
         </View>
@@ -1918,15 +1913,15 @@ function makeStyles(C: ColorSet) {
     endModalSaveTxt:  { fontSize: 15, fontWeight: '800' },
 
     nearbyWrapper:       { position: 'relative', marginHorizontal: -12 },
-    nearbyHeader:        { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 10 },
+    nearbyHeader:        { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 8 },
     nearbyHeaderTxt:     { fontSize: 10, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 0.8 },
     nearbyHeaderCount:   { fontSize: 10, color: C.accentFg, fontWeight: '600' },
     nearbyScroll:        { flexGrow: 0 },
-    nearbyScrollContent: { paddingLeft: 16, paddingRight: 20, paddingVertical: 4, gap: 10 },
-    nearbyCard:          { flexShrink: 0, width: 80, backgroundColor: C.card, borderRadius: 12, overflow: 'hidden', borderWidth: 1 },
-    nearbyCardIcon:      { height: 54, alignItems: 'center', justifyContent: 'center' },
-    nearbyCardInfo:      { paddingHorizontal: 7, paddingTop: 5, paddingBottom: 8 },
-    nearbyCardName:      { fontSize: 9.5, fontWeight: '600', color: C.text, lineHeight: 13 },
-    nearbyCardDist:      { fontSize: 9, color: C.textMuted, marginTop: 2 },
+    nearbyScrollContent: { paddingLeft: 16, paddingRight: 20, paddingVertical: 4, gap: 8 },
+    nearbyCard:          { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: C.card, borderRadius: 10, borderWidth: 1, paddingRight: 12, overflow: 'hidden' },
+    nearbyCardIconTile:  { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+    nearbyCardInfo:      { flexShrink: 1, maxWidth: 110 },
+    nearbyCardName:      { fontSize: 11, fontWeight: '600', color: C.text, lineHeight: 15 },
+    nearbyCardDist:      { fontSize: 10, color: C.textMuted, marginTop: 1 },
   });
 }
