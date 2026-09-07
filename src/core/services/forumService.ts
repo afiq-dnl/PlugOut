@@ -70,12 +70,16 @@ export function computeReputationTags(
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
+function hotScore(thread: ForumThread): number {
+  const hoursAge = (Date.now() - new Date(thread.createdAt).getTime()) / 3_600_000;
+  return thread.upvotes / Math.pow(hoursAge + 2, 1.5);
+}
+
 export async function getThreads(category?: ForumCategory): Promise<ForumThread[]> {
   let query = supabase
     .from('forum_threads')
     .select('*')
-    .order('is_pinned', { ascending: false })
-    .order('created_at', { ascending: false });
+    .order('is_pinned', { ascending: false });
 
   if (category) {
     query = query.eq('category', category);
@@ -83,7 +87,11 @@ export async function getThreads(category?: ForumCategory): Promise<ForumThread[
 
   const { data, error } = await query;
   if (error) throw error;
-  return (data ?? []).map(mapThread);
+
+  const threads = (data ?? []).map(mapThread);
+  const pinned    = threads.filter((t) => t.isPinned);
+  const unpinned  = threads.filter((t) => !t.isPinned).sort((a, b) => hotScore(b) - hotScore(a));
+  return [...pinned, ...unpinned];
 }
 
 export async function getThread(id: string): Promise<ForumThread | null> {
