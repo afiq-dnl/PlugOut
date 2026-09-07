@@ -787,9 +787,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           />
         )}
 
-        {/* UserLocation — only used for onUpdate heading/location callbacks; puck hidden in favour of custom arrow */}
+        {/* UserLocation — puck visible outside navigation; hidden during nav where custom arrow is used */}
         <Mapbox.UserLocation
-          visible={false}
+          visible={!isNavigating}
           animated={true}
           onUpdate={(loc) => {
             const h = loc.coords.heading;
