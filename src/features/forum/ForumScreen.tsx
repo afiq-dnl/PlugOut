@@ -383,10 +383,13 @@ function ComposeScreen({ onClose, onSubmit }: {
   const [media,    setMedia]    = useState<MediaItem[]>([]);
   const contentRef = useRef<TextInput>(null);
 
+  const [isTitleFocused, setIsTitleFocused] = useState(false);
+
   const categories = CATEGORIES.filter((c) => c.key !== 'all') as { key: ForumCategory; label: string; icon: string; color: string }[];
   const activeCat  = categories.find((c) => c.key === category)!;
   const canPost    = title.trim().length > 0 && content.trim().length > 0;
   const mediaCount = media.length;
+  const mediaDisabled = mediaCount >= 4 || isTitleFocused;
 
   async function handlePost() {
     if (!canPost || posting) return;
@@ -518,7 +521,8 @@ function ComposeScreen({ onClose, onSubmit }: {
                 onSubmitEditing={() => contentRef.current?.focus()}
                 blurOnSubmit={false}
                 autoFocus={!dropOpen}
-                inputAccessoryViewID={Platform.OS === 'ios' ? COMPOSE_TOOLBAR_ID : undefined}
+                onFocus={() => setIsTitleFocused(true)}
+                onBlur={() => setIsTitleFocused(false)}
               />
 
               <TextInput
@@ -531,7 +535,6 @@ function ComposeScreen({ onClose, onSubmit }: {
                 multiline
                 maxLength={2000}
                 textAlignVertical="top"
-                inputAccessoryViewID={Platform.OS === 'ios' ? COMPOSE_TOOLBAR_ID : undefined}
               />
 
               {media.length > 0 && (
@@ -563,11 +566,11 @@ function ComposeScreen({ onClose, onSubmit }: {
 
         {Platform.OS === 'android' && (
           <View style={cs.toolbar}>
-            <TouchableOpacity style={cs.toolbarBtn} onPress={pickImages} disabled={mediaCount >= 4} activeOpacity={0.75}>
-              <MaterialCommunityIcons name="image" size={20} color={mediaCount >= 4 ? C.textMuted : C.accentFg} />
+            <TouchableOpacity style={cs.toolbarBtn} onPress={pickImages} disabled={mediaDisabled} activeOpacity={0.75}>
+              <MaterialCommunityIcons name="image" size={20} color={mediaDisabled ? C.textMuted : C.accentFg} />
             </TouchableOpacity>
-            <TouchableOpacity style={cs.toolbarBtn} onPress={pickVideo} disabled={mediaCount >= 4} activeOpacity={0.75}>
-              <MaterialCommunityIcons name="video" size={20} color={mediaCount >= 4 ? C.textMuted : C.accentFg} />
+            <TouchableOpacity style={cs.toolbarBtn} onPress={pickVideo} disabled={mediaDisabled} activeOpacity={0.75}>
+              <MaterialCommunityIcons name="video" size={20} color={mediaDisabled ? C.textMuted : C.accentFg} />
             </TouchableOpacity>
             <View style={cs.toolbarDivider} />
             <Text style={cs.charCount}>{content.length > 0 ? `${content.length}/2000` : ''}</Text>
@@ -583,13 +586,13 @@ function ComposeScreen({ onClose, onSubmit }: {
       </View>
 
       {Platform.OS === 'ios' && (
-        <InputAccessoryView nativeID={COMPOSE_TOOLBAR_ID}>
+        <InputAccessoryView>
           <View style={[cs.toolbar, { backgroundColor: C.bg }]}>
-            <TouchableOpacity style={cs.toolbarBtn} onPress={pickImages} disabled={mediaCount >= 4} activeOpacity={0.75}>
-              <MaterialCommunityIcons name="image" size={20} color={mediaCount >= 4 ? C.textMuted : C.accentFg} />
+            <TouchableOpacity style={cs.toolbarBtn} onPress={pickImages} disabled={mediaDisabled} activeOpacity={0.75}>
+              <MaterialCommunityIcons name="image" size={20} color={mediaDisabled ? C.textMuted : C.accentFg} />
             </TouchableOpacity>
-            <TouchableOpacity style={cs.toolbarBtn} onPress={pickVideo} disabled={mediaCount >= 4} activeOpacity={0.75}>
-              <MaterialCommunityIcons name="video" size={20} color={mediaCount >= 4 ? C.textMuted : C.accentFg} />
+            <TouchableOpacity style={cs.toolbarBtn} onPress={pickVideo} disabled={mediaDisabled} activeOpacity={0.75}>
+              <MaterialCommunityIcons name="video" size={20} color={mediaDisabled ? C.textMuted : C.accentFg} />
             </TouchableOpacity>
             <View style={cs.toolbarDivider} />
             <Text style={cs.charCount}>{content.length > 0 ? `${content.length}/2000` : ''}</Text>
