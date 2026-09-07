@@ -1138,7 +1138,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                           ? (distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(1)} km`)
                           : null;
 
-                        let ringColor: string;
+                        let iconBg: string;
+                        let iconFg: string;
                         let iconName: string;
                         let itemName: string;
                         let onPress: () => void;
@@ -1147,19 +1148,22 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                           const c = item.data;
                           const isDCFast = c.connectors.some(con => con.type === 'CCS' || con.type === 'CHAdeMO' || con.type === 'Tesla');
                           const isAC     = c.connectors.some(con => con.type === 'Type2' || con.type === 'Type1');
-                          ringColor = isDCFast ? '#C1FF72' : isAC ? '#FFFFFF' : '#FBBF24';
+                          iconBg   = isDCFast ? '#C1FF72' : isAC ? '#FFFFFF' : '#FBBF24';
+                          iconFg   = '#080808';
                           iconName  = isDCFast ? 'lightning-bolt' : isAC ? 'power-plug' : 'lightning-bolt-outline';
                           itemName  = c.name;
                           onPress   = () => { setSelectedCharger(c); cameraRef.current?.setCamera({ centerCoordinate: [c.coordinates.longitude, c.coordinates.latitude], zoomLevel: 15, animationDuration: 600 }); };
                         } else if (item.kind === 'workshop') {
                           const w = item.data as EVWorkshop;
-                          ringColor = '#1D4ED8';
+                          iconBg   = '#1D4ED8';
+                          iconFg   = '#FFFFFF';
                           iconName  = 'wrench';
                           itemName  = w.name;
                           onPress   = () => { setSelectedServicePOI({ kind: 'workshop', item: w }); cameraRef.current?.setCamera({ centerCoordinate: [w.coordinates.longitude, w.coordinates.latitude], zoomLevel: 15, animationDuration: 600 }); };
                         } else {
                           const shop = item.data as TyreShop;
-                          ringColor = '#7C3AED';
+                          iconBg   = '#7C3AED';
+                          iconFg   = '#FFFFFF';
                           iconName  = 'car-tire-alert';
                           itemName  = shop.name;
                           onPress   = () => { setSelectedServicePOI({ kind: 'tyre_shop', item: shop }); cameraRef.current?.setCamera({ centerCoordinate: [shop.coordinates.longitude, shop.coordinates.latitude], zoomLevel: 15, animationDuration: 600 }); };
@@ -1168,22 +1172,16 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                         return (
                           <TouchableOpacity
                             key={`${item.kind}-${item.data.id}`}
-                            style={s.storyItem}
+                            style={[s.nearbyCard, { borderColor: C.border }]}
                             onPress={onPress}
                             activeOpacity={0.8}
                           >
-                            <View style={[s.storyRing, { borderColor: ringColor, backgroundColor: C.bg }]}>
-                              <View style={[s.storyInner, { backgroundColor: ringColor + '20' }]}>
-                                <MaterialCommunityIcons name={iconName as any} size={26} color={ringColor} />
-                              </View>
-                              {distLabel && (
-                                <View style={[s.storyDist, { backgroundColor: C.card }]}>
-                                  <Text style={[s.storyDistTxt, { color: ringColor }]}>{distLabel}</Text>
-                                </View>
-                              )}
+                            <View style={[s.nearbyCardIcon, { backgroundColor: iconBg }]}>
+                              <MaterialCommunityIcons name={iconName as any} size={24} color={iconFg} />
                             </View>
-                            <View style={[s.storyNameWrap, { backgroundColor: C.card }]}>
-                              <Text style={s.storyName} numberOfLines={2}>{itemName}</Text>
+                            <View style={s.nearbyCardInfo}>
+                              <Text style={s.nearbyCardName} numberOfLines={2}>{itemName}</Text>
+                              {distLabel && <Text style={s.nearbyCardDist}>{distLabel}</Text>}
                             </View>
                           </TouchableOpacity>
                         );
@@ -1924,13 +1922,11 @@ function makeStyles(C: ColorSet) {
     nearbyHeaderTxt:     { fontSize: 10, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 0.8 },
     nearbyHeaderCount:   { fontSize: 10, color: C.accentFg, fontWeight: '600' },
     nearbyScroll:        { flexGrow: 0 },
-    nearbyScrollContent: { paddingLeft: 16, paddingRight: 20, paddingVertical: 4, gap: 14 },
-    storyItem:           { flexShrink: 0, width: 70, alignItems: 'center', gap: 5 },
-    storyRing:           { width: 68, height: 68, borderRadius: 34, borderWidth: 2.5, padding: 3 },
-    storyInner:          { width: '100%' as any, height: '100%' as any, borderRadius: 100, alignItems: 'center', justifyContent: 'center' },
-    storyDist:           { position: 'absolute', bottom: -3, right: -3, borderRadius: 10, paddingHorizontal: 5, paddingVertical: 2, borderWidth: 1, borderColor: 'rgba(0,0,0,0.25)' },
-    storyDistTxt:        { fontSize: 8, fontWeight: '700', lineHeight: 11 },
-    storyNameWrap:       { borderRadius: 6, paddingHorizontal: 5, paddingVertical: 3, alignItems: 'center', maxWidth: 70 },
-    storyName:           { fontSize: 9.5, color: C.text, textAlign: 'center', lineHeight: 13, fontWeight: '500' },
+    nearbyScrollContent: { paddingLeft: 16, paddingRight: 20, paddingVertical: 4, gap: 10 },
+    nearbyCard:          { flexShrink: 0, width: 80, backgroundColor: C.card, borderRadius: 12, overflow: 'hidden', borderWidth: 1 },
+    nearbyCardIcon:      { height: 54, alignItems: 'center', justifyContent: 'center' },
+    nearbyCardInfo:      { paddingHorizontal: 7, paddingTop: 5, paddingBottom: 8 },
+    nearbyCardName:      { fontSize: 9.5, fontWeight: '600', color: C.text, lineHeight: 13 },
+    nearbyCardDist:      { fontSize: 9, color: C.textMuted, marginTop: 2 },
   });
 }
