@@ -445,7 +445,7 @@ function ComposeScreen({ onClose, onSubmit }: {
   }
 
   return (
-    <SafeAreaView style={cs.root}>
+    <View style={cs.root}>
       <View style={cs.navbar}>
         <TouchableOpacity style={cs.cancelBtn} onPress={onClose} disabled={posting}>
           <Text style={cs.cancelText}>Cancel</Text>
@@ -575,7 +575,7 @@ function ComposeScreen({ onClose, onSubmit }: {
           )}
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }
 
