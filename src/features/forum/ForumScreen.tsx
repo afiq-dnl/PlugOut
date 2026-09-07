@@ -445,7 +445,7 @@ function ComposeScreen({ onClose, onSubmit }: {
   }
 
   return (
-    <View style={cs.root}>
+    <KeyboardAvoidingView style={cs.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <View style={cs.navbar}>
         <TouchableOpacity style={cs.cancelBtn} onPress={onClose} disabled={posting}>
           <Text style={cs.cancelText}>Cancel</Text>
@@ -463,7 +463,7 @@ function ComposeScreen({ onClose, onSubmit }: {
         </TouchableOpacity>
       </View>
 
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+      <View style={{ flex: 1 }}>
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={cs.body}
@@ -574,8 +574,8 @@ function ComposeScreen({ onClose, onSubmit }: {
             </Text>
           )}
         </View>
-      </KeyboardAvoidingView>
-    </View>
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
