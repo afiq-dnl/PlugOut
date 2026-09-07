@@ -3,7 +3,7 @@ import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   TextInput, KeyboardAvoidingView, Platform, Animated,
   ActivityIndicator, Alert, Dimensions, Image, Keyboard,
-  RefreshControl, InputAccessoryView,
+  RefreshControl,
 } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -383,13 +383,24 @@ function ComposeScreen({ onClose, onSubmit }: {
   const [media,    setMedia]    = useState<MediaItem[]>([]);
   const contentRef = useRef<TextInput>(null);
 
-  const [isTitleFocused, setIsTitleFocused] = useState(false);
+  const [isContentFocused, setIsContentFocused] = useState(false);
+  const [keyboardHeight,   setKeyboardHeight]   = useState(0);
+
+  useEffect(() => {
+    const willShow = Keyboard.addListener('keyboardWillShow', (e) => {
+      setKeyboardHeight(e.endCoordinates.height);
+    });
+    const willHide = Keyboard.addListener('keyboardWillHide', () => {
+      setKeyboardHeight(0);
+    });
+    return () => { willShow.remove(); willHide.remove(); };
+  }, []);
 
   const categories = CATEGORIES.filter((c) => c.key !== 'all') as { key: ForumCategory; label: string; icon: string; color: string }[];
   const activeCat  = categories.find((c) => c.key === category)!;
   const canPost    = title.trim().length > 0 && content.trim().length > 0;
   const mediaCount = media.length;
-  const mediaDisabled = mediaCount >= 4 || isTitleFocused;
+  const mediaDisabled = !isContentFocused || mediaCount >= 4;
 
   async function handlePost() {
     if (!canPost || posting) return;
@@ -450,7 +461,7 @@ function ComposeScreen({ onClose, onSubmit }: {
   }
 
   return (
-    <KeyboardAvoidingView style={cs.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <View style={cs.root}>
       <View style={cs.navbar}>
         <TouchableOpacity style={cs.cancelBtn} onPress={onClose} disabled={posting}>
           <Text style={cs.cancelText}>Cancel</Text>
@@ -471,7 +482,7 @@ function ComposeScreen({ onClose, onSubmit }: {
       <View style={{ flex: 1 }}>
         <ScrollView
           style={{ flex: 1 }}
-          contentContainerStyle={cs.body}
+          contentContainerStyle={[cs.body, { paddingBottom: keyboardHeight > 0 ? keyboardHeight + 60 : 32 }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -521,8 +532,7 @@ function ComposeScreen({ onClose, onSubmit }: {
                 onSubmitEditing={() => contentRef.current?.focus()}
                 blurOnSubmit={false}
                 autoFocus={!dropOpen}
-                onFocus={() => setIsTitleFocused(true)}
-                onBlur={() => setIsTitleFocused(false)}
+                onFocus={() => setIsContentFocused(false)}
               />
 
               <TextInput
@@ -535,6 +545,8 @@ function ComposeScreen({ onClose, onSubmit }: {
                 multiline
                 maxLength={2000}
                 textAlignVertical="top"
+                onFocus={() => setIsContentFocused(true)}
+                onBlur={() => setIsContentFocused(false)}
               />
 
               {media.length > 0 && (
@@ -564,49 +576,33 @@ function ComposeScreen({ onClose, onSubmit }: {
           </View>
         </ScrollView>
 
-        {Platform.OS === 'android' && (
-          <View style={cs.toolbar}>
-            <TouchableOpacity style={cs.toolbarBtn} onPress={pickImages} disabled={mediaDisabled} activeOpacity={0.75}>
-              <MaterialCommunityIcons name="image" size={20} color={mediaDisabled ? C.textMuted : C.accentFg} />
-            </TouchableOpacity>
-            <TouchableOpacity style={cs.toolbarBtn} onPress={pickVideo} disabled={mediaDisabled} activeOpacity={0.75}>
-              <MaterialCommunityIcons name="video" size={20} color={mediaDisabled ? C.textMuted : C.accentFg} />
-            </TouchableOpacity>
-            <View style={cs.toolbarDivider} />
-            <Text style={cs.charCount}>{content.length > 0 ? `${content.length}/2000` : ''}</Text>
-            {mediaCount > 0 && (
-              <Text style={cs.imageCount}>
-                {media.filter(m => m.type === 'image').length > 0 && `${media.filter(m => m.type === 'image').length} photo${media.filter(m => m.type === 'image').length > 1 ? 's' : ''}`}
-                {media.filter(m => m.type === 'image').length > 0 && media.filter(m => m.type === 'video').length > 0 && '  '}
-                {media.filter(m => m.type === 'video').length > 0 && `${media.filter(m => m.type === 'video').length} video`}
-              </Text>
-            )}
-          </View>
-        )}
       </View>
 
-      {Platform.OS === 'ios' && (
-        <InputAccessoryView>
-          <View style={[cs.toolbar, { backgroundColor: C.bg }]}>
-            <TouchableOpacity style={cs.toolbarBtn} onPress={pickImages} disabled={mediaDisabled} activeOpacity={0.75}>
-              <MaterialCommunityIcons name="image" size={20} color={mediaDisabled ? C.textMuted : C.accentFg} />
-            </TouchableOpacity>
-            <TouchableOpacity style={cs.toolbarBtn} onPress={pickVideo} disabled={mediaDisabled} activeOpacity={0.75}>
-              <MaterialCommunityIcons name="video" size={20} color={mediaDisabled ? C.textMuted : C.accentFg} />
-            </TouchableOpacity>
-            <View style={cs.toolbarDivider} />
-            <Text style={cs.charCount}>{content.length > 0 ? `${content.length}/2000` : ''}</Text>
-            {mediaCount > 0 && (
-              <Text style={cs.imageCount}>
-                {media.filter(m => m.type === 'image').length > 0 && `${media.filter(m => m.type === 'image').length} photo${media.filter(m => m.type === 'image').length > 1 ? 's' : ''}`}
-                {media.filter(m => m.type === 'image').length > 0 && media.filter(m => m.type === 'video').length > 0 && '  '}
-                {media.filter(m => m.type === 'video').length > 0 && `${media.filter(m => m.type === 'video').length} video`}
-              </Text>
-            )}
-          </View>
-        </InputAccessoryView>
+      {keyboardHeight > 0 && (
+        <View style={[cs.toolbar, {
+          position: 'absolute',
+          left: 0, right: 0,
+          bottom: keyboardHeight,
+          backgroundColor: C.bg,
+        }]}>
+          <TouchableOpacity style={cs.toolbarBtn} onPress={pickImages} disabled={mediaDisabled} activeOpacity={0.75}>
+            <MaterialCommunityIcons name="image" size={20} color={mediaDisabled ? C.textMuted : C.accentFg} />
+          </TouchableOpacity>
+          <TouchableOpacity style={cs.toolbarBtn} onPress={pickVideo} disabled={mediaDisabled} activeOpacity={0.75}>
+            <MaterialCommunityIcons name="video" size={20} color={mediaDisabled ? C.textMuted : C.accentFg} />
+          </TouchableOpacity>
+          <View style={cs.toolbarDivider} />
+          <Text style={cs.charCount}>{content.length > 0 ? `${content.length}/2000` : ''}</Text>
+          {mediaCount > 0 && (
+            <Text style={cs.imageCount}>
+              {media.filter(m => m.type === 'image').length > 0 && `${media.filter(m => m.type === 'image').length} photo${media.filter(m => m.type === 'image').length > 1 ? 's' : ''}`}
+              {media.filter(m => m.type === 'image').length > 0 && media.filter(m => m.type === 'video').length > 0 && '  '}
+              {media.filter(m => m.type === 'video').length > 0 && `${media.filter(m => m.type === 'video').length} video`}
+            </Text>
+          )}
+        </View>
       )}
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
