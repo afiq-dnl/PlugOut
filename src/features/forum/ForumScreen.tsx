@@ -119,28 +119,26 @@ function makeReplyCardStyles(C: ColorSet) {
 function makeComposeStyles(C: ColorSet) {
   return StyleSheet.create({
     root:             { flex: 1, backgroundColor: C.bg },
-    navbar:           { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.border },
-    cancelBtn:        { paddingVertical: 4, paddingRight: 12 },
-    cancelText:       { fontSize: 15, color: C.textMuted },
-    navTitle:         { flex: 1, textAlign: 'center', fontSize: 15, fontWeight: '700', color: C.text },
-    postBtn:          { backgroundColor: C.surface, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 7, borderWidth: 1, borderColor: C.border },
-    postBtnReady:     { backgroundColor: C.accent, borderColor: C.accent },
+    navbar:           { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
+    cancelBtn:        { paddingVertical: 6, paddingRight: 8 },
+    cancelText:       { fontSize: 16, color: C.text, fontWeight: '400' },
+    postBtn:          { backgroundColor: C.surface, borderRadius: 20, paddingHorizontal: 18, paddingVertical: 8 },
+    postBtnReady:     { backgroundColor: C.accent },
     postBtnText:      { fontSize: 14, fontWeight: '700', color: C.textMuted },
     postBtnTextReady: { color: C.onAccent },
-    body:             { padding: 16, paddingBottom: 32 },
-    composeRow:       { flexDirection: 'row', gap: 12 },
-    avatar:           { width: 38, height: 38, borderRadius: 19, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-    avatarText:       { fontSize: 15, fontWeight: '700', color: C.accentFg },
-    fields:           { flex: 1, gap: 12 },
-    catSelector:      { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 9 },
-    catSelectorText:  { fontSize: 13, fontWeight: '700' },
-    dropdown:         { backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.border, overflow: 'hidden', marginTop: -4 },
+    body:             { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 32 },
+    composeRow:       { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+    avatar:           { width: 42, height: 42, borderRadius: 21, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+    avatarText:       { fontSize: 16, fontWeight: '700', color: C.accentFg },
+    fields:           { flex: 1, gap: 10 },
+    catChip:          { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', backgroundColor: C.surface, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: C.border },
+    catChipText:      { fontSize: 12, fontWeight: '600', color: C.textSub },
+    dropdown:         { backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.border, overflow: 'hidden', marginTop: 2 },
     dropItem:         { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 11 },
     dropIcon:         { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
     dropItemText:     { fontSize: 13, fontWeight: '600', color: C.textSub },
-    titleInput:       { fontSize: 18, fontWeight: '700', color: C.text, lineHeight: 26, minHeight: 36 },
-    divider:          { height: 1, backgroundColor: C.border },
-    contentInput:     { fontSize: 15, color: C.textSub, lineHeight: 23, minHeight: 140 },
+    titleInput:       { fontSize: 18, fontWeight: '700', color: C.text, lineHeight: 26, minHeight: 34, paddingTop: 0, paddingBottom: 0 },
+    contentInput:     { fontSize: 15, color: C.textSub, lineHeight: 23, minHeight: 120, paddingTop: 0, paddingBottom: 0 },
     imageRow:         { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
     thumbWrap:        { width: 80, height: 80, borderRadius: 10, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
     thumb:            { width: '100%', height: '100%' },
@@ -148,7 +146,7 @@ function makeComposeStyles(C: ColorSet) {
     videoTag:         { position: 'absolute', bottom: 4, left: 4, backgroundColor: '#000000bb', borderRadius: 4, paddingHorizontal: 4, paddingVertical: 1 },
     videoTagText:     { fontSize: 8, color: '#fff', fontWeight: '800', letterSpacing: 0.5 },
     thumbRemove:      { position: 'absolute', top: 4, right: 4, width: 18, height: 18, borderRadius: 9, backgroundColor: '#000000cc', alignItems: 'center', justifyContent: 'center' },
-    toolbar:          { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: C.border, paddingHorizontal: 16, paddingVertical: 10, gap: 12 },
+    toolbar:          { flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border, paddingHorizontal: 16, paddingVertical: 10, gap: 12 },
     toolbarBtn:       { padding: 4 },
     toolbarDivider:   { flex: 1 },
     charCount:        { fontSize: 11, color: C.textMuted },
@@ -452,7 +450,6 @@ function ComposeScreen({ onClose, onSubmit }: {
         <TouchableOpacity style={cs.cancelBtn} onPress={onClose} disabled={posting}>
           <Text style={cs.cancelText}>Cancel</Text>
         </TouchableOpacity>
-        <Text style={cs.navTitle}>New thread</Text>
         <TouchableOpacity
           style={[cs.postBtn, canPost && cs.postBtnReady]}
           onPress={handlePost}
@@ -480,13 +477,13 @@ function ComposeScreen({ onClose, onSubmit }: {
 
             <View style={cs.fields}>
               <TouchableOpacity
-                style={[cs.catSelector, { borderColor: C.accent + '60' }]}
+                style={[cs.catChip, { borderColor: C.accent + '50' }]}
                 onPress={() => setDropOpen((v) => !v)}
                 activeOpacity={0.8}
               >
-                <MaterialCommunityIcons name={activeCat.icon as any} size={13} color={C.accent} />
-                <Text style={[cs.catSelectorText, { color: C.text }]}>{activeCat.label}</Text>
-                <MaterialCommunityIcons name={dropOpen ? 'chevron-up' : 'chevron-down'} size={13} color={C.accent} style={{ marginLeft: 'auto' }} />
+                <MaterialCommunityIcons name={activeCat.icon as any} size={11} color={C.accent} />
+                <Text style={[cs.catChipText, { color: C.accent }]}>{activeCat.label}</Text>
+                <MaterialCommunityIcons name={dropOpen ? 'chevron-up' : 'chevron-down'} size={11} color={C.accent} />
               </TouchableOpacity>
 
               {dropOpen && (
@@ -510,7 +507,7 @@ function ComposeScreen({ onClose, onSubmit }: {
 
               <TextInput
                 style={cs.titleInput}
-                placeholder="Give your thread a title…"
+                placeholder="Thread title"
                 placeholderTextColor={C.textMuted}
                 value={title}
                 onChangeText={setTitle}
@@ -520,12 +517,11 @@ function ComposeScreen({ onClose, onSubmit }: {
                 blurOnSubmit={false}
                 autoFocus={!dropOpen}
               />
-              <View style={cs.divider} />
 
               <TextInput
                 ref={contentRef}
                 style={cs.contentInput}
-                placeholder="What do you want to discuss with the community?"
+                placeholder="What's on your mind?"
                 placeholderTextColor={C.textMuted}
                 value={content}
                 onChangeText={setContent}
