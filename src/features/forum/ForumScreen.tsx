@@ -6,6 +6,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Skeleton } from '../../components/ui';
 import { T, FontFamily } from '../../theme/typography';
 import { S, R } from '../../theme/spacing';
@@ -198,7 +199,8 @@ function makeDetailStyles(C: ColorSet) {
 function makeListStyles(C: ColorSet) {
   return StyleSheet.create({
     filterWrap:  { backgroundColor: C.bg, borderBottomWidth: 1, borderBottomColor: C.card },
-    filterRow:   { paddingHorizontal: 16, paddingVertical: 10, gap: 8, flexDirection: 'row' },
+    filterRow:   { paddingHorizontal: 16, paddingVertical: 10, gap: 8, alignItems: 'center' },
+    filterFade:  { position: 'absolute', right: 0, top: 0, bottom: 0, width: 48 },
     chip:        { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 20, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
     chipText:    { fontSize: 11, color: C.textMuted, fontWeight: '600' },
     loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -815,6 +817,7 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
 
   const [threads,        setThreads]        = useState<ForumThread[]>([]);
   const [activeCategory, setActiveCategory] = useState<ForumCategory | 'all'>('all');
+  const [filterAtEnd,    setFilterAtEnd]    = useState(false);
   const [loading,        setLoading]        = useState(true);
   const [showCompose,    setShowCompose]    = useState(false);
   const composeY = useRef(new Animated.Value(SCREEN_H)).current;
@@ -857,7 +860,17 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
   return (
     <View style={{ flex: 1 }}>
       <View style={lv.filterWrap}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={lv.filterRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={lv.filterRow}
+          decelerationRate="fast"
+          scrollEventThrottle={16}
+          onScroll={(e) => {
+            const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+            setFilterAtEnd(contentOffset.x + layoutMeasurement.width >= contentSize.width - 8);
+          }}
+        >
           {CATEGORIES.map((c) => {
             const active = c.key === activeCategory;
             return (
@@ -873,6 +886,15 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
             );
           })}
         </ScrollView>
+        {!filterAtEnd && (
+          <LinearGradient
+            colors={['transparent', C.bg]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={lv.filterFade}
+            pointerEvents="none"
+          />
+        )}
       </View>
 
       {loading ? (

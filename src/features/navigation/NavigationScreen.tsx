@@ -8,7 +8,6 @@ import {
   ActivityIndicator, ScrollView, Keyboard, Platform, Alert,
   Modal, KeyboardAvoidingView, useColorScheme,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { uuidv4 } from '../../core/utils';
 import { useKeepAwake } from 'expo-keep-awake';
 import Mapbox, { Camera, UserTrackingMode } from '@rnmapbox/maps';
@@ -34,8 +33,8 @@ import {
 import { kwhToPct } from '../../core/utils/evBatteryCapacity';
 import type { ColorSet } from '../../theme/themes';
 
-const DAY_STYLE    = 'mapbox://styles/mapbox/outdoors-v12';
-const NIGHT_STYLE  = 'mapbox://styles/mapbox/navigation-night-v1';
+const DAY_STYLE    = 'mapbox://styles/mapbox/light-v11';
+const NIGHT_STYLE  = 'mapbox://styles/mapbox/dark-v11';
 // Day: 6 am – 7 pm
 function isDay(): boolean {
   const h = new Date().getHours();
@@ -207,7 +206,6 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const remainingRouteRef   = useRef<Coordinates[]>([]);
 
   const [keyboardOffset, setKeyboardOffset] = useState(0);
-  const [nearbyAtEnd, setNearbyAtEnd] = useState(false);
 
   const origin: Coordinates = customOrigin?.coordinates ?? userLocation ?? {
     latitude:  DEFAULT_REGION.latitude,
@@ -528,6 +526,10 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   }, [isNavigating, routeSteps, currentStepIdx, trafficFactor, currentSpeedKmh, userLocation, analysis]);
   const etaMin = rawEtaMin !== null ? calcSmartETA(rawEtaMin, driverProfile) : null;
 
+  const routeLineColor = trafficFactor < 1.1 ? '#C1FF72'
+    : trafficFactor < 1.3 ? '#F59E0B'
+    : '#EF4444';
+
   // Auto-arrive at 50 m
   useEffect(() => {
     if (!isNavigating || distToDestKm === null) return;
@@ -785,9 +787,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           />
         )}
 
-        {/* UserLocation — visible as navigation arrow while navigating, hidden otherwise. */}
+        {/* UserLocation — only used for onUpdate heading/location callbacks; puck hidden in favour of custom arrow */}
         <Mapbox.UserLocation
-          visible={isNavigating}
+          visible={false}
           animated={true}
           onUpdate={(loc) => {
             const h = loc.coords.heading;
@@ -795,86 +797,44 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           }}
         />
 
-
-
-        <Mapbox.Images>
-          <Mapbox.Image name="icon-ccs">
-            <View style={{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center' }}>
-              <MaterialCommunityIcons name="lightning-bolt" size={14} color="#080808" />
-            </View>
-          </Mapbox.Image>
-          <Mapbox.Image name="icon-type2">
-            <View style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}>
-              <MaterialCommunityIcons name="power-plug" size={12} color="#080808" />
-            </View>
-          </Mapbox.Image>
-          <Mapbox.Image name="icon-regional">
-            <View style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>
-              <MaterialCommunityIcons name="lightning-bolt-outline" size={10} color="#080808" />
-            </View>
-          </Mapbox.Image>
-        </Mapbox.Images>
-
-        {/* Charger markers — tap opens info sheet (priority 3) */}
-        {/* onPress omitted when route summary is visible; the ShapeSource handler consumes */}
-        {/* ALL taps in the MapView frame (even misses), blocking overlaid RN views.        */}
-        {chargersGeoJSON.features.length > 0 && (
-          <Mapbox.ShapeSource
-            id="chargersSource"
-            shape={chargersGeoJSON}
-            onPress={!analysis && !isNavigating ? (e) => {
-              const f = e.features?.[0];
-              if (!f || f.geometry.type !== 'Point') return;
-              const charger = nearbyChargers.find(c => c.id === f.properties?.id);
-              if (charger) setSelectedCharger(charger);
-            } : undefined}
+        {/* Custom navigation arrow — rotates with userHeading, only shown while navigating */}
+        {isNavigating && userLocation && (
+          <Mapbox.PointAnnotation
+            id="user-nav-arrow"
+            coordinate={[userLocation.longitude, userLocation.latitude]}
           >
-            <Mapbox.CircleLayer
-              id="chargersLayer"
-              style={{
-                circleRadius: 10,
-                circleColor: [
-                  'case',
-                  ['==', ['get', 'status'], 'offline'],
-                  '#6B7280',
-                  [
-                    'match', ['get', 'connectorType'],
-                    'DCFast',   '#C1FF72',
-                    'AC',        '#FFFFFF',
-                    '#FBBF24',
-                  ],
-                ],
-                circleOpacity: [
-                  'case',
-                  ['==', ['get', 'status'], 'offline'], 0.45,
-                  1,
-                ],
-                circleStrokeWidth: 1.5,
-                circleStrokeColor: 'rgba(0,0,0,0.6)',
-              }}
-            />
-            <Mapbox.SymbolLayer
-              id="chargerIcons"
-              aboveLayerID="chargersLayer"
-              style={{
-                iconImage: [
-                  'match', ['get', 'connectorType'],
-                  'DCFast', 'icon-ccs',
-                  'AC',     'icon-type2',
-                  'icon-regional',
-                ],
-                iconSize: 1.0,
-                iconOpacity: [
-                  'case',
-                  ['==', ['get', 'status'], 'offline'], 0.45,
-                  1,
-                ],
-                iconAllowOverlap: true,
-                iconIgnorePlacement: true,
-              }}
-            />
-          </Mapbox.ShapeSource>
+            <View style={{ width: 52, height: 52, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: `${userHeading ?? 0}deg` }] }}>
+              <MaterialCommunityIcons name="navigation" size={44} color="#007AFF" style={{ shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.4, shadowRadius: 3 }} />
+            </View>
+            <Mapbox.Callout title="" />
+          </Mapbox.PointAnnotation>
         )}
+
+        {/* Charger pins — PointAnnotation per marker so icons render reliably on device */}
+        {chargersGeoJSON.features.map(f => {
+          const [lng, lat] = (f.geometry as { type: 'Point'; coordinates: number[] }).coordinates;
+          const cType = f.properties?.connectorType as string;
+          const offline = f.properties?.status === 'offline';
+          const bgColor  = offline ? '#6B7280' : cType === 'DCFast' ? '#C1FF72' : cType === 'AC' ? '#FFFFFF' : '#FBBF24';
+          const iconName = cType === 'DCFast' ? 'lightning-bolt' : cType === 'AC' ? 'power-plug' : 'lightning-bolt-outline';
+          const iconColor = '#111111';
+          return (
+            <Mapbox.PointAnnotation
+              key={`pin-${f.id}`}
+              id={`pin-${String(f.id)}`}
+              coordinate={[lng, lat]}
+              onSelected={!analysis && !isNavigating ? () => {
+                const charger = nearbyChargers.find(c => c.id === f.properties?.id);
+                if (charger) setSelectedCharger(charger);
+              } : undefined}
+            >
+              <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: bgColor, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(0,0,0,0.6)', opacity: offline ? 0.45 : 1 }}>
+                <MaterialCommunityIcons name={iconName as any} size={13} color={iconColor} />
+              </View>
+              <Mapbox.Callout title="" />
+            </Mapbox.PointAnnotation>
+          );
+        })}
 
         {/* Workshop pins */}
         {showWorkshops && workshops.map(w => (
@@ -939,7 +899,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             />
             <Mapbox.LineLayer
               id="routeLayer"
-              style={{ lineColor: '#C1FF72', lineWidth: 7, lineCap: 'round', lineJoin: 'round' }}
+              style={{ lineColor: routeLineColor, lineWidth: 7, lineCap: 'round', lineJoin: 'round' }}
             />
           </Mapbox.ShapeSource>
         )}
@@ -1158,97 +1118,77 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                 const sorted = userLocation
                   ? [...allItems].sort((a, b) => haversineKm(userLocation, a.data.coordinates) - haversineKm(userLocation, b.data.coordinates))
                   : allItems;
-                const topItems = sorted.slice(0, 5);
+                const topItems = sorted.slice(0, 8);
                 return (
                   <View style={s.nearbyWrapper}>
+                    <View style={s.nearbyHeader}>
+                      <Text style={s.nearbyHeaderTxt}>Nearby</Text>
+                      <Text style={s.nearbyHeaderCount}>{allItems.length} nearby</Text>
+                    </View>
                     <ScrollView
                       horizontal
                       showsHorizontalScrollIndicator={false}
                       style={s.nearbyScroll}
                       contentContainerStyle={s.nearbyScrollContent}
-                      scrollEventThrottle={16}
-                      onScroll={(e) => {
-                        const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-                        setNearbyAtEnd(contentOffset.x + layoutMeasurement.width >= contentSize.width - 8);
-                      }}
+                      decelerationRate="fast"
                     >
                       {topItems.map((item) => {
-                        const distKm  = userLocation ? haversineKm(userLocation, item.data.coordinates) : null;
+                        const distKm = userLocation ? haversineKm(userLocation, item.data.coordinates) : null;
                         const distLabel = distKm != null
                           ? (distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(1)} km`)
                           : null;
 
+                        let ringColor: string;
+                        let iconName: string;
+                        let itemName: string;
+                        let onPress: () => void;
+
                         if (item.kind === 'charger') {
                           const c = item.data;
-                          const topConn   = c.connectors[0];
-                          const typeLabel = topConn ? `${topConn.type} · ${topConn.powerKw} kW` : c.network ?? 'Charger';
-                          const connColor = topConn?.type === 'CCS' ? '#F59E0B' : topConn?.type === 'Type2' ? '#3B82F6' : C.textMuted;
-                          return (
-                            <TouchableOpacity key={c.id} style={s.nearbyCard} onPress={() => setSelectedCharger(c)} activeOpacity={0.75}>
-                              <View style={[s.nearbyCardIconWrap, { backgroundColor: connColor + '22' }]}>
-                                <MaterialCommunityIcons name="lightning-bolt" size={14} color={connColor} />
-                              </View>
-                              <Text style={s.nearbyCardName} numberOfLines={2}>{c.name}</Text>
-                              <Text style={s.nearbyCardMeta} numberOfLines={1}>{typeLabel}</Text>
-                              {distLabel && (
-                                <View style={s.nearbyCardDistRow}>
-                                  <MaterialCommunityIcons name="map-marker" size={10} color={connColor} />
-                                  <Text style={[s.nearbyCardDistTxt, { color: connColor }]}>{distLabel}</Text>
-                                </View>
-                              )}
-                            </TouchableOpacity>
-                          );
-                        }
-
-                        if (item.kind === 'workshop') {
+                          const isDCFast = c.connectors.some(con => con.type === 'CCS' || con.type === 'CHAdeMO' || con.type === 'Tesla');
+                          const isAC     = c.connectors.some(con => con.type === 'Type2' || con.type === 'Type1');
+                          ringColor = isDCFast ? '#C1FF72' : isAC ? '#FFFFFF' : '#FBBF24';
+                          iconName  = isDCFast ? 'lightning-bolt' : isAC ? 'power-plug' : 'lightning-bolt-outline';
+                          itemName  = c.name;
+                          onPress   = () => { setSelectedCharger(c); cameraRef.current?.setCamera({ centerCoordinate: [c.coordinates.longitude, c.coordinates.latitude], zoomLevel: 15, animationDuration: 600 }); };
+                        } else if (item.kind === 'workshop') {
                           const w = item.data as EVWorkshop;
-                          const color = '#22C55E';
-                          return (
-                            <TouchableOpacity key={w.id} style={s.nearbyCard} onPress={() => { setSelectedServicePOI({ kind: 'workshop', item: w }); cameraRef.current?.setCamera({ centerCoordinate: [w.coordinates.longitude, w.coordinates.latitude], zoomLevel: 15, animationDuration: 600 }); }} activeOpacity={0.75}>
-                              <View style={[s.nearbyCardIconWrap, { backgroundColor: color + '22' }]}>
-                                <MaterialCommunityIcons name="wrench" size={14} color={color} />
-                              </View>
-                              <Text style={s.nearbyCardName} numberOfLines={2}>{w.name}</Text>
-                              <Text style={s.nearbyCardMeta} numberOfLines={1}>{w.isEvCertified ? 'EV Certified' : 'Workshop'}</Text>
-                              {distLabel && (
-                                <View style={s.nearbyCardDistRow}>
-                                  <MaterialCommunityIcons name="map-marker" size={10} color={color} />
-                                  <Text style={[s.nearbyCardDistTxt, { color }]}>{distLabel}</Text>
-                                </View>
-                              )}
-                            </TouchableOpacity>
-                          );
+                          ringColor = '#1D4ED8';
+                          iconName  = 'wrench';
+                          itemName  = w.name;
+                          onPress   = () => { setSelectedServicePOI({ kind: 'workshop', item: w }); cameraRef.current?.setCamera({ centerCoordinate: [w.coordinates.longitude, w.coordinates.latitude], zoomLevel: 15, animationDuration: 600 }); };
+                        } else {
+                          const shop = item.data as TyreShop;
+                          ringColor = '#7C3AED';
+                          iconName  = 'car-tire-alert';
+                          itemName  = shop.name;
+                          onPress   = () => { setSelectedServicePOI({ kind: 'tyre_shop', item: shop }); cameraRef.current?.setCamera({ centerCoordinate: [shop.coordinates.longitude, shop.coordinates.latitude], zoomLevel: 15, animationDuration: 600 }); };
                         }
 
-                        const s2 = item.data as TyreShop;
-                        const color = '#F97316';
-                        const meta  = s2.serviceTypes[0] ?? 'Tyre Shop';
                         return (
-                          <TouchableOpacity key={s2.id} style={s.nearbyCard} onPress={() => { setSelectedServicePOI({ kind: 'tyre_shop', item: s2 }); cameraRef.current?.setCamera({ centerCoordinate: [s2.coordinates.longitude, s2.coordinates.latitude], zoomLevel: 15, animationDuration: 600 }); }} activeOpacity={0.75}>
-                            <View style={[s.nearbyCardIconWrap, { backgroundColor: color + '22' }]}>
-                              <MaterialCommunityIcons name="car-tire-alert" size={14} color={color} />
-                            </View>
-                            <Text style={s.nearbyCardName} numberOfLines={2}>{s2.name}</Text>
-                            <Text style={s.nearbyCardMeta} numberOfLines={1}>{meta}</Text>
-                            {distLabel && (
-                              <View style={s.nearbyCardDistRow}>
-                                <MaterialCommunityIcons name="map-marker" size={10} color={color} />
-                                <Text style={[s.nearbyCardDistTxt, { color }]}>{distLabel}</Text>
+                          <TouchableOpacity
+                            key={`${item.kind}-${item.data.id}`}
+                            style={s.storyItem}
+                            onPress={onPress}
+                            activeOpacity={0.8}
+                          >
+                            <View style={[s.storyRing, { borderColor: ringColor, backgroundColor: C.bg }]}>
+                              <View style={[s.storyInner, { backgroundColor: ringColor + '20' }]}>
+                                <MaterialCommunityIcons name={iconName as any} size={26} color={ringColor} />
                               </View>
-                            )}
+                              {distLabel && (
+                                <View style={[s.storyDist, { backgroundColor: C.card }]}>
+                                  <Text style={[s.storyDistTxt, { color: ringColor }]}>{distLabel}</Text>
+                                </View>
+                              )}
+                            </View>
+                            <View style={[s.storyNameWrap, { backgroundColor: C.card }]}>
+                              <Text style={s.storyName} numberOfLines={2}>{itemName}</Text>
+                            </View>
                           </TouchableOpacity>
                         );
                       })}
                     </ScrollView>
-                    {!nearbyAtEnd && (
-                      <LinearGradient
-                        colors={['transparent', C.card]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={s.nearbyFadeMask}
-                        pointerEvents="none"
-                      />
-                    )}
                   </View>
                 );
               })()}
@@ -1974,15 +1914,18 @@ function makeStyles(C: ColorSet) {
     endModalSaveBtn:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50, borderRadius: 14, marginTop: 4 },
     endModalSaveTxt:  { fontSize: 15, fontWeight: '800' },
 
-    nearbyWrapper:       { position: 'relative' },
+    nearbyWrapper:       { position: 'relative', marginHorizontal: -12 },
+    nearbyHeader:        { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 10 },
+    nearbyHeaderTxt:     { fontSize: 10, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 0.8 },
+    nearbyHeaderCount:   { fontSize: 10, color: C.accentFg, fontWeight: '600' },
     nearbyScroll:        { flexGrow: 0 },
-    nearbyScrollContent: { paddingRight: 48, gap: 8 },
-    nearbyCard:          { width: 155, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 12, gap: 4 },
-    nearbyCardIconWrap:  { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
-    nearbyCardName:      { fontSize: 13, fontWeight: '600', color: C.text, lineHeight: 17 },
-    nearbyCardMeta:      { fontSize: 11, color: C.textMuted },
-    nearbyCardDistRow:   { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 },
-    nearbyCardDistTxt:   { fontSize: 11, fontWeight: '600' },
-    nearbyFadeMask:      { position: 'absolute', right: 0, top: 0, bottom: 0, width: 56, pointerEvents: 'none' },
+    nearbyScrollContent: { paddingLeft: 16, paddingRight: 20, paddingVertical: 4, gap: 14 },
+    storyItem:           { flexShrink: 0, width: 70, alignItems: 'center', gap: 5 },
+    storyRing:           { width: 68, height: 68, borderRadius: 34, borderWidth: 2.5, padding: 3 },
+    storyInner:          { width: '100%' as any, height: '100%' as any, borderRadius: 100, alignItems: 'center', justifyContent: 'center' },
+    storyDist:           { position: 'absolute', bottom: -3, right: -3, borderRadius: 10, paddingHorizontal: 5, paddingVertical: 2, borderWidth: 1, borderColor: 'rgba(0,0,0,0.25)' },
+    storyDistTxt:        { fontSize: 8, fontWeight: '700', lineHeight: 11 },
+    storyNameWrap:       { borderRadius: 6, paddingHorizontal: 5, paddingVertical: 3, alignItems: 'center', maxWidth: 70 },
+    storyName:           { fontSize: 9.5, color: C.text, textAlign: 'center', lineHeight: 13, fontWeight: '500' },
   });
 }

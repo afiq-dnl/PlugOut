@@ -193,7 +193,11 @@ export function AppNavigator() {
     <View style={s.root} {...edgePan.panHandlers}>
       <View style={s.content}>
         {/* All screens stay mounted so state survives tab switches */}
-        <View style={{ flex: 1, display: activeTab === 'Navigation' ? 'flex' : 'none' }}>
+        {/* Keep NavigationScreen always rendered so Mapbox never reinitializes tiles */}
+        <View
+          style={StyleSheet.absoluteFill}
+          pointerEvents={activeTab === 'Navigation' ? 'box-none' : 'none'}
+        >
           <NavigationScreen switchTab={switchTab} activeTab={activeTab} />
         </View>
         <View style={{ flex: 1, display: activeTab === 'Community' ? 'flex' : 'none' }}>
