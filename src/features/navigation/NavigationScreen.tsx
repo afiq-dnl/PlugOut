@@ -1663,17 +1663,22 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                   )}
                 </View>
               )}
-              <TouchableOpacity
-                style={s.sheetNavBtn}
-                onPress={() => {
-                  setDestination({ label: poi.name, coordinates: poi.coordinates });
-                  setDestText(poi.name);
-                  setSelectedServicePOI(null);
-                }}
-              >
-                <MaterialCommunityIcons name="navigation" size={15} color="#000" />
-                <Text style={s.sheetNavTxt}>Navigate Here</Text>
-              </TouchableOpacity>
+              <View style={s.sheetBtnRow}>
+                <TouchableOpacity style={s.sheetCloseBtn} onPress={() => setSelectedServicePOI(null)}>
+                  <Text style={s.sheetCloseTxt}>Close</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={s.sheetNavBtn}
+                  onPress={() => {
+                    setDestination({ label: poi.name, coordinates: poi.coordinates });
+                    setDestText(poi.name);
+                    setSelectedServicePOI(null);
+                  }}
+                >
+                  <MaterialCommunityIcons name="navigation" size={15} color="#000" />
+                  <Text style={s.sheetNavTxt}>Navigate Here</Text>
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
         );
