@@ -14,6 +14,9 @@ const PETROL_CO2_KG_PER_LITRE = 2.31;
 const TREE_CO2_KG_PER_YEAR = 21;
 const BATTERY_DEGRADATION_PCT_PER_YEAR = 2;
 const BATTERY_HEALTH_FLOOR_PCT = 80;
+// Used only for sessions where the user didn't log a cost, and only when they have no
+// logged cost of their own to average. Always labelled as an estimate in the UI.
+const DEFAULT_TARIFF_RM_PER_KWH = 0.50;
 
 // ─── Shared UI ────────────────────────────────────────────────────────────────
 
@@ -149,9 +152,21 @@ export function AnalyticsScreen() {
     if (sessions.length === 0) return null;
 
     const totalKwh     = sessions.reduce((a, r) => a + r.kwhAdded, 0);
-    const totalCost    = sessions.reduce((a, r) => a + (r.cost ?? r.kwhAdded * 0.50), 0);
     const sessionCount = sessions.length;
-    const avgCostPerKwh = totalKwh > 0 ? totalCost / totalKwh : null;
+
+    // Only sessions where the user actually logged a cost count as real cost data.
+    const costLoggedSessions = sessions.filter((r) => r.cost != null);
+    const loggedKwh  = costLoggedSessions.reduce((a, r) => a + r.kwhAdded, 0);
+    const loggedCost = costLoggedSessions.reduce((a, r) => a + (r.cost ?? 0), 0);
+    const avgCostPerKwh = loggedKwh > 0 ? loggedCost / loggedKwh : null;   // real data only
+
+    // Sessions without a cost are priced at the user's own average if they have one,
+    // otherwise at the default tariff — and flagged as an estimate.
+    const tariffUsed   = avgCostPerKwh ?? DEFAULT_TARIFF_RM_PER_KWH;
+    const unloggedKwh  = totalKwh - loggedKwh;
+    const costIsEstimated   = costLoggedSessions.length < sessionCount;
+    const unloggedSessionCount = sessionCount - costLoggedSessions.length;
+    const totalCost    = loggedCost + unloggedKwh * tariffUsed;
 
     const measuredSessions = sessions.filter((r) => r.distanceKm != null && r.distanceKm > 0);
     const totalMeasuredKwh = measuredSessions.reduce((a, r) => a + r.kwhAdded, 0);
@@ -189,13 +204,14 @@ export function AnalyticsScreen() {
     const regenKwh       = totalKwh * REGEN_RECOVERY_RATE;
     const effPerKm       = actualKwhPerKm ?? ratedKwhPerKm;
     const regenRangeKm   = effPerKm ? regenKwh / effPerKm : null;
-    const regenCostSaved = avgCostPerKwh ? regenKwh * avgCostPerKwh : regenKwh * 0.50;
+    const regenCostSaved = regenKwh * tariffUsed;
 
     const last7   = sessions.slice(-7);
     const maxKwh  = Math.max(...last7.map((r) => r.kwhAdded), 1);
 
     return {
       totalKwh, totalCost, sessionCount, avgCostPerKwh,
+      loggedKwh, loggedCost, tariffUsed, costIsEstimated, unloggedSessionCount,
       hasDistanceData, distanceIsEstimated, totalDistKm,
       actualKwhPerKm, ratedKwhPerKm, effScore,
       batteryHealth, vehicleAgeYears,
@@ -269,7 +285,7 @@ export function AnalyticsScreen() {
       </View>
 
       {/* ── Energy Consumption ────────────────────────────────────────── */}
-      <SectionHeader icon="zap" title="Energy Consumption" />
+      <SectionHeader icon="lightning-bolt" title="Energy Consumption" />
 
       {stats.actualKwhPerKm != null ? (
         <View style={[s.infoCard, { backgroundColor: C.card, borderColor: C.border }]}>
@@ -303,7 +319,7 @@ export function AnalyticsScreen() {
         </View>
       ) : (
         <EmptyCard
-          icon="activity"
+          icon="pulse"
           title={hasVehicle ? 'Log trip distances to unlock' : 'No vehicle selected'}
           hint={hasVehicle
             ? 'When adding a charging session, enter how far you drove. Your real kWh/km will appear here instead of an estimate.'
@@ -316,12 +332,14 @@ export function AnalyticsScreen() {
           formula={`Σ of all ${stats.sessionCount} sessions`} color={C.blue} />
         <StatCard icon="credit-card" label="Avg Cost/kWh"
           value={stats.avgCostPerKwh ? `RM ${stats.avgCostPerKwh.toFixed(3)}` : '—'} unit=""
-          formula={stats.avgCostPerKwh ? `RM ${stats.totalCost.toFixed(2)} ÷ ${stats.totalKwh.toFixed(1)} kWh` : 'No cost data yet'}
+          formula={stats.avgCostPerKwh
+            ? `RM ${stats.loggedCost.toFixed(2)} ÷ ${stats.loggedKwh.toFixed(1)} kWh · ${stats.sessionCount - stats.unloggedSessionCount} of ${stats.sessionCount} sessions have a cost`
+            : 'Log a cost when you add a session to see your real average'}
           color="#a78bfa" />
       </View>
 
       {/* ── Regen braking ─────────────────────────────────────────────── */}
-      <SectionHeader icon="refresh-cw" title="Regenerative Braking" />
+      <SectionHeader icon="refresh" title="Regenerative Braking" />
       <View style={[s.infoCard, { backgroundColor: C.card, borderColor: C.border }]}>
         <EstimateTag text="Estimated — no direct telemetry available from session logs" C={C} />
         <View style={s.infoRow}>
@@ -345,7 +363,7 @@ export function AnalyticsScreen() {
           <View style={s.regenStat}>
             <Text style={[s.regenStatVal, { color: C.text }]}>RM {stats.regenCostSaved.toFixed(2)}</Text>
             <Text style={[s.regenStatLabel, { color: C.textMuted }]}>Est. cost saved</Text>
-            <Text style={[s.regenStatFormula, { color: C.textMuted }]}>{`${stats.regenKwh.toFixed(1)} kWh × RM ${stats.avgCostPerKwh?.toFixed(2) ?? '0.50'}/kWh`}</Text>
+            <Text style={[s.regenStatFormula, { color: C.textMuted }]}>{`${stats.regenKwh.toFixed(1)} kWh × RM ${stats.tariffUsed.toFixed(2)}/kWh${stats.avgCostPerKwh ? '' : ' (assumed)'}`}</Text>
           </View>
         </View>
 
@@ -362,17 +380,25 @@ export function AnalyticsScreen() {
       </View>
 
       {/* ── ICE cost comparison ───────────────────────────────────────── */}
-      <SectionHeader icon="dollar-sign" title="Lifetime Cost vs Petrol Car" />
+      <SectionHeader icon="cash" title="Lifetime Cost vs Petrol Car" />
 
       {stats.iceCost != null && stats.savings != null ? (
         <>
           {stats.distanceIsEstimated && (
             <EstimateTag text={`Distance estimated from rated efficiency — log trip km for exact figures`} C={C} />
           )}
+          {stats.costIsEstimated && (
+            <EstimateTag
+              text={`Charging cost estimated at RM ${stats.tariffUsed.toFixed(2)}/kWh for ${stats.unloggedSessionCount} session${stats.unloggedSessionCount === 1 ? '' : 's'} with no cost logged`}
+              C={C}
+            />
+          )}
           <View style={[s.savingsCard, { backgroundColor: C.card, borderColor: C.border }]}>
             <View style={s.savingsTop}>
               <View>
-                <Text style={[s.savingsLabel, { color: C.textMuted }]}>You saved</Text>
+                <Text style={[s.savingsLabel, { color: C.textMuted }]}>
+                  {stats.savings >= 0 ? 'You saved' : 'Charging cost more by'}
+                </Text>
                 <Text style={[s.savingsAmount, { color: stats.savings >= 0 ? '#22c55e' : C.red }]}>
                   {stats.savings >= 0 ? '+' : ''}RM {Math.abs(stats.savings).toFixed(2)}
                 </Text>
@@ -381,7 +407,7 @@ export function AnalyticsScreen() {
                 <View style={[s.savingsBadge, { backgroundColor: stats.savings >= 0 ? '#22c55e22' : C.red + '22' }]}>
                   <MaterialCommunityIcons name={stats.savings >= 0 ? 'trending-up' : 'trending-down'} size={16} color={stats.savings >= 0 ? '#22c55e' : C.red} />
                   <Text style={[s.savingsBadgeText, { color: stats.savings >= 0 ? '#22c55e' : C.red }]}>
-                    {stats.savingsPct}% cheaper
+                    {Math.abs(stats.savingsPct)}% {stats.savings >= 0 ? 'cheaper' : 'more'}
                   </Text>
                 </View>
               )}
@@ -389,8 +415,10 @@ export function AnalyticsScreen() {
 
             <FormulaBox lines={[
               `ICE cost = ${Math.round(stats.totalDistKm!)} km ÷ 100 × ${ICE_LITRES_PER_100KM}L × RM${RON95_RM_PER_LITRE} = RM ${stats.iceCost.toFixed(2)}`,
-              `EV cost  = RM ${stats.totalCost.toFixed(2)} (actual charging cost)`,
-              `Savings  = RM ${stats.iceCost.toFixed(2)} − RM ${stats.totalCost.toFixed(2)} = RM ${stats.savings.toFixed(2)}`,
+              `EV cost  = RM ${stats.totalCost.toFixed(2)} (${!stats.costIsEstimated ? 'actual charging cost' : stats.unloggedSessionCount === stats.sessionCount ? 'estimated' : 'partly estimated'})`,
+              stats.savings >= 0
+                ? `Savings  = RM ${stats.iceCost.toFixed(2)} − RM ${stats.totalCost.toFixed(2)} = RM ${stats.savings.toFixed(2)}`
+                : `Extra    = RM ${stats.totalCost.toFixed(2)} − RM ${stats.iceCost.toFixed(2)} = RM ${Math.abs(stats.savings).toFixed(2)}`,
             ]} C={C} />
 
             <View style={s.costCompare}>
@@ -410,18 +438,18 @@ export function AnalyticsScreen() {
           </View>
         </>
       ) : (
-        <EmptyCard icon="dollar-sign" title="No vehicle selected"
+        <EmptyCard icon="cash" title="No vehicle selected"
           hint="Add your vehicle to estimate distance driven and compare EV charging cost against equivalent RON95 petrol expenses." />
       )}
 
       {/* ── CO2 ───────────────────────────────────────────────────────── */}
-      <SectionHeader icon="wind" title="Environmental Impact" />
+      <SectionHeader icon="weather-windy" title="Environmental Impact" />
       {stats.totalDistKm ? (
         <View style={[s.infoCard, { backgroundColor: C.card, borderColor: C.border }]}>
           <View style={s.cardRow}>
             <StatCard icon="cloud-off" label="CO₂ Avoided" value={stats.co2Saved.toFixed(1)} unit="kg"
               formula={`ICE ${stats.iceCo2.toFixed(1)} kg − grid ${stats.evCo2.toFixed(1)} kg`} color="#22c55e" />
-            <StatCard icon="sun" label="Trees Equiv." value={stats.treesEquiv.toFixed(1)} unit="trees/yr"
+            <StatCard icon="white-balance-sunny" label="Trees Equiv." value={stats.treesEquiv.toFixed(1)} unit="trees/yr"
               formula={`${stats.co2Saved.toFixed(1)} ÷ ${TREE_CO2_KG_PER_YEAR} kg/tree`} color="#a78bfa" />
           </View>
           <FormulaBox lines={[
@@ -459,7 +487,7 @@ export function AnalyticsScreen() {
       {/* ── Session chart ──────────────────────────────────────────────── */}
       {stats.last7.length > 0 && (
         <>
-          <SectionHeader icon="bar-chart-2" title="Recent Sessions (kWh)" />
+          <SectionHeader icon="chart-bar" title="Recent Sessions (kWh)" />
           <View style={[s.chartCard, { backgroundColor: C.card, borderColor: C.border }]}>
             <View style={s.chartBars}>
               {stats.last7.map((session, i) => (
