@@ -5,7 +5,7 @@ import { GeoResult } from '../services/geocodingService';
 import { RouteStep } from '../services/routeService';
 import { signOut as supabaseSignOut, deleteAccount as supabaseDeleteAccount } from '../services/authService';
 import { supabase } from '../services/supabase';
-import { fetchVehicle, fetchFleet, saveVehicle, addFleetVehicleInDB, removeFleetVehicleInDB, updateFleetVehicleInDB, saveChargingSession, fetchChargingSessions } from '../services/userService';
+import { fetchVehicle, fetchFleet, saveVehicle, deleteVehicle, addFleetVehicleInDB, removeFleetVehicleInDB, updateFleetVehicleInDB, saveChargingSession, fetchChargingSessions } from '../services/userService';
 import { loadDriverProfile, DriverProfile, DEFAULT_PROFILE } from '../services/drivingTelemetry';
 import { logger } from '../logger';
 
@@ -385,10 +385,15 @@ export const useStore = create<PlugOutState>((set, get) => ({
     removeFleetVehicleInDB(id).catch(e => logger.error('removeFleetVehicle', e));
     if (!wasActive) return;
     const { profile, vehicle } = get();
-    if (profile?.id && vehicle) {
+    if (!profile?.id) return;
+    if (vehicle) {
       saveVehicle(profile.id, vehicle).catch(() => {});
       // Same as setVehicle: reload sessions scoped to the newly active vehicle
       get().loadChargingSessions();
+    } else {
+      // Last vehicle removed — clear the stored active vehicle too, otherwise the
+      // stale row would bring a "ghost" vehicle back on the next login.
+      deleteVehicle(profile.id).catch((e) => logger.error('deleteVehicle', e));
     }
   },
   setVehicle: (vehicle) => {

@@ -25,6 +25,12 @@ export async function saveVehicle(userId: string, vehicle: EVVehicle): Promise<v
   if (error) { logger.error('saveVehicle', error); throw error; }
 }
 
+/** Clears the user's active-vehicle row (used when their last fleet vehicle is removed). */
+export async function deleteVehicle(userId: string): Promise<void> {
+  const { error } = await supabase.from('vehicles').delete().eq('user_id', userId);
+  if (error) { logger.error('deleteVehicle', error); throw error; }
+}
+
 export async function addFleetVehicleInDB(userId: string, vehicle: EVVehicle): Promise<void> {
   const { error } = await supabase.from('ev_fleet').upsert({
     id:                       vehicle.id,
