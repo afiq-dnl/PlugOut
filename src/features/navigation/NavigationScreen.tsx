@@ -114,10 +114,8 @@ function BatteryIndicator({ pct }: { pct: number }) {
 
 export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: AppTab) => void; activeTab: AppTab }) {
   const C = useThemeColors();
-  const s = React.useMemo(() => makeStyles(C), [C]);
-  const isDark = useColorScheme() === 'dark';
-
   const insets = useSafeAreaInsets();
+  const s = React.useMemo(() => makeStyles(C, insets), [C, insets]);
 
   const cameraRef   = useRef<Camera>(null);
   const inputRef    = useRef<TextInput>(null);
@@ -128,7 +126,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const _batteryPct        = useStore(st => st.batteryPct);
   const setBatteryPct      = useStore(st => st.setBatteryPct);
   const setVehicleBattery  = useStore(st => st.setVehicleBattery);
-  // Use per-vehicle battery level (same source as HomeScreen) so arrival
+  // Use per-vehicle battery level so arrival
   // battery is calculated from the user's actual current charge, not the default 80%.
   const batteryPct = vehicle
     ? (vehicleBatteries[vehicle.make + ':' + vehicle.model] ?? _batteryPct)
@@ -147,7 +145,12 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const endChargerSession     = useStore(st => st.endChargerSession);
   const addChargingSession    = useStore(st => st.addChargingSession);
 
-  const [mapStyle, setMapStyle] = useState(isDay() ? DAY_STYLE : NIGHT_STYLE);
+  const colorScheme = useColorScheme();
+  const [mapStyle, setMapStyle] = useState(colorScheme === 'dark' ? NIGHT_STYLE : isDay() ? DAY_STYLE : NIGHT_STYLE);
+
+  useEffect(() => {
+    setMapStyle(colorScheme === 'dark' ? NIGHT_STYLE : isDay() ? DAY_STYLE : NIGHT_STYLE);
+  }, [colorScheme]);
 
 
   const [destText,    setDestText]    = useState('');
@@ -164,6 +167,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const [loading,             setLoading]             = useState(false);
   const [isNavigating,        setIsNavigating]        = useState(false);
   useKeepAwake(isNavigating ? 'navigation' : undefined);
+  const [navFollowing,        setNavFollowing]        = useState(true);
+  const [mapPannedAway,       setMapPannedAway]       = useState(false);
+  const [navHudHeight,        setNavHudHeight]        = useState(200);
   const [chargeStopIncluded,  setChargeStopIncluded]  = useState(false);
   const [stopRouteLoading,    setStopRouteLoading]    = useState(false);
   const [routeSteps,          setRouteSteps]          = useState<RouteStep[]>([]);
@@ -195,6 +201,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const [searchFocused,   setSearchFocused]   = useState(false);
   const searchTimeout      = useRef<ReturnType<typeof setTimeout> | null>(null);
   const blurTimeoutRef     = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchAbortRef     = useRef<AbortController | null>(null);
+  const routeAbortRef      = useRef<{ aborted: boolean } | null>(null);
   const prevLocRef         = useRef<{ loc: typeof userLocation; ts: number } | null>(null);
   const offRouteCountRef   = useRef(0);
   const lastRerouteRef     = useRef(0);
@@ -204,6 +212,14 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const mapLoadedRef        = useRef(false);
   const lastTrafficRefresh  = useRef(0);
   const remainingRouteRef   = useRef<Coordinates[]>([]);
+
+  // Refs for stale-closure fixes (BUG-26, BUG-42, BUG-43, BUG-27)
+  const nearbyChargersRef        = useRef(nearbyChargers);
+  const routeLineRef             = useRef(routeLine);
+  const destinationChargerRef    = useRef(destinationCharger);
+  const activeChargerSessionRef  = useRef(activeChargerSession);
+  const routeStepsRef            = useRef(routeSteps);
+  const currentStepIdxRef        = useRef(currentStepIdx);
 
   const [keyboardOffset, setKeyboardOffset] = useState(0);
 
@@ -249,6 +265,14 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     });
   }
 
+  // Sync refs so stale-closure effects always read the latest values
+  useEffect(() => { nearbyChargersRef.current = nearbyChargers; }, [nearbyChargers]);
+  useEffect(() => { routeLineRef.current = routeLine; }, [routeLine]);
+  useEffect(() => { destinationChargerRef.current = destinationCharger; }, [destinationCharger]);
+  useEffect(() => { activeChargerSessionRef.current = activeChargerSession; }, [activeChargerSession]);
+  useEffect(() => { routeStepsRef.current = routeSteps; }, [routeSteps]);
+  useEffect(() => { currentStepIdxRef.current = currentStepIdx; }, [currentStepIdx]);
+
   // Auto day/night map style switching
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -264,10 +288,10 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
 
   // Load recent destinations on mount (priority 4)
   useEffect(() => {
-    getRecentDestinations().then(setRecentDests);
+    getRecentDestinations().then(setRecentDests).catch(() => {});
   }, []);
 
-  // Consume pendingNavTarget set by TyreShopsScreen (or any other screen)
+  // Consume pendingNavTarget set by other screens
   useEffect(() => {
     if (!pendingNavTarget) return;
     setDestination(pendingNavTarget);
@@ -325,6 +349,10 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
 
   useEffect(() => {
     if (!destination) return;
+
+    const token = { aborted: false };
+    routeAbortRef.current = token;
+
     setLoading(true);
     setAnalysis(null);
     setRouteLine([]);
@@ -332,15 +360,22 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     setCurrentStepIdx(0);
     setChargeStopIncluded(false);
 
-    const routePromise = getRoute(origin, destination.coordinates).catch((err) => {
-      console.error('[PlugOut] getRoute failed:', err?.message ?? err);
-      return null;
-    });
+    const routePromise = getRoute(origin, destination.coordinates);
     const analysisPromise = vehicle
-      ? analyzeRoute(origin, destination.coordinates, vehicle, batteryPct, nearbyChargers)
+      ? analyzeRoute(origin, destination.coordinates, vehicle, batteryPct, nearbyChargersRef.current)
       : Promise.resolve(null);
 
-    Promise.all([analysisPromise, routePromise]).then(([a, route]) => {
+    Promise.allSettled([analysisPromise, routePromise]).then(([analysisResult, routeResult]) => {
+      if (token.aborted) return;
+
+      const route = routeResult.status === 'fulfilled' ? routeResult.value : null;
+      const a = analysisResult.status === 'fulfilled' ? analysisResult.value : null;
+
+      if (routeResult.status === 'rejected') {
+        Alert.alert('Route unavailable', 'Could not calculate a route. Check your connection and try again.');
+        return;
+      }
+
       setAnalysis(a);
       if (route?.geometry) setRouteLine(route.geometry);
       if (route?.steps)    setRouteSteps(route.steps);
@@ -355,8 +390,12 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       const ne: [number, number] = [Math.max(...lngs), Math.max(...lats)];
       const sw: [number, number] = [Math.min(...lngs), Math.min(...lats)];
       cameraRef.current?.fitBounds(ne, sw, [80, 40, 320, 40], 800);
-    }).catch(() => {}).finally(() => setLoading(false));
-  }, [destination]);
+    }).finally(() => {
+      if (!token.aborted) setLoading(false);
+    });
+
+    return () => { token.aborted = true; };
+  }, [destination, customOrigin, vehicle, batteryPct]);
 
   const { workshops }        = useNearbyWorkshops();
   const { shops: tyreShops } = useNearbyTyreShops();
@@ -376,6 +415,13 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
 
   function handleSwap() {
     if (!destination) return;
+    if (searchTimeout.current) {
+      clearTimeout(searchTimeout.current);
+      searchTimeout.current = null;
+    }
+    searchAbortRef.current?.abort();
+    setDestResults([]);
+    setDestLoading(false);
     const prevDest = destination;
     const prevOrigin: GeoResult = customOrigin ?? {
       label: 'My Location',
@@ -396,9 +442,20 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     if (searchTimeout.current) clearTimeout(searchTimeout.current);
     if (!text.trim()) { setDestResults([]); return; }
     searchTimeout.current = setTimeout(async () => {
+      // Cancel any previous in-flight request so a slow earlier response
+      // cannot overwrite results from a faster later one (BUG-44).
+      searchAbortRef.current?.abort();
+      const controller = new AbortController();
+      searchAbortRef.current = controller;
       setDestLoading(true);
-      try { setDestResults(await searchPlaces(text)); }
-      finally { setDestLoading(false); }
+      try {
+        const results = await searchPlaces(text);
+        if (!controller.signal.aborted) setDestResults(results);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError' && !controller.signal.aborted) setDestResults([]);
+      } finally {
+        if (!controller.signal.aborted) setDestLoading(false);
+      }
     }, 500);
   }
 
@@ -410,7 +467,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     if (blurTimeoutRef.current) clearTimeout(blurTimeoutRef.current);
     Keyboard.dismiss();
     // Priority 4: save to recent history
-    saveRecentDest(r).then(() => getRecentDestinations().then(setRecentDests));
+    saveRecentDest(r).then(() => getRecentDestinations().then(setRecentDests)).catch(() => {});
   }
 
   function toggleFilter(key: FilterKey) {
@@ -537,7 +594,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       setIsNavigating(false);
       const summary = endTrip();
       if (summary) updateDriverProfile(summary).then(setDriverProfile).catch(() => {});
-      if (destinationCharger && !activeChargerSession) {
+      if (destinationChargerRef.current && !activeChargerSessionRef.current) {
         setArrivalModalVisible(true);
       } else {
         Alert.alert('Arrived!', `You have arrived at ${destination?.label ?? 'your destination'}.`);
@@ -547,11 +604,11 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
 
   // Advance turn-by-turn step at 30 m
   useEffect(() => {
-    if (!isNavigating || !userLocation || routeSteps.length === 0) return;
-    const step = routeSteps[currentStepIdx];
-    if (!step || currentStepIdx >= routeSteps.length - 1) return;
+    if (!isNavigating || !userLocation || routeStepsRef.current.length === 0) return;
+    const step = routeStepsRef.current[currentStepIdxRef.current];
+    if (!step || currentStepIdxRef.current >= routeStepsRef.current.length - 1) return;
     const dist = haversineKm(userLocation, step.maneuverLocation);
-    if (dist < 0.03) setCurrentStepIdx(i => Math.min(i + 1, routeSteps.length - 1));
+    if (dist < 0.03) setCurrentStepIdx(i => Math.min(i + 1, routeStepsRef.current.length - 1));
   }, [userLocation, isNavigating]);
 
   // Speed tracking
@@ -577,7 +634,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
 
   // Trail trim + off-route detection
   useEffect(() => {
-    if (!isNavigating || !userLocation || routeLine.length < 2) return;
+    if (!isNavigating || !userLocation || routeLineRef.current.length < 2) return;
 
     // ── Display trim ─────────────────────────────────────────────────────────
     // Search the already-trimmed route (via ref) so we never snap backward.
@@ -601,8 +658,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     // because remainingRouteRef[0] is the prepended userLocation (distance ≈ 0),
     // which would permanently suppress the off-route counter.
     let offRouteDist = Infinity;
-    for (let i = 0; i < routeLine.length; i++) {
-      const d = haversineKm(routeLine[i], userLocation);
+    const currentRouteLine = routeLineRef.current;
+    for (let i = 0; i < currentRouteLine.length; i++) {
+      const d = haversineKm(currentRouteLine[i], userLocation);
       if (d < offRouteDist) offRouteDist = d;
     }
 
@@ -625,6 +683,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     if (now - lastTrafficRefresh.current > 120_000 && userLocation && destination) {
       lastTrafficRefresh.current = now;
       getRoute(userLocation, destination.coordinates).then((fresh) => {
+        if (!fresh) return;
         setRouteSteps(fresh.steps);
         setTrafficFactor(fresh.trafficFactor);
       }).catch(() => {});
@@ -635,6 +694,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     if (!destination) return;
     setCurrentStepIdx(0);
     setIsNavigating(true);
+    setNavFollowing(true);
+    setMapPannedAway(false);
     setRemainingRoute(routeLine);
     offRouteCountRef.current = 0;
     lastRerouteRef.current = 0;
@@ -648,6 +709,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
 
   function handleEndNavigation() {
     setIsNavigating(false);
+    setNavFollowing(true);
+    setMapPannedAway(false);
     const summary = endTrip();
     if (summary) {
       updateDriverProfile(summary).then(updated => {
@@ -664,6 +727,15 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     if (destinationCharger && !activeChargerSession) {
       setArrivalModalVisible(true);
     }
+  }
+
+  function handleRecenterNav() {
+    setMapPannedAway(false);
+    // Toggling followUserLocation off then back on forces the native camera
+    // to resume tracking — a plain setCamera() call is a no-op while
+    // followUserLocation is already true.
+    setNavFollowing(false);
+    requestAnimationFrame(() => setNavFollowing(true));
   }
 
   async function handleToggleChargeStop() {
@@ -767,11 +839,16 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           mapLoadedRef.current = true;
           if (userLocation) centerOnUserOnce(userLocation);
         }}
+        onCameraChanged={(state) => {
+          if (isNavigating && state.gestures.isGestureActive) {
+            setMapPannedAway(true);
+          }
+        }}
       >
         {isNavigating ? (
           <Camera
             ref={cameraRef}
-            followUserLocation={true}
+            followUserLocation={navFollowing}
             followUserMode={UserTrackingMode.FollowWithCourse}
             followZoomLevel={17}
             followPitch={45}
@@ -847,6 +924,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#1D4ED8', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }}>
               <MaterialCommunityIcons name="wrench" size={13} color="#fff" />
             </View>
+            <Mapbox.Callout title="" />
           </Mapbox.PointAnnotation>
         ))}
 
@@ -861,6 +939,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#7C3AED', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }}>
               <MaterialCommunityIcons name="car-tire-alert" size={13} color="#fff" />
             </View>
+            <Mapbox.Callout title="" />
           </Mapbox.PointAnnotation>
         ))}
 
@@ -870,6 +949,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             coordinate={[destination.coordinates.longitude, destination.coordinates.latitude]}
           >
             <View style={s.destMarker} />
+            <Mapbox.Callout title="" />
           </Mapbox.PointAnnotation>
         )}
 
@@ -884,6 +964,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             <View style={s.stopMarker}>
               <MaterialCommunityIcons name="lightning-bolt" size={12} color="#fff" />
             </View>
+            <Mapbox.Callout title="" />
           </Mapbox.PointAnnotation>
         )}
 
@@ -964,9 +1045,21 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       )}
 
 
+      {/* ── Recenter button (navigation only, shown after the user pans the map) ── */}
+      {isNavigating && mapPannedAway && (
+        <TouchableOpacity
+          style={[s.navRecenterBtn, { bottom: navHudHeight + 16 }]}
+          onPress={handleRecenterNav}
+          activeOpacity={0.85}
+        >
+          <MaterialCommunityIcons name="crosshairs-gps" size={16} color="#111111" />
+          <Text style={s.navRecenterTxt}>Recentre</Text>
+        </TouchableOpacity>
+      )}
+
       {/* ── Navigation HUD ───────────────────────────────────────────────────── */}
       {isNavigating && (
-        <View style={s.navHUD}>
+        <View style={s.navHUD} onLayout={(e) => setNavHudHeight(e.nativeEvent.layout.height)}>
           <SafeAreaView edges={['bottom']}>
             <View style={s.navStats}>
               <View style={s.navStat}>
@@ -1680,7 +1773,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   );
 }
 
-function makeStyles(C: ColorSet) {
+function makeStyles(C: ColorSet, insets: { top: number; right: number; bottom: number; left: number }) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: C.bg },
 
@@ -1728,7 +1821,7 @@ function makeStyles(C: ColorSet) {
     layersBadge:      { width: 18, height: 18, borderRadius: 9, backgroundColor: C.onAccent, alignItems: 'center', justifyContent: 'center' },
     layersBadgeTxt:   { fontSize: 10, fontWeight: '800', color: C.accent },
 
-    layersSheet:      { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, padding: 20, paddingBottom: 36, gap: 4 },
+    layersSheet:      { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, padding: 20, paddingBottom: Math.max(insets.bottom + 16, 36), gap: 4 },
     layersHandle:     { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 8 },
     layersTitle:      { fontSize: 17, fontWeight: '800', marginBottom: 12 },
     layersSectionLabel: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 4, marginBottom: 8 },
@@ -1764,7 +1857,7 @@ function makeStyles(C: ColorSet) {
       elevation: 5,
     },
 
-    bottomPanel: { backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: 1, borderColor: C.border, padding: 16, paddingBottom: Platform.OS === 'ios' ? 30 : 16 },
+    bottomPanel: { backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: 1, borderColor: C.border, padding: 16, paddingBottom: Math.max(insets.bottom, 16) },
 
     routeHeader:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
     routeDestLabel:  { flex: 1, fontSize: 14, fontWeight: '600', color: C.text, marginRight: 8 },
@@ -1819,6 +1912,24 @@ function makeStyles(C: ColorSet) {
     endNavTxt:  { fontSize: 16, fontWeight: '800', color: '#fff' },
     muteBtn:    { width: 46, height: 46, borderRadius: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
 
+    navRecenterBtn: {
+      position: 'absolute',
+      right: 16,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+      borderRadius: 20,
+      backgroundColor: C.accentFg,
+      zIndex: 16,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.3,
+      shadowRadius: 4,
+    },
+    navRecenterTxt: { fontSize: 13, fontWeight: '700', color: '#111111' },
+
     // Priority 3: charger info sheet
     overlay: {
       position: 'absolute',
@@ -1832,7 +1943,7 @@ function makeStyles(C: ColorSet) {
       borderTopLeftRadius: 24,
       borderTopRightRadius: 24,
       padding: 20,
-      paddingBottom: Platform.OS === 'ios' ? 36 : 24,
+      paddingBottom: Math.max(insets.bottom + 16, 24),
       borderTopWidth: 1,
       borderColor: C.border,
     },
@@ -1877,7 +1988,7 @@ function makeStyles(C: ColorSet) {
       gap: 12,
       paddingHorizontal: 16,
       paddingVertical: 14,
-      paddingBottom: Platform.OS === 'ios' ? 30 : 14,
+      paddingBottom: Math.max(insets.bottom, 14),
       borderTopWidth: 1,
       zIndex: 20,
     },
@@ -1898,7 +2009,7 @@ function makeStyles(C: ColorSet) {
     arrivalDismissTxt:{ fontSize: 15, fontWeight: '600' },
 
     // End session modal
-    endModal:         { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, padding: 20, paddingBottom: 36, gap: 12 },
+    endModal:         { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, padding: 20, paddingBottom: Math.max(insets.bottom + 16, 36), gap: 12 },
     endModalHandle:   { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 4 },
     endModalTitle:    { fontSize: 17, fontWeight: '800' },
     endModalHint:     { fontSize: 12, marginTop: -4 },
