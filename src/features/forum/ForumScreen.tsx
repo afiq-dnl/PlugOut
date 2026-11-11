@@ -3,8 +3,9 @@ import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   TextInput, KeyboardAvoidingView, Platform, Animated,
   ActivityIndicator, Alert, Dimensions, Image, Keyboard,
-  RefreshControl,
+  RefreshControl, Modal,
 } from 'react-native';
+import { WebView } from 'react-native-webview';
 import * as WebBrowser from 'expo-web-browser';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Skeleton } from '../../components/ui';
@@ -387,10 +388,12 @@ function ComposeScreen({ onClose, onSubmit }: {
   const [keyboardHeight,   setKeyboardHeight]   = useState(0);
 
   useEffect(() => {
-    const willShow = Keyboard.addListener('keyboardWillShow', (e) => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent  = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const willShow = Keyboard.addListener(showEvent, (e) => {
       setKeyboardHeight(e.endCoordinates.height);
     });
-    const willHide = Keyboard.addListener('keyboardWillHide', () => {
+    const willHide = Keyboard.addListener(hideEvent, () => {
       setKeyboardHeight(0);
     });
     return () => { willShow.remove(); willHide.remove(); };
@@ -405,8 +408,11 @@ function ComposeScreen({ onClose, onSubmit }: {
   async function handlePost() {
     if (!canPost || posting) return;
     setPosting(true);
-    await onSubmit(title.trim(), content.trim(), category, media);
-    setPosting(false);
+    try {
+      await onSubmit(title.trim(), content.trim(), category, media);
+    } finally {
+      setPosting(false);
+    }
   }
 
   async function requestPerm() {
@@ -614,6 +620,7 @@ function ReplyComposer({ onSubmit, hasCharger }: { onSubmit: (text: string, isSt
   const [text,      setText]      = useState('');
   const [isStatus,  setIsStatus]  = useState(false);
   const [statusVal, setStatusVal] = useState<'operational' | 'degraded' | 'offline'>('operational');
+  const [posting,   setPosting]   = useState(false);
 
   return (
     <View style={comp.wrap}>
@@ -657,13 +664,17 @@ function ReplyComposer({ onSubmit, hasCharger }: { onSubmit: (text: string, isSt
           maxLength={1000}
         />
         <TouchableOpacity
-          style={[comp.sendBtn, !text.trim() && comp.sendBtnDisabled]}
+          style={[comp.sendBtn, (posting || !text.trim()) && comp.sendBtnDisabled]}
+          disabled={posting || !text.trim()}
           onPress={() => {
-            if (text.trim()) {
-              onSubmit(text.trim(), isStatus, isStatus ? statusVal : undefined);
-              setText('');
-              setIsStatus(false);
-            }
+            if (!text.trim() || posting) return;
+            setPosting(true);
+            Promise.resolve(onSubmit(text.trim(), isStatus, isStatus ? statusVal : undefined))
+              .then(() => {
+                setText('');
+                setIsStatus(false);
+              })
+              .finally(() => setPosting(false));
           }}
           activeOpacity={0.8}
         >
@@ -687,6 +698,7 @@ function ThreadDetailView({ threadId, userId, authorName, reputationTags, vehicl
   const [thread,         setThread]         = useState<ForumThread | null>(null);
   const [replies,        setReplies]        = useState<ForumReply[]>([]);
   const [loading,        setLoading]        = useState(true);
+  const [loadError,      setLoadError]      = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
 
@@ -699,43 +711,66 @@ function ThreadDetailView({ threadId, userId, authorName, reputationTags, vehicl
   }, []);
 
   const load = useCallback(async () => {
-    const [t, r] = await Promise.all([getThread(threadId), getReplies(threadId)]);
-    setThread(t);
-    setReplies(r);
-    setLoading(false);
+    setLoading(true);
+    setLoadError(false);
+    try {
+      const [t, r] = await Promise.all([getThread(threadId), getReplies(threadId)]);
+      setThread(t);
+      setReplies(r);
+    } catch {
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
   }, [threadId]);
 
   useEffect(() => { load(); }, [load]);
 
   async function handleUpvoteThread() {
-    const updated = await toggleUpvoteThread(threadId, userId);
-    if (updated) setThread(updated);
+    try {
+      const updated = await toggleUpvoteThread(threadId, userId);
+      if (updated) setThread(updated);
+    } catch {
+      // silent — low-stakes interaction
+    }
   }
 
   async function handleUpvoteReply(replyId: string) {
-    const updated = await toggleUpvoteReply(threadId, replyId, userId);
-    if (updated) setReplies((prev) => prev.map((r) => r.id === replyId ? updated : r));
+    try {
+      const updated = await toggleUpvoteReply(threadId, replyId, userId);
+      if (updated) setReplies((prev) => prev.map((r) => r.id === replyId ? updated : r));
+    } catch {
+      // silent — low-stakes interaction
+    }
   }
 
   async function handleVerify(replyId: string) {
-    const updated = await verifyStatusReport(threadId, replyId, userId);
-    if (updated) setReplies((prev) => prev.map((r) => r.id === replyId ? updated : r));
+    try {
+      const updated = await verifyStatusReport(threadId, replyId, userId);
+      if (updated) setReplies((prev) => prev.map((r) => r.id === replyId ? updated : r));
+    } catch {
+      // silent — low-stakes interaction
+    }
   }
 
   async function handleSubmitReply(content: string, isStatus: boolean, statusValue?: 'operational' | 'degraded' | 'offline') {
-    const reply = await createReply({
-      threadId,
-      content,
-      authorId: userId,
-      authorName,
-      reputationTags,
-      vehicleTag,
-      isStatusReport: isStatus,
-      statusValue,
-    });
-    setReplies((prev) => [...prev, reply]);
-    if (thread) setThread({ ...thread, replyCount: thread.replyCount + 1 });
-    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+    try {
+      const reply = await createReply({
+        threadId,
+        content,
+        authorId: userId,
+        authorName,
+        reputationTags,
+        vehicleTag,
+        isStatusReport: isStatus,
+        statusValue,
+      });
+      setReplies((prev) => [...prev, reply]);
+      if (thread) setThread({ ...thread, replyCount: thread.replyCount + 1 });
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+    } catch {
+      Alert.alert('Reply failed', 'Could not post your reply. Please try again.');
+    }
   }
 
   const voted = thread?.upvotedBy.includes(userId) ?? false;
@@ -755,6 +790,14 @@ function ThreadDetailView({ threadId, userId, authorName, reputationTags, vehicl
       <View style={{ flex: 1, paddingBottom: keyboardHeight }}>
         {loading ? (
           <View style={dv.loadingWrap}><ActivityIndicator color={C.accentFg} size="large" /></View>
+        ) : loadError ? (
+          <View style={dv.loadingWrap}>
+            <MaterialCommunityIcons name="wifi-off" size={28} color={C.textMuted} />
+            <Text style={{ color: C.textMuted, marginTop: 10 }}>Failed to load thread</Text>
+            <TouchableOpacity onPress={load} style={{ marginTop: 12 }}>
+              <Text style={{ color: C.accentFg, fontWeight: '600' }}>Retry</Text>
+            </TouchableOpacity>
+          </View>
         ) : !thread ? (
           <View style={dv.loadingWrap}><Text style={{ color: C.textMuted }}>Thread not found</Text></View>
         ) : (
@@ -842,15 +885,35 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
   const [activeCategory, setActiveCategory] = useState<ForumCategory | 'all'>('all');
   const [filterAtEnd,    setFilterAtEnd]    = useState(false);
   const [loading,        setLoading]        = useState(true);
+  const [loadError,      setLoadError]      = useState(false);
+  const [refreshing,     setRefreshing]     = useState(false);
   const [showCompose,    setShowCompose]    = useState(false);
   const composeY = useRef(new Animated.Value(SCREEN_H)).current;
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(false);
     const cat = activeCategory === 'all' ? undefined : activeCategory;
-    setThreads(await getThreads(cat));
-    setLoading(false);
+    try {
+      setThreads(await getThreads(cat));
+    } catch {
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
   }, [activeCategory]);
+
+  async function handleRefresh() {
+    setRefreshing(true);
+    const cat = activeCategory === 'all' ? undefined : activeCategory;
+    try {
+      setThreads(await getThreads(cat));
+    } catch {
+      // silent on pull-to-refresh failure
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   useEffect(() => { load(); }, [load]);
 
@@ -867,14 +930,27 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
   }
 
   async function handleUpvote(threadId: string) {
-    const updated = await toggleUpvoteThread(threadId, userId);
-    if (updated) setThreads((prev) => prev.map((t) => t.id === threadId ? updated : t));
+    try {
+      const updated = await toggleUpvoteThread(threadId, userId);
+      if (updated) setThreads((prev) => prev.map((t) => t.id === threadId ? updated : t));
+    } catch {
+      // silent — low-stakes interaction
+    }
   }
 
   async function handleNewThread(title: string, content: string, category: ForumCategory, _media: MediaItem[]) {
-    await createThread({ title, content, category, authorId: userId, authorName, reputationTags, vehicleTag });
-    closeCompose();
-    await load();
+    try {
+      await createThread({ title, content, category, authorId: userId, authorName, reputationTags, vehicleTag });
+      closeCompose();
+    } catch {
+      Alert.alert('Post failed', 'Could not submit your post. Please try again.');
+      return;
+    }
+    try {
+      await load();
+    } catch {
+      // silent — thread was created, reload failure is non-fatal
+    }
   }
 
   const pinned  = threads.filter((t) => t.isPinned);
@@ -922,11 +998,20 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
 
       {loading ? (
         <View style={lv.loadingWrap}><ActivityIndicator color={C.accentFg} /></View>
+      ) : loadError ? (
+        <View style={lv.loadingWrap}>
+          <MaterialCommunityIcons name="wifi-off" size={28} color={C.textMuted} />
+          <Text style={{ color: C.textMuted, marginTop: 10 }}>Failed to load threads</Text>
+          <TouchableOpacity onPress={load} style={{ marginTop: 12 }}>
+            <Text style={{ color: C.accentFg, fontWeight: '600' }}>Retry</Text>
+          </TouchableOpacity>
+        </View>
       ) : (
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={lv.list}
           showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={C.accentFg} />}
         >
           <View style={lv.statsBar}>
             <View style={lv.stat}><MaterialCommunityIcons name="account-group" size={12} color={C.accentFg} /><Text style={lv.statText}>{threads.length} threads</Text></View>
@@ -1000,7 +1085,9 @@ interface NewsItem {
 }
 
 function newsTimeAgo(dateStr: string): string {
-  const diff = Date.now() - new Date(dateStr).getTime();
+  const ms = new Date(dateStr).getTime();
+  if (!dateStr || isNaN(ms)) return 'Recently';
+  const diff = Date.now() - ms;
   const h = Math.floor(diff / 3_600_000);
   const d = Math.floor(diff / 86_400_000);
   if (h < 1)  return 'Just now';
@@ -1012,24 +1099,34 @@ function newsTimeAgo(dateStr: string): string {
 
 function NewsView({ C }: { C: ReturnType<typeof useThemeColors> }) {
   const s = React.useMemo(() => makeNewsStyles(C), [C]);
-  const [news, setNews]           = useState<NewsItem[]>([]);
-  const [loading, setLoading]     = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
+  const insets = useSafeAreaInsets();
+  const [news, setNews]               = useState<NewsItem[]>([]);
+  const [loading, setLoading]         = useState(true);
+  const [refreshing, setRefreshing]   = useState(false);
+  const [webViewUrl, setWebViewUrl]   = useState<string | null>(null);
+  const [webViewTitle, setWebViewTitle] = useState('');
+  const [webLoading, setWebLoading]   = useState(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => { return () => { mountedRef.current = false; }; }, []);
 
   const fetchNews = useCallback((isRefresh = false) => {
     const key = process.env.EXPO_PUBLIC_GNEWS_API_KEY;
-    if (!key) return;
+    if (!key) { setLoading(false); return; }
     isRefresh ? setRefreshing(true) : setLoading(true);
-    fetch(`https://gnews.io/api/v4/search?q=electric+vehicle+malaysia+EV&lang=en&max=10&apikey=${key}`)
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    fetch(`https://gnews.io/api/v4/search?q=electric+vehicle+malaysia+EV&lang=en&max=10&apikey=${key}`, { signal: controller.signal })
       .then(r => r.json())
-      .then(j => { if (j.articles?.length) setNews(j.articles.slice(0, 10)); })
+      .then(j => { if (mountedRef.current && j.articles?.length) setNews(j.articles.slice(0, 10)); })
       .catch(() => {})
-      .finally(() => { setLoading(false); setRefreshing(false); });
+      .finally(() => { clearTimeout(timeout); if (mountedRef.current) { setLoading(false); setRefreshing(false); } });
   }, []);
 
   useEffect(() => { fetchNews(); }, [fetchNews]);
 
   return (
+    <>
     <ScrollView
       style={{ flex: 1 }}
       contentContainerStyle={s.scroll}
@@ -1071,7 +1168,12 @@ function NewsView({ C }: { C: ReturnType<typeof useThemeColors> }) {
             key={i}
             style={s.card}
             activeOpacity={0.8}
-            onPress={() => item.url ? WebBrowser.openBrowserAsync(item.url) : undefined}
+            onPress={() => {
+              if (item.url) {
+                setWebViewTitle(item.source.name || 'Article');
+                setWebViewUrl(item.url);
+              }
+            }}
           >
             <View style={s.cardThumb}>
               {item.image ? (
@@ -1090,13 +1192,57 @@ function NewsView({ C }: { C: ReturnType<typeof useThemeColors> }) {
               <View style={s.cardMeta}>
                 <MaterialCommunityIcons name="clock-outline" size={11} color={C.textMuted} />
                 <Text style={s.cardMetaTxt}>{newsTimeAgo(item.publishedAt)}</Text>
-                <MaterialCommunityIcons name="open-in-new" size={11} color={C.textMuted} style={{ marginLeft: 'auto' }} />
+                <MaterialCommunityIcons name="book-open-outline" size={11} color={C.textMuted} style={{ marginLeft: 'auto' }} />
               </View>
             </View>
           </TouchableOpacity>
         ))
       )}
     </ScrollView>
+
+    {/* In-app article reader */}
+    <Modal
+      visible={!!webViewUrl}
+      animationType="slide"
+      transparent={false}
+      onRequestClose={() => setWebViewUrl(null)}
+    >
+      <View style={{ flex: 1, backgroundColor: C.bg }}>
+        {/* Header */}
+        <View style={{
+          paddingTop: insets.top,
+          borderBottomWidth: 1,
+          borderBottomColor: C.border,
+          backgroundColor: C.bg,
+        }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 8 }}>
+            <TouchableOpacity onPress={() => setWebViewUrl(null)} style={{ padding: 8, marginRight: 4 }} activeOpacity={0.7}>
+              <MaterialCommunityIcons name="arrow-left" size={22} color={C.text} />
+            </TouchableOpacity>
+            <Text style={{ ...T.labelLg, color: C.text, flex: 1 }} numberOfLines={1}>{webViewTitle}</Text>
+            {webLoading && <ActivityIndicator size="small" color={C.accentFg} style={{ marginRight: 8 }} />}
+          </View>
+        </View>
+        {/* WebView */}
+        {webViewUrl && (
+          <WebView
+            source={{ uri: webViewUrl }}
+            style={{ flex: 1 }}
+            onLoadStart={() => setWebLoading(true)}
+            onLoadEnd={() => setWebLoading(false)}
+            startInLoadingState={true}
+            renderLoading={() => (
+              <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: C.bg }}>
+                <ActivityIndicator size="large" color={C.accentFg} />
+              </View>
+            )}
+          />
+        )}
+        {/* Bottom safe area */}
+        <View style={{ height: insets.bottom, backgroundColor: C.bg }} />
+      </View>
+    </Modal>
+    </>
   );
 }
 
