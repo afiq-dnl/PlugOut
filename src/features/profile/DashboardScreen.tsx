@@ -103,6 +103,8 @@ function VehicleModal({ visible, onClose, onSave, initialBatteryPct }: VehicleMo
         setBatteryPct(pct);
       }
       handleClose();
+    } catch {
+      Alert.alert('Save failed', 'Could not save vehicle. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -315,6 +317,7 @@ function BatterySheet({
   onSave: (pct: number) => void;
 }) {
   const C = useThemeColors();
+  const insets = useSafeAreaInsets();
   const [pct, setPct] = React.useState(currentPct);
 
   React.useEffect(() => { if (visible) setPct(currentPct); }, [visible, currentPct]);
@@ -327,7 +330,7 @@ function BatterySheet({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <TouchableOpacity style={bs.overlay} activeOpacity={1} onPress={onClose} />
-      <View style={[bs.sheet, { backgroundColor: C.card, borderColor: C.border }]}>
+      <View style={[bs.sheet, { backgroundColor: C.card, borderColor: C.border, paddingBottom: Math.max(insets.bottom + 16, 40) }]}>
         <View style={bs.handle} />
         <Text style={[bs.vehicleName, { color: C.text }]}>{vehicle.make} {vehicle.model}</Text>
         <Text style={[bs.label, { color: C.textMuted }]}>Current battery level</Text>
@@ -543,6 +546,7 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
   const [editSaving,          setEditSaving]          = useState(false);
   const [editMsg,             setEditMsg]             = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [pwResetSent,         setPwResetSent]         = useState(false);
+  const [pwResetLoading,      setPwResetLoading]      = useState(false);
 
   // Vehicle dashboard (moved from Home tab)
   const effectiveBatteryPct = vehicle
@@ -582,7 +586,7 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
     const cost = parseFloat(manualCost);
     const dist = parseFloat(manualDist);
     addChargingSession({
-      id:            `manual-${Date.now()}`,
+      id:            uuidv4(),
       chargerId:     `manual-${Date.now()}`,
       chargerName:   manualName.trim(),
       startTime:     new Date().toISOString(),
@@ -673,9 +677,10 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
                     try {
                       await deleteAccount();
                     } catch (err: any) {
-                      setIsDeletingAccount(false);
                       const msg = err?.message ?? JSON.stringify(err);
                       Alert.alert('Error', msg);
+                    } finally {
+                      setIsDeletingAccount(false);
                     }
                   },
                 },
@@ -697,8 +702,12 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
           text: 'Clear',
           style: 'destructive',
           onPress: async () => {
-            await clearLocalData();
-            Alert.alert('Done', 'Local data has been cleared.');
+            try {
+              await clearLocalData();
+              Alert.alert('Done', 'Local data has been cleared.');
+            } catch {
+              Alert.alert('Error', 'Failed to clear data. Please try again.');
+            }
           },
         },
       ],
@@ -784,8 +793,8 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
                 const lastChargedVal = lastSession
                   ? new Date(lastSession.startTime).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' })
                   : '—';
-                const totalKwh = sessions.reduce((sum, s) => sum + s.kwhAdded, 0);
-                const totalKwhVal = sessions.length > 0 ? `${totalKwh.toFixed(1)} kWh` : '—';
+                const vehicleTotalKwh = sessions.reduce((sum, s) => sum + s.kwhAdded, 0);
+                const totalKwhVal = sessions.length > 0 ? `${vehicleTotalKwh.toFixed(1)} kWh` : '—';
                 return [
                   { label: 'Last charged',    icon: 'lightning-bolt'  as const, color: C.accentFg,    val: lastChargedVal },
                   { label: 'Total sessions',  icon: 'counter'                  as const, color: C.textMuted, val: sessions.length > 0 ? `${sessions.length} charges` : '—' },
@@ -941,7 +950,7 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
       <Modal visible={manualLogVisible} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={() => setManualLogVisible(false)}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
           <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setManualLogVisible(false)} />
-          <View style={[s.manualModal, { backgroundColor: C.card, borderColor: C.border }]}>
+          <View style={[s.manualModal, { backgroundColor: C.card, borderColor: C.border, paddingBottom: Math.max(insets.bottom + 16, 36) }]}>
             <View style={[s.manualHandle, { backgroundColor: C.border }]} />
             <Text style={[s.manualTitle, { color: C.text }]}>Log Charging Session</Text>
 
@@ -1046,7 +1055,7 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
       {/* Settings modal */}
       <Modal visible={notifVisible} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={() => setNotifVisible(false)}>
         <View style={s.notifOverlay}>
-          <View style={s.notifSheet}>
+          <View style={[s.notifSheet, { paddingBottom: Math.max(insets.bottom + 16, 24) }]}>
             <View style={s.notifHeader}>
               <Text style={s.notifTitle}>Settings</Text>
               <TouchableOpacity onPress={() => setNotifVisible(false)} activeOpacity={0.7}>
@@ -1132,17 +1141,19 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
 
       {/* T&C viewer modal */}
       <Modal visible={tcVisible} animationType="slide" transparent={false} onRequestClose={() => setTcVisible(false)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.border }}>
-            <TouchableOpacity onPress={() => setTcVisible(false)} style={{ marginRight: 12 }} activeOpacity={0.7}>
-              <MaterialCommunityIcons name="arrow-left" size={22} color={C.text} />
-            </TouchableOpacity>
-            <Text style={{ ...T.labelLg, color: C.text }}>Terms & Conditions</Text>
+        <View style={{ flex: 1, backgroundColor: C.bg }}>
+          <View style={{ paddingTop: insets.top, borderBottomWidth: 1, borderBottomColor: C.border }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 8 }}>
+              <TouchableOpacity onPress={() => setTcVisible(false)} style={{ padding: 8, marginRight: 4 }} activeOpacity={0.7}>
+                <MaterialCommunityIcons name="arrow-left" size={22} color={C.text} />
+              </TouchableOpacity>
+              <Text style={{ ...T.labelLg, color: C.text }}>Terms & Conditions</Text>
+            </View>
           </View>
-          <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+          <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 24 }}>
             <Text style={{ ...T.bodySm, color: C.textSub, lineHeight: 20 }}>{TERMS_AND_CONDITIONS}</Text>
           </ScrollView>
-        </SafeAreaView>
+        </View>
       </Modal>
 
       {/* Edit Profile modal */}
@@ -1247,18 +1258,21 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
               {/* Reset Password */}
               <View style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.border }}>
                 <TouchableOpacity
-                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16 }}
+                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, opacity: pwResetLoading ? 0.6 : 1 }}
                   onPress={async () => {
                     if (!profile?.email) return;
+                    setPwResetLoading(true);
                     try {
                       await requestPasswordReset(profile.email);
                       setPwResetSent(true);
                     } catch (e: any) {
                       setEditMsg({ type: 'err', text: e?.message ?? 'Failed to send reset email.' });
+                    } finally {
+                      setPwResetLoading(false);
                     }
                   }}
                   activeOpacity={0.7}
-                  disabled={pwResetSent}
+                  disabled={pwResetSent || pwResetLoading}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                     <MaterialCommunityIcons name="lock-reset" size={20} color={pwResetSent ? C.textMuted : C.textSub} />

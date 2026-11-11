@@ -12,6 +12,7 @@ import {
 } from '../../core/services/authService';
 import { saveVehicle } from '../../core/services/userService';
 import { useStore, setOnboardingActive } from '../../core/store';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { uuidv4 } from '../../core/utils';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
 import { MALAYSIAN_EVS, EVBrand, EVModelSpec } from '../../core/data/malaysianEVs';
@@ -123,9 +124,11 @@ export function AuthScreen() {
   const a = React.useMemo(() => makeStyles(C), [C]);
 
   const setProfile        = useStore(s => s.setProfile);
+  const setTermsAccepted  = useStore(s => s.setTermsAccepted);
   const setVehicle        = useStore(s => s.setVehicle);
   const setBatteryPct     = useStore(s => s.setBatteryPct);
   const setVehicleBattery = useStore(s => s.setVehicleBattery);
+  const insets            = useSafeAreaInsets();
 
   const [mode,       setMode]       = useState<Mode>('choice');
   const [step,       setStep]       = useState<1 | 2>(1);
@@ -138,6 +141,7 @@ export function AuthScreen() {
 
   const [resendTimer, setResendTimer] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const resendingRef = useRef(false);
 
   const [loading,   setLoading]   = useState(false);
   const [error,     setError]     = useState('');
@@ -208,6 +212,7 @@ export function AuthScreen() {
     try {
       const user = await signIn(email.trim(), password);
       setProfile({ id: user.id, name: user.name, email: user.email, createdAt: new Date().toISOString() });
+      if (user.termsAcceptedAt) setTermsAccepted(user.termsAcceptedAt);
     } catch (e: any) {
       setError(e?.message ?? 'Something went wrong. Please try again.');
     } finally { setLoading(false); }
@@ -251,8 +256,11 @@ export function AuthScreen() {
 
   async function handleResendOtp() {
     if (resendTimer > 0) return;
+    if (resendingRef.current) return;
+    resendingRef.current = true;
     try { await sendEmailOtp(email.trim()); startResendTimer(); }
     catch (e: any) { setError(e?.message ?? 'Could not resend code.'); }
+    finally { resendingRef.current = false; }
   }
 
   async function handleCompleteProfile() {
@@ -304,11 +312,13 @@ export function AuthScreen() {
       // Persist name to profiles table so the auth listener recognises
       // this user as fully onboarded on future sessions / token refreshes.
       await updateProfileName(pendingProfile.id, pendingProfile.name);
-      setOnboardingActive(false);
       setProfile({ id: pendingProfile.id, name: pendingProfile.name, email: pendingProfile.email, createdAt: new Date().toISOString() });
     } catch (e: any) {
       setError(e?.message ?? 'Could not save vehicles. Please try again.');
-    } finally { setLoading(false); }
+    } finally {
+      setOnboardingActive(false);
+      setLoading(false);
+    }
   }
 
   async function handleSkipVehicles() {
@@ -356,12 +366,13 @@ export function AuthScreen() {
               </TouchableOpacity>
             </View>
             <TouchableOpacity
-              style={a.primaryBtn}
+              style={[a.primaryBtn, loading && a.btnDisabled]}
               onPress={() => {
                 if (evCount === 0) { handleSaveVehicles(); }
                 else { setEvCurrentIdx(0); setEvStep('pick_brand'); }
               }}
               activeOpacity={0.85}
+              disabled={loading}
             >
               <MaterialCommunityIcons name="arrow-right" size={16} color={C.onAccent} />
               <Text style={a.primaryBtnTxt}>Next</Text>
@@ -661,7 +672,7 @@ export function AuthScreen() {
   ];
 
   return (
-    <ScrollView style={a.root} contentContainerStyle={a.choiceScroll} keyboardShouldPersistTaps="handled" bounces={false}>
+    <ScrollView style={a.root} contentContainerStyle={[a.choiceScroll, { paddingBottom: Math.max(insets.bottom + 16, 40) }]} keyboardShouldPersistTaps="handled" bounces={false}>
       {/* Hero section with radial glow */}
       <View style={a.heroSection}>
         <LinearGradient
@@ -736,7 +747,6 @@ function makeStyles(C: ColorSet) {
     choiceScroll: {
       flexGrow: 1,
       justifyContent: 'space-between',
-      paddingBottom: 40,
     },
     heroSection: {
       alignItems: 'center',

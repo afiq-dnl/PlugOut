@@ -59,18 +59,27 @@ export function AppNavigator() {
     setActiveTab(prev);
   }
 
+  const tabHistoryRef = useRef(tabHistory);
+  useEffect(() => { tabHistoryRef.current = tabHistory; }, [tabHistory]);
+
+  const goBackRef = useRef<() => void>(() => {});
+  useEffect(() => { goBackRef.current = goBack; }, [tabHistory]);
+
   const swipeStartX = useRef(0);
-  const edgePan = PanResponder.create({
-    onStartShouldSetPanResponder: (evt) => {
-      swipeStartX.current = evt.nativeEvent.pageX;
-      return evt.nativeEvent.pageX < 30 && canGoBack;
-    },
-    onMoveShouldSetPanResponder: (_, { dx, dy }) =>
-      swipeStartX.current < 30 && dx > 10 && Math.abs(dx) > Math.abs(dy) && canGoBack,
-    onPanResponderRelease: (_, { dx }) => {
-      if (dx > 60) goBack();
-    },
-  });
+  const edgePanRef = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: (evt) => {
+        swipeStartX.current = evt.nativeEvent.pageX;
+        return evt.nativeEvent.pageX < 30 && tabHistoryRef.current.length > 0;
+      },
+      onMoveShouldSetPanResponder: (_, { dx, dy }) =>
+        swipeStartX.current < 30 && dx > 10 && Math.abs(dx) > Math.abs(dy) && tabHistoryRef.current.length > 0,
+      onPanResponderRelease: (_, { dx }) => {
+        if (dx > 60) goBackRef.current();
+      },
+    })
+  );
+  const edgePan = edgePanRef.current;
   const { isConnected } = useNetworkStatus();
 
   const profile           = useStore(s => s.profile);
@@ -95,9 +104,18 @@ export function AppNavigator() {
 
   useEffect(() => {
     function parseParams(str: string): Record<string, string> {
-      return Object.fromEntries(
-        str.split('&').filter(Boolean).map(p => p.split('=').map(decodeURIComponent))
-      );
+      try {
+        return Object.fromEntries(
+          str.split('&').filter(Boolean).map(p => {
+            const eqIdx = p.indexOf('=');
+            if (eqIdx === -1) return null;
+            return [decodeURIComponent(p.slice(0, eqIdx)), decodeURIComponent(p.slice(eqIdx + 1))];
+          }).filter((entry): entry is [string, string] => entry !== null)
+        );
+      } catch (e) {
+        if (e instanceof URIError) return {};
+        throw e;
+      }
     }
 
     async function handleUrl(url: string) {
@@ -125,7 +143,7 @@ export function AppNavigator() {
       }
     }
 
-    Linking.getInitialURL().then(url => { if (url) handleUrl(url); });
+    Linking.getInitialURL().then(url => { if (url) handleUrl(url); }).catch(() => {});
     const sub = Linking.addEventListener('url', ({ url }) => handleUrl(url));
     return () => sub.remove();
   }, []);
@@ -158,8 +176,7 @@ export function AppNavigator() {
       setTermsAccepted(new Date().toISOString());
       setTcDeclineMsg('');
     } catch {
-      // non-fatal — store will still update optimistically
-      setTermsAccepted(new Date().toISOString());
+      setTcDeclineMsg('Could not save acceptance. Please check your connection and try again.');
     } finally {
       setTcAccepting(false);
     }
@@ -168,7 +185,7 @@ export function AppNavigator() {
   if (termsAcceptedAt === null) {
     return (
       <View style={s.root}>
-        <View style={s.tcRoot}>
+        <View style={[s.tcRoot, { paddingTop: Math.max(insets.top + 16, 48), paddingBottom: Math.max(insets.bottom + 16, 40) }]}>
           <Text style={s.tcTitle}>Terms & Conditions</Text>
           <Text style={s.tcSub}>Please read and accept before using PlugOut</Text>
           <ScrollView style={s.tcScroll} contentContainerStyle={{ paddingBottom: 24 }}>
@@ -279,7 +296,7 @@ function makeStyles(C: ColorSet) {
     tabLabelActive:    { color: C.accentFg, fontWeight: '700' },
 
     // T&C screen
-    tcRoot:       { flex: 1, backgroundColor: C.bg, paddingHorizontal: S.lg, paddingTop: 64, paddingBottom: 40 },
+    tcRoot:       { flex: 1, backgroundColor: C.bg, paddingHorizontal: S.lg },
     tcTitle:      { ...T.displaySm, color: C.text, marginBottom: S.xs },
     tcSub:        { ...T.bodyMd, color: C.textSub, marginBottom: S.md },
     tcScroll:     { flex: 1, backgroundColor: C.surface, borderRadius: R.lg, borderWidth: 1, borderColor: C.border, padding: S.md, marginBottom: S.md },

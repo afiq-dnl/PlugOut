@@ -176,15 +176,15 @@ export const useStore = create<PlugOutState>((set, get) => ({
           } catch {}
         })
         .catch((e) => logger.error('fetchFleet on login', e));
-      fetchChargingSessions(profile.id, get().vehicle?.id)
+      fetchChargingSessions(profile.id)
         .then(async (sessions) => {
           set({ chargingSessions: sessions });
-          cacheSessionsLocally(sessions, get().vehicle?.id);
+          cacheSessionsLocally(sessions);
         })
         .catch(async (e) => {
           logger.error('fetchSessions on login', e);
           try {
-            const raw = await AsyncStorage.getItem(sessionsKey(get().vehicle?.id));
+            const raw = await AsyncStorage.getItem(sessionsKey());
             if (raw) {
               const local = JSON.parse(raw) as ChargingSession[];
               if (local.length) set({ chargingSessions: local });
@@ -230,7 +230,7 @@ export const useStore = create<PlugOutState>((set, get) => ({
             id:        user.id,
             name,
             email:     user.email!,
-            createdAt: new Date().toISOString(),
+            createdAt: user.created_at ?? new Date().toISOString(),
           };
           set({ profile, profileLoaded: true, termsAcceptedAt: profileRow?.terms_accepted_at ?? null });
 
@@ -286,28 +286,39 @@ export const useStore = create<PlugOutState>((set, get) => ({
 
   signOut: async () => {
     await supabaseSignOut();
-    AsyncStorage.multiRemove([VEHICLE_KEY, FLEET_KEY, THEME_PREF_KEY, SESSIONS_KEY_PREFIX]).catch(() => {});
-    set({ profile: null, vehicle: null, fleet: [], chargingSessions: [], themePref: 'light', termsAcceptedAt: null });
+    set({ profile: null, vehicle: null, fleet: [], chargingSessions: [], themePref: 'light', termsAcceptedAt: null, batteryPct: 80, vehicleBatteries: {} });
+    AsyncStorage.getAllKeys().then(allKeys => {
+      const sessionKeys = allKeys.filter(k => k.startsWith(SESSIONS_KEY_PREFIX));
+      const keysToRemove = [VEHICLE_KEY, FLEET_KEY, THEME_PREF_KEY, BATTERY_PCT_KEY, VEHICLE_BATTERIES_KEY, ...sessionKeys];
+      AsyncStorage.multiRemove(keysToRemove).catch(() => {});
+    }).catch(() => {});
   },
 
   deleteAccount: async () => {
     await supabaseDeleteAccount();
-    AsyncStorage.multiRemove([VEHICLE_KEY, FLEET_KEY, THEME_PREF_KEY, SESSIONS_KEY_PREFIX]).catch(() => {});
-    set({ profile: null, vehicle: null, fleet: [], chargingSessions: [], profileLoaded: true, themePref: 'light', termsAcceptedAt: null });
+    set({ profile: null, vehicle: null, fleet: [], chargingSessions: [], profileLoaded: true, themePref: 'light', termsAcceptedAt: null, batteryPct: 80, vehicleBatteries: {} });
+    AsyncStorage.getAllKeys().then(allKeys => {
+      const sessionKeys = allKeys.filter(k => k.startsWith(SESSIONS_KEY_PREFIX));
+      const keysToRemove = [VEHICLE_KEY, FLEET_KEY, THEME_PREF_KEY, BATTERY_PCT_KEY, VEHICLE_BATTERIES_KEY, ...sessionKeys];
+      AsyncStorage.multiRemove(keysToRemove).catch(() => {});
+    }).catch(() => {});
   },
 
   clearLocalData: async () => {
-    await AsyncStorage.multiRemove([
+    const allKeys = await AsyncStorage.getAllKeys();
+    const sessionKeys = allKeys.filter(k => k.startsWith(SESSIONS_KEY_PREFIX));
+    const keysToRemove = [
       'ev_recent_destinations',
       BATTERY_PCT_KEY,
       VEHICLE_BATTERIES_KEY,
       THEME_PREF_KEY,
       VEHICLE_KEY,
       FLEET_KEY,
-      SESSIONS_KEY_PREFIX,
       '@plugout/driver_profile_v1',
       '@plugout_profile',
-    ]);
+      ...sessionKeys,
+    ];
+    await AsyncStorage.multiRemove(keysToRemove);
     set({ batteryPct: 80, vehicleBatteries: {}, themePref: 'light' });
   },
 
@@ -454,8 +465,15 @@ export const useStore = create<PlugOutState>((set, get) => ({
     const vehicleId = vehicle?.id;
     try {
       const sessions = await fetchChargingSessions(profile.id, vehicleId);
-      set({ chargingSessions: sessions });
-      cacheSessionsLocally(sessions, vehicleId);
+      // Discard result if the active vehicle changed while we were fetching
+      if (get().vehicle?.id !== vehicleId) return;
+      // Preserve locally-added sessions that haven't been confirmed by DB yet
+      const current = get().chargingSessions;
+      const dbIds = new Set(sessions.map(s => s.id));
+      const pendingLocal = current.filter(s => !dbIds.has(s.id));
+      const merged = pendingLocal.length > 0 ? [...pendingLocal, ...sessions] : sessions;
+      set({ chargingSessions: merged });
+      cacheSessionsLocally(merged, vehicleId);
     } catch (e) {
       logger.error('loadChargingSessions', e);
       try {

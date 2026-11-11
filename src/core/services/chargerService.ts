@@ -211,13 +211,9 @@ export async function fetchChargerById(id: string): Promise<EVCharger | null> {
   }
 
   const ocmId = id.replace('ocm-', '');
-  try {
-    const res = await axios.get(`${OCM_BASE_URL}/poi`, {
-      params: { output: 'json', chargepointid: ocmId, key: OPEN_CHARGE_MAP_API_KEY },
-    });
-    if (!res.data?.length) return null;
-    return mapOCMToCharger(res.data[0]);
-  } catch (error) {
-    throw error;
-  }
+  const res = await axios.get(`${OCM_BASE_URL}/poi`, {
+    params: { output: 'json', chargepointid: ocmId, key: OPEN_CHARGE_MAP_API_KEY },
+  });
+  if (!res.data?.length) return null;
+  return mapOCMToCharger(res.data[0]);
 }

@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { updatePassword } from '../../core/services/authService';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
 import type { ColorSet } from '../../theme/themes';
 
@@ -13,12 +14,14 @@ interface Props {
 }
 
 export function ResetPasswordScreen({ onDone }: Props) {
-  const C = useThemeColors();
-  const s = React.useMemo(() => makeStyles(C), [C]);
+  const C      = useThemeColors();
+  const s      = React.useMemo(() => makeStyles(C), [C]);
+  const insets = useSafeAreaInsets();
 
   const [password,  setPassword]  = useState('');
   const [confirm,   setConfirm]   = useState('');
-  const [showPass,  setShowPass]  = useState(false);
+  const [showPass,    setShowPass]    = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [loading,   setLoading]   = useState(false);
   const [error,     setError]     = useState('');
   const [done,      setDone]      = useState(false);
@@ -40,8 +43,8 @@ export function ResetPasswordScreen({ onDone }: Props) {
   }
 
   return (
-    <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView style={[s.root, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScrollView contentContainerStyle={[s.scroll, { paddingBottom: Math.max(insets.bottom, 16) }]} keyboardShouldPersistTaps="handled">
 
         <View style={s.logoWrap}>
           <View style={s.logoIcon}><MaterialCommunityIcons name="lightning-bolt" size={32} color={C.accentFg} /></View>
@@ -92,11 +95,14 @@ export function ResetPasswordScreen({ onDone }: Props) {
                   placeholderTextColor={C.textMuted}
                   value={confirm}
                   onChangeText={setConfirm}
-                  secureTextEntry={!showPass}
+                  secureTextEntry={!showConfirm}
                   autoCapitalize="none"
                   returnKeyType="go"
                   onSubmitEditing={handleSubmit}
                 />
+                <TouchableOpacity onPress={() => setShowConfirm(v => !v)} style={{ padding: 4 }}>
+                  <MaterialCommunityIcons name={showConfirm ? 'eye-off' : 'eye'} size={16} color={C.textMuted} />
+                </TouchableOpacity>
               </View>
 
               {error ? (
