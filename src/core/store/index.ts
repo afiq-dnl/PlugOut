@@ -367,22 +367,29 @@ export const useStore = create<PlugOutState>((set, get) => ({
     }
   },
   removeFleetVehicle: (id) => {
+    const wasActive = get().vehicle?.id === id;
     set(state => {
       const updated = state.fleet.filter(v => v.id !== id);
-      const wasActive = state.vehicle?.id === id;
+      saveFleetLocally(updated);
+      // Removing a vehicle that isn't the active one must not change the active vehicle
+      if (!wasActive) return { fleet: updated };
       const next = updated.length > 0 ? updated[0] : null;
       const key = next ? `${next.make}:${next.model}` : '';
       const pct = key ? (state.vehicleBatteries[key] ?? state.batteryPct) : 80;
-      saveFleetLocally(updated);
-      if (wasActive) {
-        if (next) AsyncStorage.setItem(VEHICLE_KEY, JSON.stringify(next)).catch(() => {});
-        else AsyncStorage.removeItem(VEHICLE_KEY).catch(() => {});
-      }
-      return { fleet: updated, vehicle: next, batteryPct: pct };
+      if (next) AsyncStorage.setItem(VEHICLE_KEY, JSON.stringify(next)).catch(() => {});
+      else AsyncStorage.removeItem(VEHICLE_KEY).catch(() => {});
+      // Sessions belong to the previous active vehicle — clear them so they aren't shown
+      // (or merged as "pending local") under the newly active vehicle; reloaded below.
+      return { fleet: updated, vehicle: next, batteryPct: pct, chargingSessions: [] };
     });
     removeFleetVehicleInDB(id).catch(e => logger.error('removeFleetVehicle', e));
+    if (!wasActive) return;
     const { profile, vehicle } = get();
-    if (profile?.id && vehicle) saveVehicle(profile.id, vehicle).catch(() => {});
+    if (profile?.id && vehicle) {
+      saveVehicle(profile.id, vehicle).catch(() => {});
+      // Same as setVehicle: reload sessions scoped to the newly active vehicle
+      get().loadChargingSessions();
+    }
   },
   setVehicle: (vehicle) => {
     // Sync batteryPct to the selected vehicle's stored level when switching
