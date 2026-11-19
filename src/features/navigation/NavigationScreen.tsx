@@ -12,6 +12,7 @@ import { uuidv4 } from '../../core/utils';
 import { useKeepAwake } from 'expo-keep-awake';
 import Mapbox, { Camera, UserTrackingMode } from '@rnmapbox/maps';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../core/store';
 import {
@@ -841,9 +842,17 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   // Show recents when input is focused, empty, and no destination selected yet
   const showRecents = searchFocused && !destText.trim() && !destination && recentDests.length > 0;
 
+  // The map runs full-bleed under the status bar, so the clock/battery colour must follow the MAP
+  // (day/night style follows the phone's appearance and the clock), not the app theme toggle.
+  // While navigating, the near-black maneuver banner sits at the top, so text is always light.
+  const statusBarStyle = isNavigating || mapStyle === NIGHT_STYLE ? 'light' : 'dark';
+
 
   return (
     <View style={s.root}>
+      {/* Mounted only while this tab is visible; expo-status-bar merges in mount order, so this wins over the
+          app-level StatusBar in App.tsx here and hands control back when the user leaves the tab. */}
+      {activeTab === 'Navigation' && <StatusBar style={statusBarStyle} animated />}
       <View style={s.mapContainer}>
       <View style={StyleSheet.absoluteFill}>
       <Mapbox.MapView
