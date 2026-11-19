@@ -18,3 +18,7 @@ Written by the `mobile-design-craft` skill (Inherited-direction lane). Keep this
 
 ## Next screens to bring in line
 Profile/Dashboard is already close to the brand. Not yet polished: Community/forum, charger detail sheets, Settings.
+
+## Icons
+- One icon library: `MaterialCommunityIcons` from `@expo/vector-icons` (it has the EV glyphs: `ev-station`, `ev-plug-type2`, `ev-plug-ccs2`, `car-electric`). Do not mix in Lucide/Feather/Ionicons.
+- Run `npm run check:icons` after touching any screen. A wrong name does not crash, it renders a "?". The script validates every icon name passed to `name=` / `icon:` / `iconName` against the real glyph map and suggests the right name (e.g. `zap` → `lightning-bolt`). `npx tsc --noEmit` covers icons typed as `MCIName`.
