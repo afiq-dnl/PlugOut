@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Image,
   TouchableOpacity, Alert, Modal, TextInput,
-  KeyboardAvoidingView, Platform, ActivityIndicator, Switch, Linking,
+  KeyboardAvoidingView, Platform, ActivityIndicator, Switch, Linking, useWindowDimensions,
 } from 'react-native';
 import Slider from '@react-native-community/slider';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -21,10 +21,66 @@ import { getCarImageUrl, getBrandColor } from '../../core/utils/carImages';
 import { kwhToPct } from '../../core/utils/evBatteryCapacity';
 import { T, FontFamily } from '../../theme/typography';
 import { S, R } from '../../theme/spacing';
-import type { ColorSet } from '../../theme/themes';
+import { DARK, type ColorSet } from '../../theme/themes';
 import type { AppTab } from '../../navigation/AppNavigator';
 import { TERMS_AND_CONDITIONS } from '../../core/constants/termsAndConditions';
 import { updateProfileName, updateEmail, requestPasswordReset } from '../../core/services/authService';
+
+// Tonal depth instead of borders (same rule as Analytics / Community / Navigation): dark cards sit
+// on C.card, light cards on the grey C.surface, and anything nested in a card goes the other way.
+const cardBg  = (C: ColorSet) => (C === DARK ? C.card : C.surface);
+const innerBg = (C: ColorSet) => (C === DARK ? C.surface : C.card);
+
+// ─── Settings sheet building blocks ───────────────────────────────────────────
+
+type MCIName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+
+function makeSettingsStyles(C: ColorSet) {
+  return StyleSheet.create({
+    group:   { backgroundColor: innerBg(C), borderRadius: 16, overflow: 'hidden' },
+    row:     { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 54, paddingHorizontal: 16 },
+    label:   { flex: 1, ...T.bodyLg, color: C.text },
+    divider: { height: StyleSheet.hairlineWidth, backgroundColor: C.border, marginLeft: 50 },
+  });
+}
+
+function SettingsGroup({ children }: { children: React.ReactNode }) {
+  const C = useThemeColors();
+  const st = React.useMemo(() => makeSettingsStyles(C), [C]);
+  const rows = React.Children.toArray(children);
+  return (
+    <View style={st.group}>
+      {rows.map((row, i) => (
+        <React.Fragment key={i}>
+          {i > 0 && <View style={st.divider} />}
+          {row}
+        </React.Fragment>
+      ))}
+    </View>
+  );
+}
+
+function SettingsRow({ icon, label, onPress, trailing, danger, busy }: {
+  icon: MCIName; label: string; onPress?: () => void;
+  trailing?: React.ReactNode; danger?: boolean; busy?: boolean;
+}) {
+  const C = useThemeColors();
+  const st = React.useMemo(() => makeSettingsStyles(C), [C]);
+  const body = (
+    <>
+      {busy
+        ? <ActivityIndicator size="small" color={C.red} />
+        : <MaterialCommunityIcons name={icon} size={20} color={danger ? C.red : C.textSub} />}
+      <Text style={[st.label, danger && { color: C.red }]}>{label}</Text>
+      {trailing ?? (onPress && !danger
+        ? <MaterialCommunityIcons name="chevron-right" size={20} color={C.textMuted} />
+        : null)}
+    </>
+  );
+  return onPress
+    ? <TouchableOpacity style={st.row} onPress={onPress} activeOpacity={0.7} disabled={busy}>{body}</TouchableOpacity>
+    : <View style={st.row}>{body}</View>;
+}
 
 // ─── Vehicle picker modal ─────────────────────────────────────────────────────
 
@@ -507,6 +563,7 @@ type ProfileTab = 'profile' | 'analytics';
 export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => void }) {
   const C = useThemeColors();
   const s = React.useMemo(() => makeDashStyles(C), [C]);
+  const { height: windowH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
   const profile              = useStore(st => st.profile);
@@ -1055,94 +1112,66 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
       {/* Settings modal */}
       <Modal visible={notifVisible} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={() => setNotifVisible(false)}>
         <View style={s.notifOverlay}>
-          <View style={[s.notifSheet, { paddingBottom: Math.max(insets.bottom + 16, 24) }]}>
+          <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setNotifVisible(false)} />
+          <View style={[s.notifSheet, { paddingBottom: Math.max(insets.bottom + 12, 24) }]}>
+            <View style={s.sheetHandle} />
             <View style={s.notifHeader}>
               <Text style={s.notifTitle}>Settings</Text>
-              <TouchableOpacity onPress={() => setNotifVisible(false)} activeOpacity={0.7}>
-                <MaterialCommunityIcons name="close" size={22} color={C.text} />
+              <TouchableOpacity style={s.sheetClose} onPress={() => setNotifVisible(false)} activeOpacity={0.7} accessibilityLabel="Close settings">
+                <MaterialCommunityIcons name="close" size={20} color={C.text} />
               </TouchableOpacity>
             </View>
-            <View style={s.settingsCard}>
-              <TouchableOpacity style={s.settingsRow} onPress={() => {
-                setEditName(profile?.name ?? '');
-                setEditEmail(profile?.email ?? '');
-                setEditMsg(null);
-                setPwResetSent(false);
-                setNotifVisible(false);
-                setTimeout(() => setEditProfileVisible(true), 300);
-              }} activeOpacity={0.7}>
-                <View style={s.settingsRowLeft}>
-                  <MaterialCommunityIcons name="account-edit-outline" size={16} color={C.textSub} />
-                  <Text style={s.settingsLabel}>Edit Profile</Text>
-                </View>
-                <MaterialCommunityIcons name="chevron-right" size={18} color={C.textMuted} />
-              </TouchableOpacity>
-              <View style={s.settingsDivider} />
-              <View style={s.settingsRow}>
-                <View style={s.settingsRowLeft}>
-                  <MaterialCommunityIcons name="moon-waning-crescent" size={16} color={C.textSub} />
-                  <Text style={s.settingsLabel}>Dark Mode</Text>
-                </View>
-                <Switch
-                  value={themePref === 'dark'}
-                  onValueChange={v => setThemePref(v ? 'dark' : 'light')}
-                  trackColor={{ false: C.border, true: C.accent }}
-                  thumbColor="#fff"
-                  ios_backgroundColor={C.border}
+            <ScrollView style={{ maxHeight: windowH * 0.72 }} contentContainerStyle={{ gap: 12 }} showsVerticalScrollIndicator={false}>
+              <SettingsGroup>
+                <SettingsRow
+                  icon="account-edit-outline"
+                  label="Edit profile"
+                  onPress={() => {
+                    setEditName(profile?.name ?? '');
+                    setEditEmail(profile?.email ?? '');
+                    setEditMsg(null);
+                    setPwResetSent(false);
+                    setNotifVisible(false);
+                    setTimeout(() => setEditProfileVisible(true), 300);
+                  }}
                 />
-              </View>
-              <View style={s.settingsDivider} />
-              <TouchableOpacity style={s.settingsRow} onPress={() => Linking.openURL('https://plugout.app')} activeOpacity={0.7}>
-                <View style={s.settingsRowLeft}>
-                  <MaterialCommunityIcons name="headset" size={16} color={C.textSub} />
-                  <Text style={s.settingsLabel}>Contact Us</Text>
-                </View>
-                <MaterialCommunityIcons name="chevron-right" size={18} color={C.textMuted} />
-              </TouchableOpacity>
-              <View style={s.settingsDivider} />
-              <TouchableOpacity style={s.settingsRow} onPress={handleClearLocalData} activeOpacity={0.7}>
-                <View style={s.settingsRowLeft}>
-                  <MaterialCommunityIcons name="broom" size={16} color={C.textSub} />
-                  <Text style={s.settingsLabel}>Clear Local Data</Text>
-                </View>
-                <MaterialCommunityIcons name="chevron-right" size={18} color={C.textMuted} />
-              </TouchableOpacity>
-              <View style={s.settingsDivider} />
-              <TouchableOpacity style={s.settingsRow} onPress={() => { setNotifVisible(false); setTimeout(() => setTcVisible(true), 300); }} activeOpacity={0.7}>
-                <View style={s.settingsRowLeft}>
-                  <MaterialCommunityIcons name="file-document-outline" size={16} color={C.textSub} />
-                  <Text style={s.settingsLabel}>Terms & Conditions</Text>
-                </View>
-                <MaterialCommunityIcons name="chevron-right" size={18} color={C.textMuted} />
-              </TouchableOpacity>
-              <View style={s.settingsDivider} />
-              <TouchableOpacity style={s.settingsRow} onPress={() => Linking.openURL('https://plugout.app/privacy.html')} activeOpacity={0.7}>
-                <View style={s.settingsRowLeft}>
-                  <MaterialCommunityIcons name="shield-lock-outline" size={16} color={C.textSub} />
-                  <Text style={s.settingsLabel}>Privacy Policy</Text>
-                </View>
-                <MaterialCommunityIcons name="chevron-right" size={18} color={C.textMuted} />
-              </TouchableOpacity>
-              <View style={s.settingsDivider} />
-              <TouchableOpacity style={s.settingsRow} onPress={() => { setNotifVisible(false); handleSignOut(); }} activeOpacity={0.7}>
-                <View style={s.settingsRowLeft}>
-                  <MaterialCommunityIcons name="logout" size={16} color={C.textSub} />
-                  <Text style={s.settingsLabel}>Log Out</Text>
-                </View>
-                <MaterialCommunityIcons name="chevron-right" size={18} color={C.textMuted} />
-              </TouchableOpacity>
-              <View style={s.settingsDivider} />
-              <TouchableOpacity style={s.settingsRow} onPress={handleDeleteAccount} activeOpacity={0.7} disabled={isDeletingAccount}>
-                <View style={s.settingsRowLeft}>
-                  {isDeletingAccount
-                    ? <ActivityIndicator size="small" color={C.red} />
-                    : <MaterialCommunityIcons name="delete-outline" size={16} color={C.red} />}
-                  <Text style={[s.settingsLabel, { color: C.red }]}>
-                    {isDeletingAccount ? 'Deleting account…' : 'Delete Account'}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            </View>
+                <SettingsRow
+                  icon="moon-waning-crescent"
+                  label="Dark mode"
+                  trailing={
+                    <Switch
+                      style={{ alignSelf: 'center' }}
+                      value={themePref === 'dark'}
+                      onValueChange={v => setThemePref(v ? 'dark' : 'light')}
+                      trackColor={{ false: C.border, true: C.accent }}
+                      thumbColor="#fff"
+                      ios_backgroundColor={C.border}
+                    />
+                  }
+                />
+              </SettingsGroup>
+
+              <SettingsGroup>
+                <SettingsRow icon="headset" label="Contact us" onPress={() => Linking.openURL('https://plugout.app')} />
+                <SettingsRow icon="file-document-outline" label="Terms and conditions" onPress={() => { setNotifVisible(false); setTimeout(() => setTcVisible(true), 300); }} />
+                <SettingsRow icon="shield-lock-outline" label="Privacy policy" onPress={() => Linking.openURL('https://plugout.app/privacy.html')} />
+              </SettingsGroup>
+
+              <SettingsGroup>
+                <SettingsRow icon="broom" label="Clear local data" onPress={handleClearLocalData} />
+                <SettingsRow icon="logout" label="Log out" onPress={() => { setNotifVisible(false); handleSignOut(); }} />
+              </SettingsGroup>
+
+              <SettingsGroup>
+                <SettingsRow
+                  icon="delete-outline"
+                  label={isDeletingAccount ? 'Deleting account…' : 'Delete account'}
+                  onPress={handleDeleteAccount}
+                  busy={isDeletingAccount}
+                  danger
+                />
+              </SettingsGroup>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -1379,16 +1408,12 @@ function makeDashStyles(C: ColorSet) {
 
     sectionTitle: { fontSize: 11, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 1.2 },
 
-    settingsCard:    { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, paddingHorizontal: 16, marginBottom: 24 },
-    settingsRow:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14 },
-    settingsRowLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    settingsLabel:   { fontSize: 14, fontWeight: '600', color: C.text },
-    settingsDivider: { height: 1, backgroundColor: C.border, marginHorizontal: -16 },
-
-    notifOverlay:    { flex: 1, backgroundColor: '#00000080', justifyContent: 'flex-end' },
-    notifSheet:      { backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 40, borderWidth: 1, borderColor: C.border },
-    notifHeader:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
-    notifTitle:      { fontSize: 17, fontWeight: '700', color: C.text },
+    notifOverlay:    { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+    notifSheet:      { backgroundColor: cardBg(C), borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 40 },
+    sheetHandle:     { width: 36, height: 4, borderRadius: 2, backgroundColor: C.border, alignSelf: 'center', marginBottom: 14 },
+    sheetClose:      { width: 36, height: 36, borderRadius: 18, backgroundColor: innerBg(C), alignItems: 'center', justifyContent: 'center' },
+    notifHeader:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
+    notifTitle:      { ...T.titleLg, color: C.text },
     notifItem:       { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.border },
     notifIconBox:    { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
     notifItemTitle:  { fontSize: 13, fontWeight: '600', color: C.text, marginBottom: 2 },
