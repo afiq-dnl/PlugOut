@@ -50,6 +50,7 @@ const PIN_OFFLINE  = '#6B7280';
 const PIN_SERVICE  = '#1A1A1A';   // workshops + tyre shops: dark rounded squares, not charger circles
 const PIN_INK      = '#111111';
 const CHARGER_CLUSTER_RADIUS = 80;   // px; larger = fewer, bigger clusters
+const ARRIVAL_PROMPT_RADIUS_KM = 0.15; // ending navigation within this distance counts as arriving
 
 const DAY_STYLE    = 'mapbox://styles/mapbox/light-v11';
 const NIGHT_STYLE  = 'mapbox://styles/mapbox/dark-v11';
@@ -236,7 +237,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   // Refs for stale-closure fixes (BUG-26, BUG-42, BUG-43, BUG-27)
   const nearbyChargersRef        = useRef(nearbyChargers);
   const routeLineRef             = useRef(routeLine);
-  const destinationChargerRef    = useRef(destinationCharger);
+  const arrivalChargerRef        = useRef<EVCharger | null>(null);
   const activeChargerSessionRef  = useRef(activeChargerSession);
   const routeStepsRef            = useRef(routeSteps);
   const currentStepIdxRef        = useRef(currentStepIdx);
@@ -288,7 +289,6 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   // Sync refs so stale-closure effects always read the latest values
   useEffect(() => { nearbyChargersRef.current = nearbyChargers; }, [nearbyChargers]);
   useEffect(() => { routeLineRef.current = routeLine; }, [routeLine]);
-  useEffect(() => { destinationChargerRef.current = destinationCharger; }, [destinationCharger]);
   useEffect(() => { activeChargerSessionRef.current = activeChargerSession; }, [activeChargerSession]);
   useEffect(() => { routeStepsRef.current = routeSteps; }, [routeSteps]);
   useEffect(() => { currentStepIdxRef.current = currentStepIdx; }, [currentStepIdx]);
@@ -606,6 +606,14 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     return haversineKm(userLocation, destination.coordinates);
   }, [userLocation, destination]);
 
+  // The charger the user is actually heading to. destinationCharger can outlive its trip (only
+  // the route panel's close button clears it), so trust it only while it is still the destination.
+  const arrivalCharger = React.useMemo(() => {
+    if (!destinationCharger || !destination) return null;
+    return haversineKm(destinationCharger.coordinates, destination.coordinates) < 0.1 ? destinationCharger : null;
+  }, [destinationCharger, destination]);
+  useEffect(() => { arrivalChargerRef.current = arrivalCharger; }, [arrivalCharger]);
+
   // Road distance remaining — sum of segments in remainingRoute so it matches the ETA
   const remainingDistKm = React.useMemo(() => {
     const route = isNavigating && remainingRoute.length >= 2 ? remainingRoute : (routeLine.length >= 2 ? routeLine : null);
@@ -657,7 +665,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       setIsNavigating(false);
       const summary = endTrip();
       if (summary) updateDriverProfile(summary).then(setDriverProfile).catch(() => {});
-      if (destinationChargerRef.current && !activeChargerSessionRef.current) {
+      if (arrivalChargerRef.current && !activeChargerSessionRef.current) {
         setArrivalModalVisible(true);
       } else {
         Alert.alert('Arrived!', `You have arrived at ${destination?.label ?? 'your destination'}.`);
@@ -781,7 +789,10 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       }).catch(() => {});
     }
     // The route-preview effect re-frames the route now that isNavigating is false.
-    if (destinationCharger && !activeChargerSession) {
+    // Only offer "Start Charging" if the user actually got there. Ending navigation early,
+    // far from the charger, is not an arrival.
+    const nearDestination = distToDestKm !== null && distToDestKm < ARRIVAL_PROMPT_RADIUS_KM;
+    if (arrivalCharger && nearDestination && !activeChargerSession) {
       setArrivalModalVisible(true);
     }
   }
@@ -1551,7 +1562,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             </View>
             <Text style={[s.arrivalTitle, { color: C.text }]}>You've arrived!</Text>
             <Text style={[s.arrivalCharger, { color: C.accentFg }]} numberOfLines={2}>
-              {destinationCharger?.name ?? destination?.label ?? 'Your destination'}
+              {arrivalCharger?.name ?? destination?.label ?? 'Your destination'}
             </Text>
             <Text style={[s.arrivalHint, { color: C.textSub }]}>
               Would you like to start a charging session?
@@ -1560,8 +1571,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
               style={[s.arrivalStartBtn, { backgroundColor: C.accent }]}
               onPress={() => {
                 setArrivalModalVisible(false);
-                if (destinationCharger) {
-                  startChargerSession(destinationCharger.id, destinationCharger.name);
+                if (arrivalCharger) {
+                  startChargerSession(arrivalCharger.id, arrivalCharger.name);
                 }
               }}
               activeOpacity={0.85}
