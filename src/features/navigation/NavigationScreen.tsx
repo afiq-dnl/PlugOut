@@ -49,6 +49,7 @@ const PIN_REGIONAL = '#FBBF24';
 const PIN_OFFLINE  = '#6B7280';
 const PIN_SERVICE  = '#1A1A1A';   // workshops + tyre shops: dark rounded squares, not charger circles
 const PIN_INK      = '#111111';
+const CHARGER_CLUSTER_RADIUS = 80;   // px; larger = fewer, bigger clusters
 
 const DAY_STYLE    = 'mapbox://styles/mapbox/light-v11';
 const NIGHT_STYLE  = 'mapbox://styles/mapbox/dark-v11';
@@ -135,6 +136,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const s = React.useMemo(() => makeStyles(C, insets), [C, insets]);
 
   const cameraRef   = useRef<Camera>(null);
+  const chargerSourceRef = useRef<Mapbox.ShapeSource>(null);
   const inputRef    = useRef<TextInput>(null);
 
   const userLocation       = useStore(st => st.userLocation);
@@ -545,6 +547,27 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     };
   }, [visibleChargers, activeFilters]);
 
+  // Tap on the clustered charger layer: a cluster zooms in to where it breaks apart; a single pin opens the sheet.
+  async function handleChargerSourcePress(e: { features: Array<{ properties?: Record<string, unknown> | null; geometry: { type: string; coordinates?: unknown } }> }) {
+    const feature = e.features?.[0];
+    if (!feature || isNavigating) return;
+    if (feature.properties?.cluster) {
+      try {
+        const zoom = await chargerSourceRef.current?.getClusterExpansionZoom(feature as never);
+        const coords = feature.geometry.coordinates as number[];
+        cameraRef.current?.setCamera({
+          centerCoordinate: [coords[0], coords[1]],
+          zoomLevel: Math.min((zoom ?? 12) + 0.5, 17),
+          animationDuration: 500,
+        });
+      } catch { /* tap raced with a source update; ignore */ }
+      return;
+    }
+    if (analysis) return;
+    const charger = nearbyChargers.find(c => c.id === feature.properties?.id);
+    if (charger) setSelectedCharger(charger);
+  }
+
   function haversineKm(a: Coordinates, b: Coordinates): number {
     const R = 6371;
     const dLat = (b.latitude  - a.latitude)  * Math.PI / 180;
@@ -914,31 +937,72 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           </Mapbox.PointAnnotation>
         )}
 
-        {/* Charger pins — PointAnnotation per marker so icons render reliably on device */}
-        {chargersGeoJSON.features.map(f => {
-          const [lng, lat] = (f.geometry as { type: 'Point'; coordinates: number[] }).coordinates;
-          const cType = f.properties?.connectorType as string;
-          const offline = f.properties?.status === 'offline';
-          const bgColor  = offline ? PIN_OFFLINE : cType === 'DCFast' ? PIN_DC : cType === 'AC' ? PIN_AC : PIN_REGIONAL;
-          const iconName = cType === 'DCFast' ? 'lightning-bolt' : cType === 'AC' ? 'power-plug' : 'lightning-bolt-outline';
-          const iconColor = PIN_INK;
-          return (
-            <Mapbox.PointAnnotation
-              key={`pin-${f.id}`}
-              id={`pin-${String(f.id)}`}
-              coordinate={[lng, lat]}
-              onSelected={!analysis && !isNavigating ? () => {
-                const charger = nearbyChargers.find(c => c.id === f.properties?.id);
-                if (charger) setSelectedCharger(charger);
-              } : undefined}
-            >
-              <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: bgColor, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(0,0,0,0.6)', opacity: offline ? 0.45 : 1 }}>
-                <MaterialCommunityIcons name={iconName as any} size={13} color={iconColor} />
-              </View>
-              <Mapbox.Callout title="" />
-            </Mapbox.PointAnnotation>
-          );
-        })}
+        {/* Charger pins: ONE clustered GeoJSON source instead of ~1,000 native PointAnnotations.
+            Clusters are dark discs with a lime ring and a count; single chargers keep the semantic pin
+            colours (PIN_*) with a bolt / plug glyph. Tapping a cluster zooms in; tapping a pin opens the sheet. */}
+        <Mapbox.Images
+          images={{
+            'pin-bolt':         { image: require('../../../assets/map/pin-bolt.png'),         scale: 3 },
+            'pin-plug':         { image: require('../../../assets/map/pin-plug.png'),         scale: 3 },
+            'pin-bolt-outline': { image: require('../../../assets/map/pin-bolt-outline.png'), scale: 3 },
+          }}
+        />
+        <Mapbox.ShapeSource
+          id="chargersSource"
+          key={`chargers-${CHARGER_CLUSTER_RADIUS}`}   // cluster options are read when the native source is created, so changing them needs a remount
+          ref={chargerSourceRef}
+          shape={chargersGeoJSON}
+          cluster
+          clusterRadius={CHARGER_CLUSTER_RADIUS}
+          clusterMaxZoomLevel={14}
+          hitbox={{ width: 36, height: 36 }}
+          onPress={handleChargerSourcePress}
+        >
+          <Mapbox.CircleLayer
+            id="chargerClusters"
+            filter={['has', 'point_count']}
+            style={{
+              circleColor: PIN_SERVICE,
+              circleRadius: ['step', ['get', 'point_count'], 17, 10, 21, 50, 26, 200, 31],
+              circleStrokeWidth: 2.5,
+              circleStrokeColor: PIN_DC,
+            }}
+          />
+          <Mapbox.SymbolLayer
+            id="chargerClusterCount"
+            filter={['has', 'point_count']}
+            style={{
+              textField: ['get', 'point_count_abbreviated'],
+              textSize: 13,
+              textColor: '#FFFFFF',
+              textAllowOverlap: true,
+              textIgnorePlacement: true,
+            }}
+          />
+          <Mapbox.CircleLayer
+            id="chargerPins"
+            filter={['!', ['has', 'point_count']]}
+            style={{
+              circleRadius: 11,
+              circleColor: ['case', ['==', ['get', 'status'], 'offline'], PIN_OFFLINE,
+                ['match', ['get', 'connectorType'], 'DCFast', PIN_DC, 'AC', PIN_AC, PIN_REGIONAL]],
+              circleOpacity: ['case', ['==', ['get', 'status'], 'offline'], 0.45, 1],
+              circleStrokeWidth: 1.5,
+              circleStrokeColor: 'rgba(0,0,0,0.6)',
+            }}
+          />
+          <Mapbox.SymbolLayer
+            id="chargerPinIcons"
+            filter={['!', ['has', 'point_count']]}
+            style={{
+              iconImage: ['match', ['get', 'connectorType'], 'DCFast', 'pin-bolt', 'AC', 'pin-plug', 'pin-bolt-outline'],
+              iconSize: 0.9,
+              iconAllowOverlap: true,
+              iconIgnorePlacement: true,
+              iconOpacity: ['case', ['==', ['get', 'status'], 'offline'], 0.45, 1],
+            }}
+          />
+        </Mapbox.ShapeSource>
 
         {/* Workshop pins */}
         {showWorkshops && workshops.map(w => (
