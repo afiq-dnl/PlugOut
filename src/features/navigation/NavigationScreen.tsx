@@ -897,6 +897,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   // (day/night style follows the phone's appearance and the clock), not the app theme toggle.
   // While navigating, the near-black maneuver banner sits at the top, so text is always light.
   const statusBarStyle = isNavigating || mapStyle === NIGHT_STYLE ? 'light' : 'dark';
+  // While a route is being planned, previewed or driven, cluster discs step back so they don't compete with it.
+  const routeActive = isNavigating || loading || !!analysis || routeLine.length > 1;
+  const clusterFade = routeActive ? 0.3 : 1;
 
 
   return (
@@ -933,6 +936,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
         ) : (
           <Camera
             ref={cameraRef}
+            // Explicit false: both <Camera>s share one React slot, and merely dropping the prop after
+            // navigation leaves the native camera tracking the user, which makes fitBounds a no-op.
+            followUserLocation={false}
             defaultSettings={{
               centerCoordinate: [DEFAULT_REGION.longitude, DEFAULT_REGION.latitude],
               zoomLevel: 11,
@@ -994,6 +1000,10 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
               circleRadius: ['step', ['get', 'point_count'], 17, 10, 21, 50, 26, 200, 31],
               circleStrokeWidth: 2.5,
               circleStrokeColor: PIN_DC,
+              circleOpacity: clusterFade,
+              circleStrokeOpacity: clusterFade,
+              circleOpacityTransition: { duration: 300, delay: 0 },
+              circleStrokeOpacityTransition: { duration: 300, delay: 0 },
             }}
           />
           <Mapbox.SymbolLayer
@@ -1005,6 +1015,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
               textColor: '#FFFFFF',
               textAllowOverlap: true,
               textIgnorePlacement: true,
+              textOpacity: clusterFade,
+              textOpacityTransition: { duration: 300, delay: 0 },
             }}
           />
           <Mapbox.CircleLayer
