@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Platform } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useStore } from '../../core/store';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
+import { DARK } from '../../theme/themes';
 import type { ColorSet } from '../../theme/themes';
 
 // ─── Constants with sources ───────────────────────────────────────────────────
@@ -18,6 +19,22 @@ const BATTERY_HEALTH_FLOOR_PCT = 80;
 // logged cost of their own to average. Always labelled as an estimate in the UI.
 const DEFAULT_TARIFF_RM_PER_KWH = 0.50;
 
+
+// ─── Design helpers ───────────────────────────────────────────────────────────
+// Brand: black / white / lime only. Lime is a FILL in dark mode; in light mode the
+// "accent" fill falls back to near-black so nothing green ever sits as text on white.
+// Semantic colours stay semantic: red = costs more / bad, yellow = estimate / caution.
+
+const NUM = { fontVariant: ['tabular-nums' as const] };
+const MONO = Platform.select({ ios: 'Menlo', default: 'monospace' });
+
+const fillOf = (C: ColorSet) => (C === DARK ? C.accent : C.charcoal);
+// Tonal depth instead of borders. In light mode the page is white, so cards drop to
+// the light grey surface and anything nested inside a card goes back to white.
+const cardBg  = (C: ColorSet) => (C === DARK ? C.card : C.surface);
+const innerBg = (C: ColorSet) => (C === DARK ? C.surface : C.card);
+const trackBg = (C: ColorSet) => (C === DARK ? C.surface : '#E4E4E4');
+
 // ─── Shared UI ────────────────────────────────────────────────────────────────
 
 function Bar({ value, max, color, height = 8, C }: {
@@ -25,120 +42,118 @@ function Bar({ value, max, color, height = 8, C }: {
 }) {
   const pct = max > 0 ? Math.min(value / max, 1) : 0;
   return (
-    <View style={{ height, backgroundColor: C.surface, borderRadius: height / 2, overflow: 'hidden' }}>
+    <View style={{ height, backgroundColor: trackBg(C), borderRadius: height / 2, overflow: 'hidden' }}>
       <View style={{ width: `${pct * 100}%`, height: '100%', backgroundColor: color, borderRadius: height / 2 }} />
     </View>
   );
 }
 
-function ScoreRing({ score, label, color, formula }: {
-  score: number; label: string; color: string; formula: string;
+/** Score as a real meter: the bar length IS the score (the old rings were decorative). */
+function Meter({ label, score, note, C }: { label: string; score: number; note: string; C: ColorSet }) {
+  return (
+    <View style={meter.wrap}>
+      <Text style={[meter.label, { color: C.textSub }]}>{label}</Text>
+      <View style={meter.valueRow}>
+        <Text style={[meter.value, { color: C.text }]}>{score}</Text>
+        <Text style={[meter.of, { color: C.textSub }]}>/100</Text>
+      </View>
+      <Bar value={score} max={100} color={fillOf(C)} height={6} C={C} />
+      <Text style={[meter.note, { color: C.textSub }]}>{note}</Text>
+    </View>
+  );
+}
+const meter = StyleSheet.create({
+  wrap:     { flex: 1, gap: 6 },
+  label:    { fontSize: 13, fontWeight: '600' },
+  valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 2 },
+  value:    { fontSize: 44, fontWeight: '800', letterSpacing: -1 },
+  of:       { fontSize: 14, fontWeight: '600' },
+  note:     { fontSize: 11, lineHeight: 15 },
+});
+
+function StatCard({ label, value, unit, formula, accent }: {
+  label: string; value: string; unit: string; formula?: string; accent?: boolean;
 }) {
   const C = useThemeColors();
   return (
-    <View style={ring.wrap}>
-      <View style={[ring.outer, { borderColor: color + '33' }]}>
-        <View style={[ring.inner, { borderColor: color }]}>
-          <Text style={[ring.score, { color }]}>{score}</Text>
-          <Text style={[ring.outOf, { color: C.textMuted }]}>/100</Text>
-        </View>
+    <View style={[statCard.wrap, { backgroundColor: cardBg(C) }]}>
+      <Text style={[statCard.label, { color: C.textSub }]}>{label}</Text>
+      <View style={statCard.valueRow}>
+        <Text style={[statCard.value, NUM, { color: accent ? C.accentFg : C.text }]}>{value}</Text>
+        {unit ? <Text style={[statCard.unit, { color: C.textSub }]}> {unit}</Text> : null}
       </View>
-      <Text style={[ring.label, { color: C.textSub }]}>{label}</Text>
-      <Text style={[ring.formula, { color: C.textMuted }]}>{formula}</Text>
+      {formula ? <Text style={[statCard.formula, { color: C.textSub }]}>{formula}</Text> : null}
     </View>
   );
 }
-const ring = StyleSheet.create({
-  wrap:    { alignItems: 'center', gap: 4, flex: 1 },
-  outer:   { width: 86, height: 86, borderRadius: 43, borderWidth: 5, alignItems: 'center', justifyContent: 'center' },
-  inner:   { width: 68, height: 68, borderRadius: 34, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
-  score:   { fontSize: 20, fontWeight: '800' },
-  outOf:   { fontSize: 9, marginTop: -2 },
-  label:   { fontSize: 11, fontWeight: '600', textAlign: 'center' },
-  formula: { fontSize: 9, textAlign: 'center', lineHeight: 12 },
+const statCard = StyleSheet.create({
+  wrap:     { flex: 1, borderRadius: 20, padding: 16, gap: 6 },
+  label:    { fontSize: 12, fontWeight: '600' },
+  valueRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap' },
+  value:    { fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
+  unit:     { fontSize: 13, fontWeight: '600' },
+  formula:  { fontSize: 11, lineHeight: 15 },
 });
 
-function StatCard({ icon, label, value, unit, formula, color = '#3b82f6' }: {
-  icon: string; label: string; value: string; unit: string; formula?: string; color?: string;
-}) {
+function SectionHeader({ title }: { title: string }) {
   const C = useThemeColors();
-  return (
-    <View style={[cardStyle.wrap, { backgroundColor: C.card, borderColor: C.border }]}>
-      <View style={[cardStyle.iconWrap, { backgroundColor: color + '22' }]}>
-        <MaterialCommunityIcons name={icon as any} size={16} color={color} />
-      </View>
-      <Text style={[cardStyle.label, { color: C.textMuted }]}>{label}</Text>
-      <View style={cardStyle.valueRow}>
-        <Text style={[cardStyle.value, { color }]}>{value}</Text>
-        {unit ? <Text style={[cardStyle.unit, { color: C.textSub }]}> {unit}</Text> : null}
-      </View>
-      {formula ? <Text style={[cardStyle.formula, { color: C.textMuted }]}>{formula}</Text> : null}
-    </View>
-  );
+  return <Text style={[sectionTitle, { color: C.text }]}>{title}</Text>;
 }
-const cardStyle = StyleSheet.create({
-  wrap:     { flex: 1, borderRadius: 14, padding: 14, borderWidth: 1, gap: 4 },
-  iconWrap: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
-  label:    { fontSize: 10, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
-  valueRow: { flexDirection: 'row', alignItems: 'baseline' },
-  value:    { fontSize: 20, fontWeight: '800' },
-  unit:     { fontSize: 10, fontWeight: '600' },
-  formula:  { fontSize: 9, lineHeight: 13, marginTop: 2 },
-});
+const sectionTitle = { fontSize: 18, fontWeight: '700' as const, marginTop: 14, marginBottom: 0, letterSpacing: -0.2 };
 
-function SectionHeader({ icon, title }: { icon: string; title: string }) {
-  const C = useThemeColors();
+/** Value + small unit on one baseline. */
+function Value({ v, u, color, size = 22, C }: { v: string; u?: string; color: string; size?: number; C: ColorSet }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, marginBottom: 2 }}>
-      <MaterialCommunityIcons name={icon as any} size={13} color={C.blue} />
-      <Text style={{ fontSize: 10, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 1 }}>
-        {title}
-      </Text>
-    </View>
+    <Text style={[NUM, { fontSize: size, fontWeight: '800', color, flexShrink: 0, textAlign: 'right' }]}>
+      {v}
+      {u ? <Text style={{ fontSize: 12, fontWeight: '600', color: C.textSub }}> {u}</Text> : null}
+    </Text>
   );
 }
 
-function FormulaBox({ lines, C }: { lines: string[]; C: ColorSet }) {
+function Workings({ lines, C, onPage }: { lines: string[]; C: ColorSet; onPage?: boolean }) {
   return (
-    <View style={[formulaStyle.wrap, { backgroundColor: C.surface, borderColor: C.border }]}>
+    <View style={[workings.wrap, { backgroundColor: onPage ? cardBg(C) : innerBg(C) }]}>
+      <Text style={[workings.title, { color: C.textSub }]}>How it's calculated</Text>
       {lines.map((l, i) => (
-        <Text key={i} style={[formulaStyle.line, { color: C.textMuted }]}>{l}</Text>
+        <Text key={i} style={[workings.line, { color: C.textSub, fontFamily: MONO }]}>{l}</Text>
       ))}
     </View>
   );
 }
-const formulaStyle = StyleSheet.create({
-  wrap: { borderRadius: 8, padding: 10, borderWidth: 1, gap: 3 },
-  line: { fontSize: 10, fontFamily: 'monospace' },
+const workings = StyleSheet.create({
+  wrap:  { borderRadius: 12, padding: 12, gap: 4 },
+  title: { fontSize: 11, fontWeight: '700', marginBottom: 2 },
+  line:  { fontSize: 11, lineHeight: 16 },
 });
 
 function EstimateTag({ text, C }: { text: string; C: ColorSet }) {
   return (
-    <View style={[estStyle.wrap, { backgroundColor: C.yellow + '18', borderColor: C.yellow + '40' }]}>
-      <MaterialCommunityIcons name="information" size={9} color={C.yellow} />
-      <Text style={[estStyle.text, { color: C.yellow }]}>{text}</Text>
+    <View style={[estimate.wrap, { backgroundColor: C.yellow + '1F' }]}>
+      <MaterialCommunityIcons name="information" size={15} color={C.yellow} />
+      <Text style={[estimate.text, { color: C.textSub }]}>{text}</Text>
     </View>
   );
 }
-const estStyle = StyleSheet.create({
-  wrap: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 5, borderWidth: 1 },
-  text: { fontSize: 10, flex: 1, lineHeight: 14 },
+const estimate = StyleSheet.create({
+  wrap: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
+  text: { fontSize: 12, flex: 1, lineHeight: 17 },
 });
 
 function EmptyCard({ icon, title, hint }: { icon: string; title: string; hint: string }) {
   const C = useThemeColors();
   return (
-    <View style={[emptyCard.wrap, { backgroundColor: C.card, borderColor: C.border }]}>
-      <MaterialCommunityIcons name={icon as any} size={22} color={C.textMuted} />
-      <Text style={[emptyCard.title, { color: C.textMuted }]}>{title}</Text>
-      <Text style={[emptyCard.hint, { color: C.textMuted }]}>{hint}</Text>
+    <View style={[emptyCard.wrap, { backgroundColor: cardBg(C) }]}>
+      <MaterialCommunityIcons name={icon as any} size={24} color={C.textSub} />
+      <Text style={[emptyCard.title, { color: C.text }]}>{title}</Text>
+      <Text style={[emptyCard.hint, { color: C.textSub }]}>{hint}</Text>
     </View>
   );
 }
 const emptyCard = StyleSheet.create({
-  wrap:  { borderRadius: 14, padding: 18, borderWidth: 1, gap: 6, alignItems: 'center' },
-  title: { fontSize: 13, fontWeight: '700' },
-  hint:  { fontSize: 11, textAlign: 'center', lineHeight: 16 },
+  wrap:  { borderRadius: 20, padding: 20, gap: 6, alignItems: 'center' },
+  title: { fontSize: 14, fontWeight: '700' },
+  hint:  { fontSize: 12, textAlign: 'center', lineHeight: 17 },
 });
 
 // ─── Analytics computation ────────────────────────────────────────────────────
@@ -225,11 +240,11 @@ export function AnalyticsScreen() {
   if (!stats) {
     return (
       <View style={[s.emptyFull, { backgroundColor: C.bg }]}>
-        <View style={[s.emptyIconWrap, { backgroundColor: C.card, borderColor: C.border }]}>
-          <MaterialCommunityIcons name="chart-line" size={38} color={C.textMuted} />
+        <View style={[s.emptyIconWrap, { backgroundColor: cardBg(C) }]}>
+          <MaterialCommunityIcons name="chart-line" size={38} color={C.textSub} />
         </View>
-        <Text style={[s.emptyFullTitle, { color: C.textMuted }]}>No analytics yet</Text>
-        <Text style={[s.emptyFullText, { color: C.textMuted }]}>
+        <Text style={[s.emptyFullTitle, { color: C.text }]}>No analytics yet</Text>
+        <Text style={[s.emptyFullText, { color: C.textSub }]}>
           Your driver analytics will appear here once you start logging charging sessions.
           {'\n\n'}Use the Map tab to find chargers and start building your data.
         </Text>
@@ -237,7 +252,7 @@ export function AnalyticsScreen() {
           {['Select your vehicle in My Vehicle', 'Find a charger on the Map tab', 'Log your charging sessions'].map((t, i) => (
             <View key={i} style={s.step}>
               <View style={[s.stepNum, { backgroundColor: C.surface }]}>
-                <Text style={[s.stepNumText, { color: C.blue }]}>{i + 1}</Text>
+                <Text style={[s.stepNumText, { color: C.accentFg }]}>{i + 1}</Text>
               </View>
               <Text style={[s.stepText, { color: C.textSub }]}>{t}</Text>
             </View>
@@ -249,6 +264,9 @@ export function AnalyticsScreen() {
 
   const hasVehicle = vehicle != null;
 
+  const fill = fillOf(C);
+  const cheaper = stats.savings != null && stats.savings >= 0;
+
   return (
     <ScrollView
       style={[s.container, { backgroundColor: C.bg }]}
@@ -256,61 +274,58 @@ export function AnalyticsScreen() {
       showsVerticalScrollIndicator={false}
     >
 
-      {/* ── Driver Score rings ───────────────────────────────────────────── */}
-      <View style={[s.heroCard, { backgroundColor: C.card, borderColor: C.border }]}>
-        <Text style={[s.heroTitle, { color: C.text }]}>Driver Score</Text>
-        <Text style={[s.heroSub, { color: C.textMuted }]}>
+      {/* ── Driver score ─────────────────────────────────────────────────── */}
+      <View style={[s.hero, { backgroundColor: cardBg(C) }]}>
+        <Text style={[s.heroTitle, { color: C.text }]}>Driver score</Text>
+        <Text style={[s.heroSub, { color: C.textSub }]}>
           {stats.sessionCount} session{stats.sessionCount !== 1 ? 's' : ''}
           {stats.totalDistKm ? ` · ~${Math.round(stats.totalDistKm)} km ${stats.distanceIsEstimated ? '(est.)' : 'driven'}` : ''}
         </Text>
 
         {(stats.effScore || stats.batteryHealth) ? (
-          <View style={s.ringRow}>
+          <View style={s.meterRow}>
             {stats.effScore != null && (
-              <ScoreRing score={stats.effScore} label="Efficiency" color={C.blue} formula={`rated ÷ actual\n× 100`} />
+              <Meter score={stats.effScore} label="Efficiency" note={'rated ÷ actual × 100'} C={C} />
             )}
             {stats.batteryHealth != null && (
-              <ScoreRing score={stats.batteryHealth} label="Batt. Health" color={C.yellow} formula={`100 − (age\n× 2%/yr) est.`} />
-            )}
-            {!stats.effScore && !stats.batteryHealth && (
-              <Text style={[s.noScoreHint, { color: C.textMuted }]}>Select vehicle + log trip distances to unlock scores</Text>
+              <Meter score={stats.batteryHealth} label="Battery health" note={'100 − (age × 2%/yr), est.'} C={C} />
             )}
           </View>
         ) : (
-          <View style={[s.noVehicleHint, { backgroundColor: C.yellow + '18', borderColor: C.yellow + '40' }]}>
-            <MaterialCommunityIcons name="alert-circle" size={13} color={C.yellow} />
-            <Text style={[s.noVehicleHintText, { color: C.yellow }]}>Select your vehicle to unlock driver scores</Text>
+          <View style={[s.hint, { backgroundColor: C.yellow + '1F' }]}>
+            <MaterialCommunityIcons name="alert-circle" size={16} color={C.yellow} />
+            <Text style={[s.hintText, { color: C.textSub }]}>Select your vehicle to unlock driver scores</Text>
           </View>
         )}
       </View>
 
-      {/* ── Energy Consumption ────────────────────────────────────────── */}
-      <SectionHeader icon="lightning-bolt" title="Energy Consumption" />
+      {/* ── Energy consumption ────────────────────────────────────────── */}
+      <SectionHeader title="Energy consumption" />
 
       {stats.actualKwhPerKm != null ? (
-        <View style={[s.infoCard, { backgroundColor: C.card, borderColor: C.border }]}>
-          <View style={s.infoRow}>
+        <View style={[s.card, { backgroundColor: cardBg(C) }]}>
+          <View style={s.row}>
             <View style={{ flex: 1 }}>
-              <Text style={[s.infoLabel, { color: C.textSub }]}>Actual consumption</Text>
-              <Text style={[s.infoFormula, { color: C.textMuted }]}>Σ kWh charged ÷ Σ km driven (logged sessions only)</Text>
+              <Text style={[s.rowLabel, { color: C.text }]}>Actual consumption</Text>
+              <Text style={[s.rowNote, { color: C.textSub }]}>Σ kWh charged ÷ Σ km driven (logged sessions only)</Text>
             </View>
-            <Text style={[s.infoValue, { color: C.blue }]}>
-              {(stats.actualKwhPerKm * 100).toFixed(2)} kWh/100km
-            </Text>
+            <Value v={(stats.actualKwhPerKm * 100).toFixed(2)} u="kWh/100km" color={C.accentFg} C={C} />
           </View>
           {stats.ratedKwhPerKm && (
             <>
-              <View style={s.infoRow}>
-                <Text style={[s.infoLabel, { color: C.textSub }]}>Manufacturer rated</Text>
-                <Text style={[s.infoValue, { color: C.text }]}>{(stats.ratedKwhPerKm * 100).toFixed(2)} kWh/100km</Text>
+              <View style={s.row}>
+                <Text style={[s.rowLabel, { color: C.text }]}>Manufacturer rated</Text>
+                <Value v={(stats.ratedKwhPerKm * 100).toFixed(2)} u="kWh/100km" color={C.text} C={C} />
               </View>
-              <Bar value={stats.ratedKwhPerKm} max={Math.max(stats.actualKwhPerKm, stats.ratedKwhPerKm)} color="#22c55e" C={C} />
-              <Bar value={stats.actualKwhPerKm} max={Math.max(stats.actualKwhPerKm, stats.ratedKwhPerKm)} color={C.blue} C={C} />
+              <View style={{ gap: 6 }}>
+                <Bar value={stats.ratedKwhPerKm} max={Math.max(stats.actualKwhPerKm, stats.ratedKwhPerKm)} color={C.mistGrey} C={C} />
+                <Bar value={stats.actualKwhPerKm} max={Math.max(stats.actualKwhPerKm, stats.ratedKwhPerKm)} color={fill} C={C} />
+              </View>
               <View style={s.legendRow}>
-                <View style={s.legendItem}><View style={[s.legendDot, { backgroundColor: '#22c55e' }]} /><Text style={[s.legendLabel, { color: C.textMuted }]}>Rated</Text></View>
-                <View style={s.legendItem}><View style={[s.legendDot, { backgroundColor: C.blue }]} /><Text style={[s.legendLabel, { color: C.textMuted }]}>Actual (your driving)</Text></View>
+                <View style={s.legendItem}><View style={[s.legendDot, { backgroundColor: C.mistGrey }]} /><Text style={[s.legendLabel, { color: C.textSub }]}>Rated</Text></View>
+                <View style={s.legendItem}><View style={[s.legendDot, { backgroundColor: fill }]} /><Text style={[s.legendLabel, { color: C.textSub }]}>Actual (your driving)</Text></View>
               </View>
-              <FormulaBox lines={[
+              <Workings lines={[
                 `Efficiency score = rated ÷ actual × 100`,
                 `= ${(stats.ratedKwhPerKm * 100).toFixed(2)} ÷ ${(stats.actualKwhPerKm * 100).toFixed(2)} × 100 = ${stats.effScore}`,
               ]} C={C} />
@@ -328,59 +343,57 @@ export function AnalyticsScreen() {
       )}
 
       <View style={s.cardRow}>
-        <StatCard icon="battery-charging" label="Total Charged" value={stats.totalKwh.toFixed(1)} unit="kWh"
-          formula={`Σ of all ${stats.sessionCount} sessions`} color={C.blue} />
-        <StatCard icon="credit-card" label="Avg Cost/kWh"
+        <StatCard label="Total charged" value={stats.totalKwh.toFixed(1)} unit="kWh"
+          formula={`Σ of all ${stats.sessionCount} sessions`} accent />
+        <StatCard label="Avg cost per kWh"
           value={stats.avgCostPerKwh ? `RM ${stats.avgCostPerKwh.toFixed(3)}` : '—'} unit=""
           formula={stats.avgCostPerKwh
             ? `RM ${stats.loggedCost.toFixed(2)} ÷ ${stats.loggedKwh.toFixed(1)} kWh · ${stats.sessionCount - stats.unloggedSessionCount} of ${stats.sessionCount} sessions have a cost`
-            : 'Log a cost when you add a session to see your real average'}
-          color="#a78bfa" />
+            : 'Log a cost when you add a session to see your real average'} />
       </View>
 
       {/* ── Regen braking ─────────────────────────────────────────────── */}
-      <SectionHeader icon="refresh" title="Regenerative Braking" />
-      <View style={[s.infoCard, { backgroundColor: C.card, borderColor: C.border }]}>
+      <SectionHeader title="Regenerative braking" />
+      <View style={[s.card, { backgroundColor: cardBg(C) }]}>
         <EstimateTag text="Estimated — no direct telemetry available from session logs" C={C} />
-        <View style={s.infoRow}>
-          <View>
-            <Text style={[s.infoLabel, { color: C.textSub }]}>Est. energy recovered</Text>
-            <Text style={[s.infoFormula, { color: C.textMuted }]}>
+        <View style={s.row}>
+          <View style={{ flex: 1 }}>
+            <Text style={[s.rowLabel, { color: C.text }]}>Est. energy recovered</Text>
+            <Text style={[s.rowNote, { color: C.textSub }]}>
               {`${stats.totalKwh.toFixed(1)} kWh × 15% recovery rate`}
             </Text>
-            <Text style={[s.infoFormula, { color: C.textMuted }]}>15% = NREL 2014 urban drive-cycle average</Text>
+            <Text style={[s.rowNote, { color: C.textSub }]}>15% = NREL 2014 urban drive-cycle average</Text>
           </View>
-          <Text style={[s.infoValue, { color: '#22c55e' }]}>{stats.regenKwh.toFixed(1)} kWh</Text>
+          <Value v={stats.regenKwh.toFixed(1)} u="kWh" color={C.accentFg} C={C} />
         </View>
 
-        <View style={[s.regenStats, { backgroundColor: C.surface }]}>
-          <View style={s.regenStat}>
-            <Text style={[s.regenStatVal, { color: C.text }]}>{stats.regenRangeKm ? `~${Math.round(stats.regenRangeKm)} km` : '—'}</Text>
-            <Text style={[s.regenStatLabel, { color: C.textMuted }]}>Range added</Text>
-            <Text style={[s.regenStatFormula, { color: C.textMuted }]}>{stats.regenRangeKm ? `${stats.regenKwh.toFixed(1)} kWh ÷ ${stats.ratedKwhPerKm ? (stats.ratedKwhPerKm * 100).toFixed(2) : '?'} kWh/100` : 'needs vehicle'}</Text>
+        <View style={s.regenRow}>
+          <View style={[s.regenCell, { backgroundColor: innerBg(C) }]}>
+            <Text style={[s.regenVal, NUM, { color: C.text }]}>{stats.regenRangeKm ? `~${Math.round(stats.regenRangeKm)} km` : '—'}</Text>
+            <Text style={[s.regenLabel, { color: C.textSub }]}>Range added</Text>
+            <Text style={[s.regenFormula, { color: C.textSub }]}>{stats.regenRangeKm ? `${stats.regenKwh.toFixed(1)} kWh ÷ ${stats.ratedKwhPerKm ? (stats.ratedKwhPerKm * 100).toFixed(2) : '?'} kWh/100` : 'needs vehicle'}</Text>
           </View>
-          <View style={[s.regenDivider, { backgroundColor: C.border }]} />
-          <View style={s.regenStat}>
-            <Text style={[s.regenStatVal, { color: C.text }]}>RM {stats.regenCostSaved.toFixed(2)}</Text>
-            <Text style={[s.regenStatLabel, { color: C.textMuted }]}>Est. cost saved</Text>
-            <Text style={[s.regenStatFormula, { color: C.textMuted }]}>{`${stats.regenKwh.toFixed(1)} kWh × RM ${stats.tariffUsed.toFixed(2)}/kWh${stats.avgCostPerKwh ? '' : ' (assumed)'}`}</Text>
+          <View style={[s.regenCell, { backgroundColor: innerBg(C) }]}>
+            <Text style={[s.regenVal, NUM, { color: C.text }]}>RM {stats.regenCostSaved.toFixed(2)}</Text>
+            <Text style={[s.regenLabel, { color: C.textSub }]}>Est. cost saved</Text>
+            <Text style={[s.regenFormula, { color: C.textSub }]}>{`${stats.regenKwh.toFixed(1)} kWh × RM ${stats.tariffUsed.toFixed(2)}/kWh${stats.avgCostPerKwh ? '' : ' (assumed)'}`}</Text>
           </View>
         </View>
 
-        <View style={s.tipsWrap}>
+        <View style={s.tips}>
           <View style={s.tipRow}>
-            <MaterialCommunityIcons name="trending-down" size={12} color="#22c55e" />
+            <MaterialCommunityIcons name="trending-down" size={16} color={C.accentFg} />
             <Text style={[s.tipText, { color: C.textSub }]}>Ease off throttle early before stops to maximise regen capture</Text>
           </View>
           <View style={s.tipRow}>
-            <MaterialCommunityIcons name="alert-circle" size={12} color={C.yellow} />
+            <MaterialCommunityIcons name="alert-circle" size={16} color={C.yellow} />
             <Text style={[s.tipText, { color: C.textSub }]}>Hard braking bypasses regen and uses friction brakes instead</Text>
           </View>
         </View>
       </View>
 
       {/* ── ICE cost comparison ───────────────────────────────────────── */}
-      <SectionHeader icon="cash" title="Lifetime Cost vs Petrol Car" />
+      <SectionHeader title="Lifetime cost vs petrol car" />
 
       {stats.iceCost != null && stats.savings != null ? (
         <>
@@ -393,48 +406,48 @@ export function AnalyticsScreen() {
               C={C}
             />
           )}
-          <View style={[s.savingsCard, { backgroundColor: C.card, borderColor: C.border }]}>
+          <View style={[s.card, { backgroundColor: cardBg(C), gap: 16 }]}>
             <View style={s.savingsTop}>
-              <View>
-                <Text style={[s.savingsLabel, { color: C.textMuted }]}>
-                  {stats.savings >= 0 ? 'You saved' : 'Charging cost more by'}
+              <View style={{ flex: 1 }}>
+                <Text style={[s.savingsLabel, { color: C.textSub }]}>
+                  {cheaper ? 'You saved' : 'Charging cost more by'}
                 </Text>
-                <Text style={[s.savingsAmount, { color: stats.savings >= 0 ? '#22c55e' : C.red }]}>
-                  {stats.savings >= 0 ? '+' : ''}RM {Math.abs(stats.savings).toFixed(2)}
+                <Text style={[s.savingsAmount, NUM, { color: cheaper ? C.accentFg : C.red }]}>
+                  {cheaper ? '+' : ''}RM {Math.abs(stats.savings).toFixed(2)}
                 </Text>
               </View>
               {stats.savingsPct != null && (
-                <View style={[s.savingsBadge, { backgroundColor: stats.savings >= 0 ? '#22c55e22' : C.red + '22' }]}>
-                  <MaterialCommunityIcons name={stats.savings >= 0 ? 'trending-up' : 'trending-down'} size={16} color={stats.savings >= 0 ? '#22c55e' : C.red} />
-                  <Text style={[s.savingsBadgeText, { color: stats.savings >= 0 ? '#22c55e' : C.red }]}>
-                    {Math.abs(stats.savingsPct)}% {stats.savings >= 0 ? 'cheaper' : 'more'}
+                <View style={[s.pill, { backgroundColor: cheaper ? C.accent : C.red + '26' }]}>
+                  <MaterialCommunityIcons name={cheaper ? 'trending-up' : 'trending-down'} size={16} color={cheaper ? C.onAccent : C.red} />
+                  <Text style={[s.pillText, NUM, { color: cheaper ? C.onAccent : C.red }]}>
+                    {Math.abs(stats.savingsPct)}% {cheaper ? 'cheaper' : 'more'}
                   </Text>
                 </View>
               )}
             </View>
 
-            <FormulaBox lines={[
+            <View style={s.costCompare}>
+              {[
+                { label: 'EV', val: stats.totalCost, color: cheaper ? fill : C.red },
+                { label: 'Petrol', val: stats.iceCost, color: C.mistGrey },
+              ].map(({ label, val, color }) => (
+                <View key={label} style={s.costBar}>
+                  <Text style={[s.costBarLabel, { color: C.text }]}>{label}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Bar value={val} max={Math.max(stats.iceCost!, stats.totalCost, 1)} color={color} height={10} C={C} />
+                  </View>
+                  <Text style={[s.costBarAmt, NUM, { color: C.text }]}>RM {val.toFixed(0)}</Text>
+                </View>
+              ))}
+            </View>
+
+            <Workings lines={[
               `ICE cost = ${Math.round(stats.totalDistKm!)} km ÷ 100 × ${ICE_LITRES_PER_100KM}L × RM${RON95_RM_PER_LITRE} = RM ${stats.iceCost.toFixed(2)}`,
               `EV cost  = RM ${stats.totalCost.toFixed(2)} (${!stats.costIsEstimated ? 'actual charging cost' : stats.unloggedSessionCount === stats.sessionCount ? 'estimated' : 'partly estimated'})`,
               stats.savings >= 0
                 ? `Savings  = RM ${stats.iceCost.toFixed(2)} − RM ${stats.totalCost.toFixed(2)} = RM ${stats.savings.toFixed(2)}`
                 : `Extra    = RM ${stats.totalCost.toFixed(2)} − RM ${stats.iceCost.toFixed(2)} = RM ${Math.abs(stats.savings).toFixed(2)}`,
             ]} C={C} />
-
-            <View style={s.costCompare}>
-              {[
-                { label: 'EV', val: stats.totalCost, color: C.blue },
-                { label: 'ICE', val: stats.iceCost, color: C.yellow },
-              ].map(({ label, val, color }) => (
-                <View key={label} style={s.costBar}>
-                  <Text style={[s.costBarLabel, { color: C.textSub }]}>{label}</Text>
-                  <View style={{ flex: 1 }}>
-                    <Bar value={val} max={Math.max(stats.iceCost!, stats.totalCost, 1)} color={color} C={C} />
-                  </View>
-                  <Text style={[s.costBarAmt, { color: C.textSub }]}>RM {val.toFixed(0)}</Text>
-                </View>
-              ))}
-            </View>
           </View>
         </>
       ) : (
@@ -443,22 +456,22 @@ export function AnalyticsScreen() {
       )}
 
       {/* ── CO2 ───────────────────────────────────────────────────────── */}
-      <SectionHeader icon="weather-windy" title="Environmental Impact" />
+      <SectionHeader title="Environmental impact" />
       {stats.totalDistKm ? (
-        <View style={[s.infoCard, { backgroundColor: C.card, borderColor: C.border }]}>
+        <>
           <View style={s.cardRow}>
-            <StatCard icon="cloud-off" label="CO₂ Avoided" value={stats.co2Saved.toFixed(1)} unit="kg"
-              formula={`ICE ${stats.iceCo2.toFixed(1)} kg − grid ${stats.evCo2.toFixed(1)} kg`} color="#22c55e" />
-            <StatCard icon="white-balance-sunny" label="Trees Equiv." value={stats.treesEquiv.toFixed(1)} unit="trees/yr"
-              formula={`${stats.co2Saved.toFixed(1)} ÷ ${TREE_CO2_KG_PER_YEAR} kg/tree`} color="#a78bfa" />
+            <StatCard label="CO₂ avoided" value={stats.co2Saved.toFixed(1)} unit="kg"
+              formula={`ICE ${stats.iceCo2.toFixed(1)} kg − grid ${stats.evCo2.toFixed(1)} kg`} accent />
+            <StatCard label="Trees equivalent" value={stats.treesEquiv.toFixed(1)} unit="trees/yr"
+              formula={`${stats.co2Saved.toFixed(1)} ÷ ${TREE_CO2_KG_PER_YEAR} kg/tree`} />
           </View>
-          <FormulaBox lines={[
+          {stats.distanceIsEstimated && <EstimateTag text="Based on estimated distance. Log trip km for exact figures." C={C} />}
+          <Workings lines={[
             `ICE CO₂ = ${Math.round(stats.totalDistKm)} km ÷ 100 × ${ICE_LITRES_PER_100KM}L × ${PETROL_CO2_KG_PER_LITRE} kg/L = ${stats.iceCo2.toFixed(1)} kg`,
             `EV CO₂  = ${stats.totalKwh.toFixed(1)} kWh × ${MY_GRID_CO2_KG_PER_KWH} kg/kWh = ${stats.evCo2.toFixed(1)} kg`,
             `Avoided  = ${stats.iceCo2.toFixed(1)} − ${stats.evCo2.toFixed(1)} = ${stats.co2Saved.toFixed(1)} kg CO₂`,
-          ]} C={C} />
-          {stats.distanceIsEstimated && <EstimateTag text="Based on estimated distance. Log trip km for exact figures." C={C} />}
-        </View>
+          ]} C={C} onPage />
+        </>
       ) : (
         <EmptyCard icon="cloud" title="No vehicle selected"
           hint="Add your vehicle to calculate CO₂ avoided versus driving a petrol car." />
@@ -467,19 +480,19 @@ export function AnalyticsScreen() {
       {/* ── Battery Health ────────────────────────────────────────────── */}
       {stats.batteryHealth != null && (
         <>
-          <SectionHeader icon="battery" title="Battery Health" />
-          <View style={[s.infoCard, { backgroundColor: C.card, borderColor: C.border }]}>
+          <SectionHeader title="Battery health" />
+          <View style={[s.card, { backgroundColor: cardBg(C) }]}>
             <EstimateTag text="Estimate only — real SoH requires OBD-II or manufacturer app" C={C} />
-            <View style={s.infoRow}>
-              <View>
-                <Text style={[s.infoLabel, { color: C.textSub }]}>Estimated state of health</Text>
-                <Text style={[s.infoFormula, { color: C.textMuted }]}>{`100% − (${stats.vehicleAgeYears} yr × ${BATTERY_DEGRADATION_PCT_PER_YEAR}%/yr)`}</Text>
-                <Text style={[s.infoFormula, { color: C.textMuted }]}>Source: Geotab fleet study, 6,300 EVs (2021)</Text>
+            <View style={s.row}>
+              <View style={{ flex: 1 }}>
+                <Text style={[s.rowLabel, { color: C.text }]}>Estimated state of health</Text>
+                <Text style={[s.rowNote, { color: C.textSub }]}>{`100% − (${stats.vehicleAgeYears} yr × ${BATTERY_DEGRADATION_PCT_PER_YEAR}%/yr)`}</Text>
+                <Text style={[s.rowNote, { color: C.textSub }]}>Source: Geotab fleet study, 6,300 EVs (2021)</Text>
               </View>
-              <Text style={[s.infoValue, { color: C.yellow, fontSize: 22 }]}>{stats.batteryHealth}%</Text>
+              <Value v={`${stats.batteryHealth}%`} color={C.text} size={28} C={C} />
             </View>
-            <Bar value={stats.batteryHealth} max={100}
-              color={stats.batteryHealth > 90 ? '#22c55e' : stats.batteryHealth > 80 ? C.yellow : C.red} C={C} />
+            <Bar value={stats.batteryHealth} max={100} height={10}
+              color={stats.batteryHealth > 90 ? fill : stats.batteryHealth > 80 ? C.yellow : C.red} C={C} />
           </View>
         </>
       )}
@@ -487,19 +500,24 @@ export function AnalyticsScreen() {
       {/* ── Session chart ──────────────────────────────────────────────── */}
       {stats.last7.length > 0 && (
         <>
-          <SectionHeader icon="chart-bar" title="Recent Sessions (kWh)" />
-          <View style={[s.chartCard, { backgroundColor: C.card, borderColor: C.border }]}>
+          <SectionHeader title="Recent sessions" />
+          <View style={[s.card, { backgroundColor: cardBg(C) }]}>
+            <Text style={[s.rowNote, { color: C.textSub, marginTop: 0 }]}>kWh per session — last {stats.last7.length}</Text>
             <View style={s.chartBars}>
-              {stats.last7.map((session, i) => (
-                <View key={i} style={s.chartBarWrap}>
-                  <View style={s.chartBarInner}>
-                    <View style={[s.chartBar, { height: Math.max((session.kwhAdded / stats.maxKwh) * 80, 4), backgroundColor: C.blue }]} />
+              {stats.last7.map((session, i) => {
+                const isLatest = i === stats.last7.length - 1;
+                return (
+                  <View key={i} style={s.chartBarWrap}>
+                    <Text style={[s.chartBarLabel, NUM, { color: isLatest ? C.text : C.textSub, fontWeight: isLatest ? '700' : '500' }]}>
+                      {session.kwhAdded.toFixed(0)}
+                    </Text>
+                    <View style={s.chartBarInner}>
+                      <View style={[s.chartBar, { height: Math.max((session.kwhAdded / stats.maxKwh) * 96, 6), backgroundColor: isLatest ? fill : C.slateGrey }]} />
+                    </View>
                   </View>
-                  <Text style={[s.chartBarLabel, { color: C.textMuted }]}>{session.kwhAdded.toFixed(0)}</Text>
-                </View>
-              ))}
+                );
+              })}
             </View>
-            <Text style={[s.chartUnit, { color: C.textMuted }]}>kWh per session — last {stats.last7.length}</Text>
           </View>
         </>
       )}
@@ -516,64 +534,58 @@ const s = StyleSheet.create({
 
   emptyFull: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
   emptyIconWrap: {
-    width: 76, height: 76, borderRadius: 22, borderWidth: 1,
+    width: 76, height: 76, borderRadius: 24,
     alignItems: 'center', justifyContent: 'center', marginBottom: 20,
   },
-  emptyFullTitle: { fontSize: 18, fontWeight: '800', marginBottom: 10 },
-  emptyFullText:  { fontSize: 13, textAlign: 'center', lineHeight: 20, marginBottom: 28 },
+  emptyFullTitle: { fontSize: 20, fontWeight: '800', marginBottom: 10 },
+  emptyFullText:  { fontSize: 14, textAlign: 'center', lineHeight: 21, marginBottom: 28 },
   onboardingSteps: { width: '100%', gap: 12 },
   step: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  stepNum: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  stepNumText: { fontSize: 11, fontWeight: '700' },
-  stepText: { fontSize: 13 },
+  stepNum: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  stepNumText: { fontSize: 12, fontWeight: '700' },
+  stepText: { fontSize: 14 },
 
-  heroCard: { borderRadius: 16, padding: 18, borderWidth: 1 },
-  heroTitle: { fontSize: 17, fontWeight: '800' },
-  heroSub:   { fontSize: 11, marginTop: 2, marginBottom: 18 },
-  ringRow:   { flexDirection: 'row', justifyContent: 'space-around', gap: 8 },
-  noScoreHint: { fontSize: 12, textAlign: 'center', paddingVertical: 12 },
-  noVehicleHint: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, padding: 12, borderWidth: 1 },
-  noVehicleHintText: { flex: 1, fontSize: 12 },
+  hero:      { borderRadius: 24, padding: 20 },
+  heroTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
+  heroSub:   { fontSize: 12, marginTop: 2, marginBottom: 20 },
+  meterRow:  { flexDirection: 'row', gap: 24 },
+  hint:      { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, padding: 12 },
+  hintText:  { flex: 1, fontSize: 13 },
 
-  cardRow: { flexDirection: 'row', gap: 10 },
+  cardRow: { flexDirection: 'row', gap: 12 },
 
-  infoCard: { borderRadius: 14, padding: 16, borderWidth: 1, gap: 10 },
-  infoRow:     { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
-  infoLabel:   { fontSize: 13, fontWeight: '600', flex: 1 },
-  infoFormula: { fontSize: 9, lineHeight: 13, marginTop: 2 },
-  infoValue:   { fontSize: 17, fontWeight: '800', flexShrink: 0 },
+  card:     { borderRadius: 20, padding: 18, gap: 14 },
+  row:      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
+  rowLabel: { fontSize: 15, fontWeight: '600' },
+  rowNote:  { fontSize: 11, lineHeight: 16, marginTop: 2 },
 
-  legendRow:  { flexDirection: 'row', gap: 16, marginTop: 2 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  legendRow:  { flexDirection: 'row', gap: 16 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot:  { width: 8, height: 8, borderRadius: 4 },
-  legendLabel:{ fontSize: 10 },
+  legendLabel:{ fontSize: 12 },
 
-  regenStats:     { flexDirection: 'row', borderRadius: 10, padding: 12 },
-  regenStat:      { flex: 1, alignItems: 'center', gap: 2 },
-  regenStatVal:   { fontSize: 13, fontWeight: '700' },
-  regenStatLabel: { fontSize: 9 },
-  regenStatFormula: { fontSize: 8, textAlign: 'center', marginTop: 1 },
-  regenDivider:   { width: 1, marginHorizontal: 8 },
-  tipsWrap: { gap: 6 },
-  tipRow:   { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  tipText:  { flex: 1, fontSize: 11, lineHeight: 16 },
+  regenRow:     { flexDirection: 'row', gap: 10 },
+  regenCell:    { flex: 1, borderRadius: 14, padding: 14, gap: 3 },
+  regenVal:     { fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
+  regenLabel:   { fontSize: 12, fontWeight: '600' },
+  regenFormula: { fontSize: 11, lineHeight: 15, marginTop: 2 },
+  tips:     { gap: 8 },
+  tipRow:   { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  tipText:  { flex: 1, fontSize: 13, lineHeight: 18 },
 
-  savingsCard: { borderRadius: 14, padding: 16, borderWidth: 1, gap: 14 },
-  savingsTop:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  savingsLabel: { fontSize: 10, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
-  savingsAmount:{ fontSize: 26, fontWeight: '800', marginTop: 2 },
-  savingsBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10 },
-  savingsBadgeText: { fontSize: 12, fontWeight: '700' },
-  costCompare: { gap: 8 },
-  costBar:     { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  costBarLabel:{ fontSize: 10, fontWeight: '700', width: 24 },
-  costBarAmt:  { fontSize: 10, width: 50, textAlign: 'right' },
+  savingsTop:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  savingsLabel: { fontSize: 13, fontWeight: '600' },
+  savingsAmount:{ fontSize: 40, fontWeight: '800', marginTop: 2, letterSpacing: -1 },
+  pill:         { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
+  pillText:     { fontSize: 13, fontWeight: '700' },
+  costCompare:  { gap: 10 },
+  costBar:      { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  costBarLabel: { fontSize: 13, fontWeight: '700', width: 46 },
+  costBarAmt:   { fontSize: 13, fontWeight: '700', width: 58, textAlign: 'right' },
 
-  chartCard:     { borderRadius: 14, padding: 16, borderWidth: 1 },
-  chartBars:     { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 96 },
-  chartBarWrap:  { flex: 1, alignItems: 'center', gap: 4 },
-  chartBarInner: { flex: 1, justifyContent: 'flex-end', width: '100%' },
-  chartBar:      { width: '100%', borderRadius: 4, minHeight: 4 },
-  chartBarLabel: { fontSize: 9 },
-  chartUnit:     { fontSize: 10, textAlign: 'center', marginTop: 8 },
+  chartBars:     { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 10, height: 130 },
+  chartBarWrap:  { flex: 1, maxWidth: 52, alignItems: 'center', justifyContent: 'flex-end', gap: 6, height: '100%' },
+  chartBarInner: { justifyContent: 'flex-end', width: '100%' },
+  chartBar:      { width: '100%', borderTopLeftRadius: 8, borderTopRightRadius: 8, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 },
+  chartBarLabel: { fontSize: 12 },
 });
