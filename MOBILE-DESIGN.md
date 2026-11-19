@@ -30,3 +30,10 @@ Profile/Dashboard is already close to the brand. Not yet polished: Community/for
 - Removed the filler "N threads / Malaysian EV Community / Crowd-verified" strip; the count is a one-line caption. No emoji headings.
 - Reputation tags are a single text line (`Long-range driver · Tesla owner`), not grey micro-pills.
 - QA tip: the forum is intentionally empty in production. To see the populated UI, temporarily stub `getThreads` / `getThread` / `getReplies` in `src/core/services/forumService.ts` with fixture data, then `git checkout` that file. Never seed the live database.
+
+## Installed agent skills and who wins
+Skills in `.claude/skills/`: `mobile-design` (original), `mobile-design-craft`, `ui-ux-pro-max`, `expo-design-system`, `expo-animation`, `eas-app-stores`, `eas-update`, `react-native-best-practices`. Each vendored one has a `SOURCE.md` (upstream, pinned commit, local changes).
+- **This file wins** when a skill disagrees: icons stay MaterialCommunityIcons (not SF Symbols), colours stay black/white/lime, tokens stay in `src/theme/` (do not add a second theme or a new styling library), no new dependencies without asking.
+- `expo-design-system` / `react-native-best-practices` are audit tools here: use them to find hard-coded values or perf problems, then fix inside the existing system.
+- `eas-update` and `eas-app-stores` can change remote state (OTA publish, App Store / TestFlight submit, costs). Always confirm project, channel and target with the user first; never publish to production unprompted.
+- Not installed on purpose: `eas-simulator` (cloud sessions cost money), `eas-observe` (adds telemetry to the app), `expo-native-ui` / `expo-ui` (native HIG look and new packages would fight the brand).
