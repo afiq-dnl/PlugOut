@@ -37,3 +37,10 @@ Skills in `.claude/skills/`: `mobile-design` (original), `mobile-design-craft`, 
 - `expo-design-system` / `react-native-best-practices` are audit tools here: use them to find hard-coded values or perf problems, then fix inside the existing system.
 - `eas-update` and `eas-app-stores` can change remote state (OTA publish, App Store / TestFlight submit, costs). Always confirm project, channel and target with the user first; never publish to production unprompted.
 - Not installed on purpose: `eas-simulator` (cloud sessions cost money), `eas-observe` (adds telemetry to the app), `expo-native-ui` / `expo-ui` (native HIG look and new packages would fight the brand).
+
+## Navigation / map screen (polished 2026-11-20)
+- Same system again. Floating things over the map (search card, Filter pill, "N nearby" pill, recenter button, nearby cards, route/HUD panels) use `cardBg` + a soft shadow (`lift`) + a hairline edge (`floatEdge`), because a dark card on a dark map has no contrast without one.
+- Map pin colours are semantic and live in constants at the top of the file (`PIN_DC` lime = DC fast, `PIN_AC` white, `PIN_REGIONAL` amber, `PIN_OFFLINE` grey). Workshops and tyre shops are dark rounded squares with a white border (`PIN_SERVICE`), never blue/purple, and a different shape from charger circles. The sheets and cards reuse the same constants so legend and pins always match.
+- Navigation mode: near-black maneuver banner with a lime turn tile and black icon; user arrow is a dark disc with a lime arrow (reads on light and dark maps). Recentre button is a lime fill with black text (the old accentFg fill made the label invisible in light mode).
+- Secondary text uses `textSub` (never `textMuted` for anything readable). Sheets and modals are tonal (no borders), sentence-case labels, 12+ px text.
+- Known, not fixed: the map style (day/night) follows the system appearance and the clock while the app theme is its own toggle, so the status bar can be unreadable when they disagree; ~1,000 individual `PointAnnotation` pins make the map cluttered and heavy (clustering with a ShapeSource would help); route preview does not fit the route into view.

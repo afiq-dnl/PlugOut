@@ -31,7 +31,23 @@ import {
   getRecentDestinations,
 } from '../../core/services/recentDestinations';
 import { kwhToPct } from '../../core/utils/evBatteryCapacity';
+import { DARK } from '../../theme/themes';
 import type { ColorSet } from '../../theme/themes';
+
+// Brand: black / white / lime only. Depth comes from tone + a soft lift over the map, not
+// borders. Dark: cards are C.card; light: the page/map is white so cards drop to C.surface and
+// anything nested goes back to white. (Same system as Analytics and Community.)
+const cardBg  = (C: ColorSet) => (C === DARK ? C.card : C.surface);
+const innerBg = (C: ColorSet) => (C === DARK ? C.surface : C.card);
+
+// Map pin colours are semantic (charger type / status), shared by the pins, the nearby
+// cards and the filter sheet so they always match.
+const PIN_DC       = '#C1FF72';
+const PIN_AC       = '#FFFFFF';
+const PIN_REGIONAL = '#FBBF24';
+const PIN_OFFLINE  = '#6B7280';
+const PIN_SERVICE  = '#1A1A1A';   // workshops + tyre shops: dark rounded squares, not charger circles
+const PIN_INK      = '#111111';
 
 const DAY_STYLE    = 'mapbox://styles/mapbox/light-v11';
 const NIGHT_STYLE  = 'mapbox://styles/mapbox/dark-v11';
@@ -881,7 +897,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             coordinate={[userLocation.longitude, userLocation.latitude]}
           >
             <View style={{ width: 52, height: 52, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: `${userHeading ?? 0}deg` }] }}>
-              <MaterialCommunityIcons name="navigation" size={44} color="#007AFF" style={{ shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.4, shadowRadius: 3 }} />
+              <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: PIN_INK, borderWidth: 3, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.35, shadowRadius: 4 }}>
+                <MaterialCommunityIcons name="navigation" size={22} color={PIN_DC} />
+              </View>
             </View>
             <Mapbox.Callout title="" />
           </Mapbox.PointAnnotation>
@@ -892,9 +910,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           const [lng, lat] = (f.geometry as { type: 'Point'; coordinates: number[] }).coordinates;
           const cType = f.properties?.connectorType as string;
           const offline = f.properties?.status === 'offline';
-          const bgColor  = offline ? '#6B7280' : cType === 'DCFast' ? '#C1FF72' : cType === 'AC' ? '#FFFFFF' : '#FBBF24';
+          const bgColor  = offline ? PIN_OFFLINE : cType === 'DCFast' ? PIN_DC : cType === 'AC' ? PIN_AC : PIN_REGIONAL;
           const iconName = cType === 'DCFast' ? 'lightning-bolt' : cType === 'AC' ? 'power-plug' : 'lightning-bolt-outline';
-          const iconColor = '#111111';
+          const iconColor = PIN_INK;
           return (
             <Mapbox.PointAnnotation
               key={`pin-${f.id}`}
@@ -921,8 +939,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             coordinate={[w.coordinates.longitude, w.coordinates.latitude]}
             onSelected={() => { setSelectedServicePOI({ kind: 'workshop', item: w }); }}
           >
-            <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#1D4ED8', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }}>
-              <MaterialCommunityIcons name="wrench" size={13} color="#fff" />
+            <View style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: PIN_SERVICE, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }}>
+              <MaterialCommunityIcons name="wrench" size={14} color="#fff" />
             </View>
             <Mapbox.Callout title="" />
           </Mapbox.PointAnnotation>
@@ -936,8 +954,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             coordinate={[shop.coordinates.longitude, shop.coordinates.latitude]}
             onSelected={() => { setSelectedServicePOI({ kind: 'tyre_shop', item: shop }); }}
           >
-            <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#7C3AED', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }}>
-              <MaterialCommunityIcons name="car-tire-alert" size={13} color="#fff" />
+            <View style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: PIN_SERVICE, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }}>
+              <MaterialCommunityIcons name="car-tire-alert" size={14} color="#fff" />
             </View>
             <Mapbox.Callout title="" />
           </Mapbox.PointAnnotation>
@@ -1011,7 +1029,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           {isRerouting ? (
             <View style={s.maneuverInner}>
               <View style={[s.maneuverIconWrap, { backgroundColor: '#F59E0B' }]}>
-                <MaterialCommunityIcons name="navigation" size={28} color="#fff" />
+                <MaterialCommunityIcons name="navigation" size={28} color="#000" />
               </View>
               <View style={s.maneuverInfo}>
                 <Text style={s.maneuverDist}>Rerouting…</Text>
@@ -1026,7 +1044,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             return (
               <View style={s.maneuverInner}>
                 <View style={s.maneuverIconWrap}>
-                  <MaterialCommunityIcons name={getManeuverIcon(step)} size={34} color="#fff" />
+                  <MaterialCommunityIcons name={getManeuverIcon(step)} size={34} color="#000" />
                 </View>
                 <View style={s.maneuverInfo}>
                   <Text style={s.maneuverDist}>{fmtManeuverDist(dist)}</Text>
@@ -1035,7 +1053,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                 {routeSteps[currentStepIdx + 1] && (
                   <View style={s.maneuverNext}>
                     <Text style={s.maneuverNextLabel}>Then</Text>
-                    <MaterialCommunityIcons name={getManeuverIcon(routeSteps[currentStepIdx + 1])} size={16} color="#8b8fa8" />
+                    <MaterialCommunityIcons name={getManeuverIcon(routeSteps[currentStepIdx + 1])} size={18} color="#9A9A9A" />
                   </View>
                 )}
               </View>
@@ -1052,7 +1070,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           onPress={handleRecenterNav}
           activeOpacity={0.85}
         >
-          <MaterialCommunityIcons name="crosshairs-gps" size={16} color="#111111" />
+          <MaterialCommunityIcons name="crosshairs-gps" size={16} color={C.onAccent} />
           <Text style={s.navRecenterTxt}>Recentre</Text>
         </TouchableOpacity>
       )}
@@ -1110,7 +1128,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                 <MaterialCommunityIcons
                   name={isMuted ? 'volume-off' : 'volume-high'}
                   size={20}
-                  color={isMuted ? C.textMuted : C.text}
+                  color={isMuted ? C.textSub : C.text}
                 />
               </TouchableOpacity>
             </View>
@@ -1133,7 +1151,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                   <View style={s.dot} />
                   <Text style={s.originText} numberOfLines={1}>{customOrigin?.label ?? 'My Location'}</Text>
                   <TouchableOpacity style={s.swapBtn} onPress={handleSwap} disabled={!destination}>
-                    <MaterialCommunityIcons name="refresh" size={14} color={destination ? C.accentFg : C.textSub} />
+                    <MaterialCommunityIcons name="refresh" size={18} color={destination ? C.accentFg : C.textSub} />
                   </TouchableOpacity>
                 </View>
                 <View style={s.inputDivider} />
@@ -1143,7 +1161,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                     ref={inputRef}
                     style={s.destInput}
                     placeholder="Where to?"
-                    placeholderTextColor={C.textMuted}
+                    placeholderTextColor={C.textSub}
                     value={destText}
                     onChangeText={handleSearch}
                     onFocus={() => {
@@ -1157,7 +1175,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                   {destLoading && <ActivityIndicator size="small" color={C.accentFg} />}
                   {destText.length > 0 && !destLoading && (
                     <TouchableOpacity onPress={() => { setDestText(''); setDestination(null); setCustomOrigin(null); setDestResults([]); }}>
-                      <MaterialCommunityIcons name="close" size={14} color={C.textMuted} />
+                      <MaterialCommunityIcons name="close" size={18} color={C.textSub} />
                     </TouchableOpacity>
                   )}
                 </TouchableOpacity>
@@ -1172,7 +1190,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                       style={[s.dropItem, i < destResults.length - 1 && s.dropDivider]}
                       onPress={() => handleSelect(r)}
                     >
-                      <MaterialCommunityIcons name="map-marker" size={13} color={C.accentFg} />
+                      <MaterialCommunityIcons name="map-marker" size={17} color={C.accentFg} />
                       <Text style={s.dropText} numberOfLines={1}>{r.label}</Text>
                     </TouchableOpacity>
                   ))}
@@ -1189,7 +1207,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                       style={[s.dropItem, i < recentDests.length - 1 && s.dropDivider]}
                       onPress={() => handleSelect(r)}
                     >
-                      <MaterialCommunityIcons name="clock-outline" size={13} color={C.textMuted} />
+                      <MaterialCommunityIcons name="clock-outline" size={17} color={C.textSub} />
                       <Text style={s.dropText} numberOfLines={1}>{r.label}</Text>
                     </TouchableOpacity>
                   ))}
@@ -1247,21 +1265,21 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                           const c = item.data;
                           const isDCFast = c.connectors.some(con => con.type === 'CCS' || con.type === 'CHAdeMO' || con.type === 'Tesla');
                           const isAC     = c.connectors.some(con => con.type === 'Type2' || con.type === 'Type1');
-                          iconBg   = isDCFast ? '#C1FF72' : isAC ? '#FFFFFF' : '#FBBF24';
-                          iconFg   = '#080808';
+                          iconBg   = isDCFast ? PIN_DC : isAC ? PIN_AC : PIN_REGIONAL;
+                          iconFg   = PIN_INK;
                           iconName  = isDCFast ? 'lightning-bolt' : isAC ? 'power-plug' : 'lightning-bolt-outline';
                           itemName  = c.name;
                           onPress   = () => { setSelectedCharger(c); cameraRef.current?.setCamera({ centerCoordinate: [c.coordinates.longitude, c.coordinates.latitude], zoomLevel: 15, animationDuration: 600 }); };
                         } else if (item.kind === 'workshop') {
                           const w = item.data as EVWorkshop;
-                          iconBg   = '#1D4ED8';
+                          iconBg   = PIN_SERVICE;
                           iconFg   = '#FFFFFF';
                           iconName  = 'wrench';
                           itemName  = w.name;
                           onPress   = () => { setSelectedServicePOI({ kind: 'workshop', item: w }); cameraRef.current?.setCamera({ centerCoordinate: [w.coordinates.longitude, w.coordinates.latitude], zoomLevel: 15, animationDuration: 600 }); };
                         } else {
                           const shop = item.data as TyreShop;
-                          iconBg   = '#7C3AED';
+                          iconBg   = PIN_SERVICE;
                           iconFg   = '#FFFFFF';
                           iconName  = 'car-tire-alert';
                           itemName  = shop.name;
@@ -1271,11 +1289,11 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                         return (
                           <TouchableOpacity
                             key={`${item.kind}-${item.data.id}`}
-                            style={[s.nearbyCard, { borderColor: C.border }]}
+                            style={s.nearbyCard}
                             onPress={onPress}
                             activeOpacity={0.75}
                           >
-                            <View style={[s.nearbyCardIconTile, { backgroundColor: iconBg }]}>
+                            <View style={[s.nearbyCardIconTile, { backgroundColor: iconBg }, iconBg === PIN_SERVICE && { borderRadius: 12, borderWidth: 2, borderColor: '#fff' }]}>
                               <MaterialCommunityIcons name={iconName as any} size={18} color={iconFg} />
                             </View>
                             <View style={s.nearbyCardInfo}>
@@ -1303,7 +1321,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             <View style={s.routeHeader}>
               <Text style={s.routeDestLabel} numberOfLines={1}>{destination?.label ?? 'Route'}</Text>
               <TouchableOpacity onPress={() => { setDestination(null); setDestText(''); setAnalysis(null); setRouteLine([]); setDestinationCharger(null); }} hitSlop={8}>
-                <MaterialCommunityIcons name="close" size={18} color={C.textMuted} />
+                <MaterialCommunityIcons name="close" size={18} color={C.textSub} />
               </TouchableOpacity>
             </View>
           {loading ? (
@@ -1365,7 +1383,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                         disabled={stopRouteLoading}
                       >
                         {stopRouteLoading ? (
-                          <ActivityIndicator size="small" color={chargeStopIncluded ? '#fff' : C.yellow} />
+                          <ActivityIndicator size="small" color={chargeStopIncluded ? C.onAccent : C.text} />
                         ) : (
                           <Text style={[s.addStopTxt, chargeStopIncluded && s.addStopTxtActive]}>
                             {chargeStopIncluded ? '✓ In Route' : '+ Add Stop'}
@@ -1407,7 +1425,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
 
       {/* ── Floating session banner (active charge, not navigating) ─────────── */}
       {activeChargerSession && !isNavigating && (
-        <View style={[s.sessionBanner, { backgroundColor: C.card, borderColor: C.border }]}>
+        <View style={[s.sessionBanner, { backgroundColor: cardBg(C) }]}>
           <View style={[s.sessionBannerIcon, { backgroundColor: C.accent + '22' }]}>
             <MaterialCommunityIcons name="lightning-bolt" size={18} color={C.accentFg} />
           </View>
@@ -1415,7 +1433,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             <Text style={[s.sessionBannerName, { color: C.accentFg }]} numberOfLines={1}>
               {activeChargerSession.chargerName}
             </Text>
-            <Text style={[s.sessionBannerSub, { color: C.textMuted }]}>Charging · {fmtElapsed(elapsedSec)}</Text>
+            <Text style={[s.sessionBannerSub, { color: C.textSub }]}>Charging · {fmtElapsed(elapsedSec)}</Text>
           </View>
           <TouchableOpacity
             style={[s.stopChargingBtn, { backgroundColor: C.red }]}
@@ -1437,7 +1455,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
         onRequestClose={() => setArrivalModalVisible(false)}
       >
         <View style={s.arrivalOverlay}>
-          <View style={[s.arrivalCard, { backgroundColor: C.card, borderColor: C.border }]}>
+          <View style={[s.arrivalCard, { backgroundColor: cardBg(C) }]}>
             <View style={[s.arrivalIconWrap, { backgroundColor: C.accent + '22' }]}>
               <MaterialCommunityIcons name="map-marker-check" size={32} color={C.accentFg} />
             </View>
@@ -1445,7 +1463,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             <Text style={[s.arrivalCharger, { color: C.accentFg }]} numberOfLines={2}>
               {destinationCharger?.name ?? destination?.label ?? 'Your destination'}
             </Text>
-            <Text style={[s.arrivalHint, { color: C.textMuted }]}>
+            <Text style={[s.arrivalHint, { color: C.textSub }]}>
               Would you like to start a charging session?
             </Text>
             <TouchableOpacity
@@ -1462,11 +1480,11 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
               <Text style={[s.arrivalStartTxt, { color: C.onAccent }]}>Start Charging</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[s.arrivalDismissBtn, { borderColor: C.border }]}
+              style={s.arrivalDismissBtn}
               onPress={() => setArrivalModalVisible(false)}
               activeOpacity={0.7}
             >
-              <Text style={[s.arrivalDismissTxt, { color: C.textMuted }]}>Not Now</Text>
+              <Text style={[s.arrivalDismissTxt, { color: C.textSub }]}>Not Now</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1476,12 +1494,12 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       <Modal visible={endSessionVisible} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={() => setEndSessionVisible(false)}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
           <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setEndSessionVisible(false)} />
-          <View style={[s.endModal, { backgroundColor: C.card, borderColor: C.border }]}>
+          <View style={[s.endModal, { backgroundColor: cardBg(C) }]}>
             <View style={[s.endModalHandle, { backgroundColor: C.border }]} />
-            <Text style={[s.endModalTitle, { color: C.text }]}>End Charging Session</Text>
+            <Text style={[s.endModalTitle, { color: C.text }]}>End charging session</Text>
 
             {/* Charger (read-only) */}
-            <View style={[s.endModalRow, { backgroundColor: C.surface, borderColor: C.border }]}>
+            <View style={[s.endModalRow, { backgroundColor: innerBg(C) }]}>
               <MaterialCommunityIcons name="map-marker" size={15} color={C.accentFg} />
               <Text style={[s.endModalFixed, { color: C.text }]} numberOfLines={1}>
                 {activeChargerSession?.chargerName ?? ''}
@@ -1490,21 +1508,21 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
 
             {/* Duration hint */}
             {activeChargerSession && (
-              <Text style={[s.endModalHint, { color: C.textMuted }]}>
+              <Text style={[s.endModalHint, { color: C.textSub }]}>
                 Duration: {fmtElapsed(elapsedSec)}  ·  Started {new Date(activeChargerSession.startTime).toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit' })}
               </Text>
             )}
 
             {/* Connector chips */}
-            <Text style={[s.endModalLabel, { color: C.textMuted }]}>Connector Type</Text>
+            <Text style={[s.endModalLabel, { color: C.textSub }]}>Connector type</Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {(['CCS', 'Type2', 'CHAdeMO'] as const).map(ct => (
                 <TouchableOpacity
                   key={ct}
-                  style={[s.connChip, { borderColor: sessionConnector === ct ? C.accentFg : C.border, backgroundColor: sessionConnector === ct ? C.accentFg + '22' : C.surface, flex: 1 }]}
+                  style={[s.connChip, { backgroundColor: sessionConnector === ct ? C.accent : innerBg(C), flex: 1 }]}
                   onPress={() => setSessionConnector(ct)}
                 >
-                  <Text style={[s.connChipTxt, { color: sessionConnector === ct ? C.accentFg : C.textMuted }]}>{ct}</Text>
+                  <Text style={[s.connChipTxt, { color: sessionConnector === ct ? C.onAccent : C.textSub }]}>{ct}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -1512,27 +1530,27 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             {/* kWh + Cost */}
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <View style={{ flex: 1 }}>
-                <Text style={[s.endModalLabel, { color: C.textMuted }]}>kWh Added *</Text>
-                <View style={[s.endModalRow, { backgroundColor: C.surface, borderColor: C.border }]}>
+                <Text style={[s.endModalLabel, { color: C.textSub }]}>kWh added *</Text>
+                <View style={[s.endModalRow, { backgroundColor: innerBg(C) }]}>
                   <TextInput
                     style={[s.endModalInput, { color: C.text }]}
                     placeholder="e.g. 25.5"
-                    placeholderTextColor={C.textMuted}
+                    placeholderTextColor={C.textSub}
                     keyboardType="decimal-pad"
                     value={sessionKwhText}
                     onChangeText={setSessionKwhText}
                   />
-                  <Text style={[s.endModalUnit, { color: C.textMuted }]}>kWh</Text>
+                  <Text style={[s.endModalUnit, { color: C.textSub }]}>kWh</Text>
                 </View>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[s.endModalLabel, { color: C.textMuted }]}>Cost (optional)</Text>
-                <View style={[s.endModalRow, { backgroundColor: C.surface, borderColor: C.border }]}>
-                  <Text style={[s.endModalUnit, { color: C.textMuted }]}>RM</Text>
+                <Text style={[s.endModalLabel, { color: C.textSub }]}>Cost (optional)</Text>
+                <View style={[s.endModalRow, { backgroundColor: innerBg(C) }]}>
+                  <Text style={[s.endModalUnit, { color: C.textSub }]}>RM</Text>
                   <TextInput
                     style={[s.endModalInput, { color: C.text }]}
                     placeholder="0.00"
-                    placeholderTextColor={C.textMuted}
+                    placeholderTextColor={C.textSub}
                     keyboardType="decimal-pad"
                     value={sessionCostText}
                     onChangeText={setSessionCostText}
@@ -1542,25 +1560,25 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             </View>
 
             {/* Distance */}
-            <Text style={[s.endModalLabel, { color: C.textMuted }]}>
+            <Text style={[s.endModalLabel, { color: C.textSub }]}>
               km Driven <Text style={{ opacity: 0.5, fontWeight: '400' }}>(optional · used for efficiency stats)</Text>
             </Text>
-            <View style={[s.endModalRow, { backgroundColor: C.surface, borderColor: C.border }]}>
-              <MaterialCommunityIcons name="road-variant" size={15} color={C.textMuted} />
+            <View style={[s.endModalRow, { backgroundColor: innerBg(C) }]}>
+              <MaterialCommunityIcons name="road-variant" size={15} color={C.textSub} />
               <TextInput
                 style={[s.endModalInput, { color: C.text }]}
                 placeholder="150"
-                placeholderTextColor={C.textMuted}
+                placeholderTextColor={C.textSub}
                 keyboardType="decimal-pad"
                 value={sessionDistText}
                 onChangeText={setSessionDistText}
               />
-              <Text style={[s.endModalUnit, { color: C.textMuted }]}>km</Text>
+              <Text style={[s.endModalUnit, { color: C.textSub }]}>km</Text>
             </View>
 
             <TouchableOpacity style={[s.endModalSaveBtn, { backgroundColor: C.accent }]} onPress={handleSaveSession}>
               <MaterialCommunityIcons name="check" size={16} color={C.onAccent} />
-              <Text style={[s.endModalSaveTxt, { color: C.onAccent }]}>Save Session</Text>
+              <Text style={[s.endModalSaveTxt, { color: C.onAccent }]}>Save session</Text>
             </TouchableOpacity>
           </View>
         </KeyboardAvoidingView>
@@ -1569,24 +1587,24 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       {/* ── Layers bottom sheet ──────────────────────────────────────────────── */}
       <Modal visible={layersVisible} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={() => setLayersVisible(false)}>
         <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setLayersVisible(false)} />
-        <View style={[s.layersSheet, { backgroundColor: C.card, borderColor: C.border }]}>
+        <View style={[s.layersSheet, { backgroundColor: cardBg(C) }]}>
           <View style={[s.layersHandle, { backgroundColor: C.border }]} />
-          <Text style={[s.layersTitle, { color: C.text }]}>Map Filter</Text>
+          <Text style={[s.layersTitle, { color: C.text }]}>Map filter</Text>
 
           {/* Charger Types */}
-          <Text style={[s.layersSectionLabel, { color: C.textMuted }]}>Charger Type</Text>
+          <Text style={[s.layersSectionLabel, { color: C.textSub }]}>Charger type</Text>
           {([
-            { key: 'dcfast',   label: 'DC Fast',  sub: 'CCS · CHAdeMO · Tesla', color: '#C1FF72', icon: 'lightning-bolt' },
-            { key: 'ac',       label: 'AC',        sub: 'Type 2 · Type 1',       color: '#FFFFFF', icon: 'power-plug' },
-            { key: 'regional', label: 'Regional',  sub: 'GB/T · Other',          color: '#FBBF24', icon: 'lightning-bolt-outline' },
+            { key: 'dcfast',   label: 'DC Fast',  sub: 'CCS · CHAdeMO · Tesla', color: PIN_DC, icon: 'lightning-bolt' },
+            { key: 'ac',       label: 'AC',        sub: 'Type 2 · Type 1',       color: PIN_AC, icon: 'power-plug' },
+            { key: 'regional', label: 'Regional',  sub: 'GB/T · Other',          color: PIN_REGIONAL, icon: 'lightning-bolt-outline' },
           ] as const).map(item => (
             <TouchableOpacity key={item.key} style={s.layersRow2} onPress={() => toggleFilter(item.key as FilterKey)} activeOpacity={0.7}>
               <View style={[s.layersDot, { backgroundColor: item.color }]}>
-                <MaterialCommunityIcons name={item.icon} size={11} color="#080808" />
+                <MaterialCommunityIcons name={item.icon} size={16} color={PIN_INK} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[s.layersItemLabel, { color: C.text }]}>{item.label}</Text>
-                <Text style={[s.layersItemSub, { color: C.textMuted }]}>{item.sub}</Text>
+                <Text style={[s.layersItemSub, { color: C.textSub }]}>{item.sub}</Text>
               </View>
               <View style={[s.layersToggle, activeFilters.has(item.key as FilterKey) && { backgroundColor: C.accent, borderColor: C.accent }]}>
                 {activeFilters.has(item.key as FilterKey) && <MaterialCommunityIcons name="check" size={13} color={C.onAccent} />}
@@ -1596,18 +1614,18 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
 
           {/* Services */}
           <View style={[s.layersDividerH, { backgroundColor: C.border }]} />
-          <Text style={[s.layersSectionLabel, { color: C.textMuted }]}>Services</Text>
+          <Text style={[s.layersSectionLabel, { color: C.textSub }]}>Services</Text>
           {([
-            { key: 'workshops',  label: 'EV Workshops',  sub: 'Certified EV service centres', color: '#1D4ED8', icon: 'wrench' },
-            { key: 'tyre_shops', label: 'Tyre Shops',    sub: 'EV-specialist tyre services',  color: '#7C3AED', icon: 'car-tire-alert' },
+            { key: 'workshops',  label: 'EV Workshops',  sub: 'Certified EV service centres', color: PIN_SERVICE, icon: 'wrench' },
+            { key: 'tyre_shops', label: 'Tyre Shops',    sub: 'EV-specialist tyre services',  color: PIN_SERVICE, icon: 'car-tire-alert' },
           ] as const).map(item => (
             <TouchableOpacity key={item.key} style={s.layersRow2} onPress={() => toggleFilter(item.key as FilterKey)} activeOpacity={0.7}>
-              <View style={[s.layersDot, { backgroundColor: item.color }]}>
-                <MaterialCommunityIcons name={item.icon} size={11} color="#FFFFFF" />
+              <View style={[s.layersDot, { backgroundColor: item.color }, item.color === PIN_SERVICE && { borderRadius: 11, borderWidth: 2, borderColor: '#fff' }]}>
+                <MaterialCommunityIcons name={item.icon} size={16} color="#FFFFFF" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[s.layersItemLabel, { color: C.text }]}>{item.label}</Text>
-                <Text style={[s.layersItemSub, { color: C.textMuted }]}>{item.sub}</Text>
+                <Text style={[s.layersItemSub, { color: C.textSub }]}>{item.sub}</Text>
               </View>
               <View style={[s.layersToggle, activeFilters.has(item.key as FilterKey) && { backgroundColor: C.accent, borderColor: C.accent }]}>
                 {activeFilters.has(item.key as FilterKey) && <MaterialCommunityIcons name="check" size={13} color={C.onAccent} />}
@@ -1616,8 +1634,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           ))}
 
           {activeFilters.size > 0 && (
-            <TouchableOpacity style={[s.layersClearBtn, { borderColor: C.border }]} onPress={() => { setActiveFilters(new Set()); setLayersVisible(false); }}>
-              <Text style={[s.layersClearTxt, { color: C.textMuted }]}>Clear all filters</Text>
+            <TouchableOpacity style={s.layersClearBtn} onPress={() => { setActiveFilters(new Set()); setLayersVisible(false); }}>
+              <Text style={[s.layersClearTxt, { color: C.textSub }]}>Clear all filters</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -1642,9 +1660,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                   <Text style={s.sheetAddr} numberOfLines={2}>{selectedCharger.address}</Text>
                 )}
               </View>
-              <View style={[s.statusBadge, { borderColor: STATUS_COLORS[selectedCharger.status] + '66' }]}>
+              <View style={s.statusBadge}>
                 <View style={[s.statusDot, { backgroundColor: STATUS_COLORS[selectedCharger.status] }]} />
-                <Text style={[s.statusTxt, { color: STATUS_COLORS[selectedCharger.status] }]}>
+                <Text style={s.statusTxt}>
                   {selectedCharger.status === 'available' ? 'Available'
                    : selectedCharger.status === 'occupied' ? 'Occupied'
                    : selectedCharger.status === 'offline'  ? 'Offline'
@@ -1670,13 +1688,13 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
 
             {!!selectedCharger.operator && (
               <View style={s.sheetInfoRow}>
-                <MaterialCommunityIcons name="lightning-bolt-circle" size={14} color={C.textMuted} />
+                <MaterialCommunityIcons name="lightning-bolt-circle" size={17} color={C.textSub} />
                 <Text style={s.sheetInfoTxt}>{selectedCharger.operator}</Text>
               </View>
             )}
             {!!selectedCharger.pricing && (
               <View style={s.sheetInfoRow}>
-                <MaterialCommunityIcons name="cash" size={14} color={C.textMuted} />
+                <MaterialCommunityIcons name="cash" size={17} color={C.textSub} />
                 <Text style={s.sheetInfoTxt}>{selectedCharger.pricing}</Text>
               </View>
             )}
@@ -1694,7 +1712,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                   setSelectedCharger(null);
                 }}
               >
-                <MaterialCommunityIcons name="navigation" size={15} color="#000" />
+                <MaterialCommunityIcons name="navigation" size={17} color="#000" />
                 <Text style={s.sheetNavTxt}>Navigate Here</Text>
               </TouchableOpacity>
             </View>
@@ -1706,7 +1724,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       {selectedServicePOI && (() => {
         const poi = selectedServicePOI.item;
         const isWorkshop = selectedServicePOI.kind === 'workshop';
-        const color      = isWorkshop ? '#22C55E' : '#F97316';
+        const color      = C.text;
         const icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'] = isWorkshop ? 'wrench' : 'car-tire-alert';
         const distKm  = userLocation ? haversineKm(userLocation, poi.coordinates) : null;
         const distLabel = distKm != null
@@ -1719,7 +1737,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             <View style={s.chargerSheet}>
               <View style={s.sheetHandle} />
               <View style={s.sheetHeaderRow}>
-                <View style={[s.sheetIconCircle, { backgroundColor: color + '22' }]}>
+                <View style={[s.sheetIconCircle, { backgroundColor: innerBg(C) }]}>
                   <MaterialCommunityIcons name={icon} size={22} color={color} />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -1727,9 +1745,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                   {!!poi.address && <Text style={s.sheetAddr} numberOfLines={2}>{poi.address}</Text>}
                 </View>
                 {workshopPOI?.isEvCertified && (
-                  <View style={[s.statusBadge, { borderColor: '#22C55E66' }]}>
-                    <View style={[s.statusDot, { backgroundColor: '#22C55E' }]} />
-                    <Text style={[s.statusTxt, { color: '#22C55E' }]}>EV Certified</Text>
+                  <View style={s.statusBadge}>
+                    <View style={[s.statusDot, { backgroundColor: C.accent }]} />
+                    <Text style={s.statusTxt}>EV Certified</Text>
                   </View>
                 )}
               </View>
@@ -1737,13 +1755,13 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                 <View style={s.sheetInfoRow}>
                   {distLabel && (
                     <View style={s.sheetInfoChip}>
-                      <MaterialCommunityIcons name="map-marker" size={13} color={C.textMuted} />
+                      <MaterialCommunityIcons name="map-marker" size={16} color={C.textSub} />
                       <Text style={s.sheetInfoTxt}>{distLabel}</Text>
                     </View>
                   )}
                   {poi.phone && (
                     <View style={s.sheetInfoChip}>
-                      <MaterialCommunityIcons name="phone" size={13} color={C.textMuted} />
+                      <MaterialCommunityIcons name="phone" size={16} color={C.textSub} />
                       <Text style={s.sheetInfoTxt}>{poi.phone}</Text>
                     </View>
                   )}
@@ -1761,7 +1779,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
                     setSelectedServicePOI(null);
                   }}
                 >
-                  <MaterialCommunityIcons name="navigation" size={15} color="#000" />
+                  <MaterialCommunityIcons name="navigation" size={17} color="#000" />
                   <Text style={s.sheetNavTxt}>Navigate Here</Text>
                 </TouchableOpacity>
               </View>
@@ -1774,6 +1792,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
 }
 
 function makeStyles(C: ColorSet, insets: { top: number; right: number; bottom: number; left: number }) {
+  const lift = { shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 12, elevation: 6 } as const;
+  // Floating things need an edge: on a dark map a dark card has no contrast, so add a hairline.
+  const floatEdge = { borderWidth: StyleSheet.hairlineWidth, borderColor: C === DARK ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.08)' } as const;
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: C.bg },
 
@@ -1786,149 +1807,108 @@ function makeStyles(C: ColorSet, insets: { top: number; right: number; bottom: n
     tabItem:          { flex: 1, alignItems: 'center', gap: 4 },
     tabIconWrap:      { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
     tabIconWrapActive:{ backgroundColor: C.accentDim },
-    tabLabel:         { fontSize: 10, fontWeight: '600', color: C.textMuted },
+    tabLabel:         { fontSize: 10, fontWeight: '600', color: C.textSub },
     tabLabelActive:   { color: C.accentFg },
 
-    inputCard:    { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
-    inputRow:     { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
-    inputDivider: { height: 1, backgroundColor: C.border, marginLeft: 36 },
-    dot:          { width: 10, height: 10, borderRadius: 5, backgroundColor: C.accent },
-    originText:   { flex: 1, fontSize: 14, color: C.textSub },
-    destInput:    { flex: 1, fontSize: 14, color: C.text },
-    swapBtn:      { padding: 4 },
+    inputCard: { backgroundColor: cardBg(C), borderRadius: 22, overflow: 'visible', ...lift, ...floatEdge },
+    inputRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 15, gap: 12 },
+    inputDivider: { height: StyleSheet.hairlineWidth, backgroundColor: C.border, marginLeft: 38 },
+    dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: C.accent },
+    originText: { flex: 1, fontSize: 16, color: C.textSub },
+    destInput: { flex: 1, fontSize: 16, color: C.text },
+    swapBtn: { padding: 6 },
 
-    dropdown:    { backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
-    dropItem:    { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13 },
-    dropDivider: { borderBottomWidth: 1, borderBottomColor: C.border },
-    dropText:    { flex: 1, fontSize: 13, color: C.text },
+    dropdown: { backgroundColor: cardBg(C), borderRadius: 20, overflow: 'hidden', ...lift, ...floatEdge },
+    dropItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
+    dropDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
+    dropText: { flex: 1, fontSize: 15, color: C.text },
 
-    recentHeader: {
-      fontSize: 10,
-      fontWeight: '700',
-      color: C.textMuted,
-      paddingHorizontal: 13,
-      paddingTop: 10,
-      paddingBottom: 2,
-      textTransform: 'uppercase',
-      letterSpacing: 0.8,
-    },
+    recentHeader: { fontSize: 13, fontWeight: '700', color: C.textSub, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 2 },
 
     layersRow:        { paddingHorizontal: 16, paddingVertical: 6 },
-    layersBtn:        { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
+    layersBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999, backgroundColor: cardBg(C), ...lift, ...floatEdge },
     layersBtnActive:  { backgroundColor: C.accent, borderColor: C.accent },
-    layersBtnTxt:     { fontSize: 13, fontWeight: '600', color: C.textSub },
+    layersBtnTxt: { fontSize: 14, fontWeight: '600', color: C.text },
     layersBtnTxtActive: { color: C.onAccent },
-    layersBadge:      { width: 18, height: 18, borderRadius: 9, backgroundColor: C.onAccent, alignItems: 'center', justifyContent: 'center' },
-    layersBadgeTxt:   { fontSize: 10, fontWeight: '800', color: C.accent },
+    layersBadge: { minWidth: 20, height: 20, borderRadius: 10, backgroundColor: C.onAccent, alignItems: 'center', justifyContent: 'center' },
+    layersBadgeTxt: { fontSize: 12, fontWeight: '800', color: C.accent },
 
-    layersSheet:      { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, padding: 20, paddingBottom: Math.max(insets.bottom + 16, 36), gap: 4 },
+    layersSheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: Math.max(insets.bottom + 16, 36), gap: 4 },
     layersHandle:     { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 8 },
-    layersTitle:      { fontSize: 17, fontWeight: '800', marginBottom: 12 },
-    layersSectionLabel: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 4, marginBottom: 8 },
-    layersDividerH:   { height: 1, marginVertical: 12 },
-    layersRow2:       { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9 },
-    layersDot:        { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-    layersItemLabel:  { fontSize: 14, fontWeight: '600' },
-    layersItemSub:    { fontSize: 12, marginTop: 1 },
-    layersToggle:     { width: 24, height: 24, borderRadius: 6, borderWidth: 1.5, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
-    layersClearBtn:   { marginTop: 16, borderWidth: 1, borderRadius: 12, paddingVertical: 11, alignItems: 'center' },
-    layersClearTxt:   { fontSize: 13, fontWeight: '600' },
+    layersTitle: { fontSize: 20, fontWeight: '800', marginBottom: 12 },
+    layersSectionLabel: { fontSize: 13, fontWeight: '700', marginTop: 4, marginBottom: 8 },
+    layersDividerH: { height: StyleSheet.hairlineWidth, marginVertical: 12 },
+    layersRow2: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
+    layersDot: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,0,0,0.2)' },
+    layersItemLabel: { fontSize: 15, fontWeight: '600' },
+    layersItemSub: { fontSize: 13, marginTop: 1 },
+    layersToggle: { width: 26, height: 26, borderRadius: 8, borderWidth: 1.5, borderColor: C.mistGrey, alignItems: 'center', justifyContent: 'center' },
+    layersClearBtn: { marginTop: 16, borderRadius: 14, paddingVertical: 13, alignItems: 'center', backgroundColor: innerBg(C) },
+    layersClearTxt: { fontSize: 14, fontWeight: '600' },
 
     destMarker:  { width: 16, height: 16, borderRadius: 8, backgroundColor: C.red, borderWidth: 2.5, borderColor: '#fff' },
     stopMarker:  { width: 26, height: 26, borderRadius: 13, backgroundColor: C.yellow, alignItems: 'center', justifyContent: 'center' },
 
     // Priority 2: recenter button
-    recenterBtn: {
-      position: 'absolute',
-      right: 16,
-      width: 44,
-      height: 44,
-      borderRadius: 22,
-      backgroundColor: C.card,
-      borderWidth: 1,
-      borderColor: C.border,
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 15,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.25,
-      shadowRadius: 4,
-      elevation: 5,
-    },
+    recenterBtn: { position: 'absolute', right: 16, width: 46, height: 46, borderRadius: 23, backgroundColor: cardBg(C), alignItems: 'center', justifyContent: 'center', zIndex: 15, ...lift, ...floatEdge },
 
-    bottomPanel: { backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: 1, borderColor: C.border, padding: 16, paddingBottom: Math.max(insets.bottom, 16) },
+    bottomPanel: { backgroundColor: cardBg(C), borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 18, paddingBottom: Math.max(insets.bottom, 18), ...lift, ...floatEdge, shadowOffset: { width: 0, height: -4 } },
 
     routeHeader:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
-    routeDestLabel:  { flex: 1, fontSize: 14, fontWeight: '600', color: C.text, marginRight: 8 },
+    routeDestLabel: { flex: 1, fontSize: 16, fontWeight: '700', color: C.text, marginRight: 8 },
     loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16, justifyContent: 'center' },
-    loadingTxt: { fontSize: 14, color: C.textSub },
+    loadingTxt: { fontSize: 15, color: C.textSub },
 
     statsRow: { flexDirection: 'row', marginBottom: 16 },
     stat:     { flex: 1, alignItems: 'center' },
-    statVal:  { fontSize: 18, fontWeight: '800', color: C.text, marginBottom: 3 },
-    statLabel:{ fontSize: 10, color: C.textMuted },
-    statDiv:  { width: 1, backgroundColor: C.border },
+    statVal: { fontSize: 20, fontWeight: '800', color: C.text, marginBottom: 3 },
+    statLabel: { fontSize: 12, color: C.textSub, textAlign: 'center' },
+    statDiv: { width: StyleSheet.hairlineWidth, backgroundColor: C.border },
 
-    stepsWrap: { backgroundColor: C.surface, borderRadius: 12, padding: 12, marginBottom: 12 },
+    stepsWrap: { backgroundColor: innerBg(C), borderRadius: 16, padding: 14, marginBottom: 14 },
     step:      { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 12 },
     stepLeft:  { alignItems: 'center', width: 16 },
-    stepDot:   { width: 12, height: 12, borderRadius: 6 },
-    stepLine:  { width: 2, flex: 1, backgroundColor: C.border, marginTop: 2 },
+    stepDot: { width: 14, height: 14, borderRadius: 7 },
+    stepLine: { width: 2, flex: 1, backgroundColor: C.border, marginTop: 2 },
     stepBody:  { flex: 1 },
-    stepTitle: { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 2 },
-    stepSub:   { fontSize: 11, color: C.textMuted },
+    stepTitle: { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 2 },
+    stepSub: { fontSize: 12.5, color: C.textSub },
 
-    chargeTime:       { fontSize: 12, fontWeight: '700', color: C.text },
-    chargeAdded:      { fontSize: 11, color: C.accentFg },
-    stopPrice:        { fontSize: 11, color: C.yellow, marginTop: 2 },
-    addStopBtn:       { borderWidth: 1, borderColor: C.yellow, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, minWidth: 72, alignItems: 'center' },
-    addStopBtnActive: { backgroundColor: C.yellow, borderColor: C.yellow },
-    addStopTxt:       { fontSize: 11, fontWeight: '700', color: C.yellow },
-    addStopTxtActive: { color: '#000' },
+    chargeTime: { fontSize: 13, fontWeight: '700', color: C.text },
+    chargeAdded: { fontSize: 12, fontWeight: '600', color: C.accentFg },
+    stopPrice: { fontSize: 12, color: C.textSub, marginTop: 2 },
+    addStopBtn: { borderWidth: 1.5, borderColor: C.text, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, minWidth: 82, alignItems: 'center' },
+    addStopBtnActive: { backgroundColor: C.accent, borderColor: C.accent },
+    addStopTxt: { fontSize: 12, fontWeight: '700', color: C.text },
+    addStopTxtActive: { color: C.onAccent },
 
-    startBtn:    { backgroundColor: C.accent, borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
-    startBtnTxt: { fontSize: 16, fontWeight: '800', color: C.onAccent },
+    startBtn: { backgroundColor: C.accent, borderRadius: 18, paddingVertical: 16, alignItems: 'center' },
+    startBtnTxt: { fontSize: 17, fontWeight: '800', color: C.onAccent },
 
-    maneuverBanner:    { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 20, backgroundColor: 'rgba(15,17,30,0.95)' },
+    maneuverBanner: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 20, backgroundColor: 'rgba(10,10,10,0.96)' },
     maneuverInner:     { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 14 },
-    maneuverIconWrap:  { width: 56, height: 56, borderRadius: 14, backgroundColor: '#1E82E0', alignItems: 'center', justifyContent: 'center' },
+    maneuverIconWrap: { width: 60, height: 60, borderRadius: 18, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
     maneuverInfo:      { flex: 1 },
-    maneuverDist:      { fontSize: 22, fontWeight: '800', color: '#fff', lineHeight: 26 },
-    maneuverStreet:    { fontSize: 14, color: '#c8cad8', marginTop: 2 },
+    maneuverDist: { fontSize: 26, fontWeight: '800', color: '#fff', lineHeight: 30 },
+    maneuverStreet: { fontSize: 15, color: '#D6D6D6', marginTop: 2 },
     maneuverNext:      { alignItems: 'center', gap: 2 },
-    maneuverNextLabel: { fontSize: 10, color: '#4b4f6a', fontWeight: '600' },
+    maneuverNextLabel: { fontSize: 12, color: '#9A9A9A', fontWeight: '600' },
 
-    navHUD:     { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: 1, borderColor: C.border, padding: 16 },
+    navHUD: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: cardBg(C), borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 18, ...lift, ...floatEdge, shadowOffset: { width: 0, height: -4 } },
     navStats:   { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
     navStat:    { flex: 1, alignItems: 'center' },
-    navVal:     { fontSize: 20, fontWeight: '800', color: C.text, marginBottom: 3 },
-    navLabel:   { fontSize: 10, color: C.textMuted },
-    navDivider: { width: 1, height: 36, backgroundColor: C.border },
-    navDest:    { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 3 },
+    navVal: { fontSize: 22, fontWeight: '800', color: C.text, marginBottom: 3 },
+    navLabel: { fontSize: 12, color: C.textSub },
+    navDivider: { width: StyleSheet.hairlineWidth, height: 36, backgroundColor: C.border },
+    navDest: { fontSize: 15, fontWeight: '700', color: C.text, marginBottom: 3 },
     // Priority 1: nav button row wraps End + Mute
     navBtnRow:  { flexDirection: 'row', gap: 10, alignItems: 'center' },
-    endNavBtn:  { backgroundColor: C.red, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
-    endNavTxt:  { fontSize: 16, fontWeight: '800', color: '#fff' },
-    muteBtn:    { width: 46, height: 46, borderRadius: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
+    endNavBtn: { backgroundColor: C.red, borderRadius: 18, paddingVertical: 15, alignItems: 'center' },
+    endNavTxt: { fontSize: 17, fontWeight: '800', color: '#fff' },
+    muteBtn: { width: 52, height: 52, borderRadius: 18, backgroundColor: innerBg(C), alignItems: 'center', justifyContent: 'center' },
 
-    navRecenterBtn: {
-      position: 'absolute',
-      right: 16,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingVertical: 10,
-      paddingHorizontal: 14,
-      borderRadius: 20,
-      backgroundColor: C.accentFg,
-      zIndex: 16,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.3,
-      shadowRadius: 4,
-    },
-    navRecenterTxt: { fontSize: 13, fontWeight: '700', color: '#111111' },
+    navRecenterBtn: { position: 'absolute', right: 16, flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 11, paddingHorizontal: 16, borderRadius: 999, backgroundColor: C.accent, zIndex: 16, ...lift },
+    navRecenterTxt: { fontSize: 14, fontWeight: '700', color: C.onAccent },
 
     // Priority 3: charger info sheet
     overlay: {
@@ -1938,101 +1918,80 @@ function makeStyles(C: ColorSet, insets: { top: number; right: number; bottom: n
       zIndex: 30,
       justifyContent: 'flex-end',
     },
-    chargerSheet: {
-      backgroundColor: C.card,
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
-      padding: 20,
-      paddingBottom: Math.max(insets.bottom + 16, 24),
-      borderTopWidth: 1,
-      borderColor: C.border,
-    },
-    sheetHandle:    { width: 36, height: 4, borderRadius: 2, backgroundColor: C.border, alignSelf: 'center', marginBottom: 16 },
+    chargerSheet: { backgroundColor: cardBg(C), borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: Math.max(insets.bottom + 16, 24) },
+    sheetHandle: { width: 36, height: 4, borderRadius: 2, backgroundColor: C.border, alignSelf: 'center', marginBottom: 16 },
     sheetHeaderRow:  { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 14 },
-    sheetIconCircle: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-    sheetName:      { fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 3 },
-    sheetAddr:      { fontSize: 12, color: C.textMuted, lineHeight: 17 },
-    statusBadge:    { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, borderWidth: 1 },
-    statusDot:      { width: 7, height: 7, borderRadius: 3.5 },
-    statusTxt:      { fontSize: 12, fontWeight: '700' },
+    sheetIconCircle: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+    sheetName: { fontSize: 18, fontWeight: '800', color: C.text, marginBottom: 3 },
+    sheetAddr: { fontSize: 13, color: C.textSub, lineHeight: 18 },
+    statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: innerBg(C) },
+    statusDot: { width: 8, height: 8, borderRadius: 4 },
+    statusTxt: { fontSize: 13, fontWeight: '700', color: C.text },
     connectorScroll:   { marginBottom: 14 },
-    connectorPill:     { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
-    connectorPillType: { fontSize: 12, fontWeight: '700', color: C.text },
-    connectorPillPower:{ fontSize: 11, color: C.textMuted },
-    sheetInfoRow:   { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
+    connectorPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: innerBg(C) },
+    connectorPillType: { fontSize: 13, fontWeight: '700', color: C.text },
+    connectorPillPower: { fontSize: 12, color: C.textSub },
+    sheetInfoRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
     sheetInfoChip:  { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    sheetInfoTxt:   { fontSize: 13, color: C.textSub },
-    sheetBtnRow:    { flexDirection: 'row', gap: 10, marginTop: 18 },
-    sheetCloseBtn:  { flex: 1, paddingVertical: 13, borderRadius: 14, borderWidth: 1, borderColor: C.border, alignItems: 'center' },
-    sheetCloseTxt:  { fontSize: 15, fontWeight: '700', color: C.text },
-    sheetNavBtn:    { flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 13, borderRadius: 14, backgroundColor: C.accent },
-    sheetNavTxt:    { fontSize: 15, fontWeight: '800', color: '#000' },
+    sheetInfoTxt: { fontSize: 14, color: C.textSub },
+    sheetBtnRow: { flexDirection: 'row', gap: 10, marginTop: 18 },
+    sheetCloseBtn: { flex: 1, paddingVertical: 15, borderRadius: 18, backgroundColor: innerBg(C), alignItems: 'center' },
+    sheetCloseTxt: { fontSize: 16, fontWeight: '700', color: C.text },
+    sheetNavBtn: { flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 15, borderRadius: 18, backgroundColor: C.accent },
+    sheetNavTxt: { fontSize: 16, fontWeight: '800', color: '#000' },
 
     // Charging inline rows (inside route panel / nav HUD)
     chargingRow:      { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 12, borderWidth: 1, marginBottom: 10 },
     chargingRowTxt:   { fontSize: 13, fontWeight: '700' },
-    chargingRowSub:   { fontSize: 11, marginTop: 1, opacity: 0.85 },
+    chargingRowSub: { fontSize: 12, marginTop: 1, opacity: 0.85 },
     startChargingBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20 },
     startChargingTxt: { fontSize: 12, fontWeight: '800' },
     stopChargingBtn:  { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20 },
     stopChargingTxt:  { fontSize: 12, fontWeight: '800', color: '#fff' },
 
     // Floating session banner
-    sessionBanner: {
-      position: 'absolute',
-      bottom: 0,
-      left: 0,
-      right: 0,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      paddingHorizontal: 16,
-      paddingVertical: 14,
-      paddingBottom: Math.max(insets.bottom, 14),
-      borderTopWidth: 1,
-      zIndex: 20,
-    },
-    sessionBannerIcon: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-    sessionBannerName: { fontSize: 13, fontWeight: '700' },
-    sessionBannerSub:  { fontSize: 11, marginTop: 1 },
+    sessionBanner: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, paddingBottom: Math.max(insets.bottom, 14), zIndex: 20, borderTopLeftRadius: 24, borderTopRightRadius: 24, ...lift, ...floatEdge, shadowOffset: { width: 0, height: -4 } },
+    sessionBannerIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+    sessionBannerName: { fontSize: 14, fontWeight: '700' },
+    sessionBannerSub: { fontSize: 12, marginTop: 1 },
 
     // Arrival modal
     arrivalOverlay:   { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 32 },
-    arrivalCard:      { width: '100%', borderRadius: 24, borderWidth: 1, padding: 28, alignItems: 'center', gap: 12 },
-    arrivalIconWrap:  { width: 68, height: 68, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+    arrivalCard: { width: '100%', borderRadius: 28, padding: 28, alignItems: 'center', gap: 12 },
+    arrivalIconWrap: { width: 68, height: 68, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
     arrivalTitle:     { fontSize: 22, fontWeight: '800' },
     arrivalCharger:   { fontSize: 15, fontWeight: '700', textAlign: 'center' },
-    arrivalHint:      { fontSize: 13, textAlign: 'center', lineHeight: 19, marginTop: 2 },
-    arrivalStartBtn:  { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: 14, marginTop: 8 },
+    arrivalHint: { fontSize: 14, textAlign: 'center', lineHeight: 20, marginTop: 2 },
+    arrivalStartBtn: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 54, borderRadius: 18, marginTop: 8 },
     arrivalStartTxt:  { fontSize: 16, fontWeight: '800' },
-    arrivalDismissBtn:{ width: '100%', height: 46, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+    arrivalDismissBtn: { width: '100%', height: 48, borderRadius: 18, backgroundColor: innerBg(C), alignItems: 'center', justifyContent: 'center' },
     arrivalDismissTxt:{ fontSize: 15, fontWeight: '600' },
 
     // End session modal
-    endModal:         { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, padding: 20, paddingBottom: Math.max(insets.bottom + 16, 36), gap: 12 },
+    endModal: { borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: Math.max(insets.bottom + 16, 36), gap: 12 },
     endModalHandle:   { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 4 },
-    endModalTitle:    { fontSize: 17, fontWeight: '800' },
-    endModalHint:     { fontSize: 12, marginTop: -4 },
-    endModalLabel:    { fontSize: 12, fontWeight: '600' },
-    endModalRow:      { flexDirection: 'row', alignItems: 'center', borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10, gap: 8 },
-    endModalFixed:    { flex: 1, fontSize: 14, fontWeight: '600' },
-    endModalInput:    { flex: 1, fontSize: 14 },
-    endModalUnit:     { fontSize: 12 },
-    connChip:         { alignItems: 'center', paddingVertical: 9, borderRadius: 10, borderWidth: 1 },
-    connChipTxt:      { fontSize: 13, fontWeight: '700' },
-    endModalSaveBtn:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50, borderRadius: 14, marginTop: 4 },
+    endModalTitle: { fontSize: 18, fontWeight: '800' },
+    endModalHint: { fontSize: 13, marginTop: -4 },
+    endModalLabel: { fontSize: 13, fontWeight: '600' },
+    endModalRow: { flexDirection: 'row', alignItems: 'center', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, gap: 8 },
+    endModalFixed: { flex: 1, fontSize: 15, fontWeight: '600' },
+    endModalInput: { flex: 1, fontSize: 15 },
+    endModalUnit: { fontSize: 13 },
+    connChip: { alignItems: 'center', paddingVertical: 11, borderRadius: 14 },
+    connChipTxt: { fontSize: 14, fontWeight: '700' },
+    endModalSaveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: 18, marginTop: 4 },
     endModalSaveTxt:  { fontSize: 15, fontWeight: '800' },
 
     nearbyWrapper:       { position: 'relative', marginHorizontal: -12 },
-    nearbyHeader:        { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 8 },
-    nearbyHeaderTxt:     { fontSize: 10, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 0.8 },
-    nearbyHeaderCount:   { fontSize: 10, color: C.accentFg, fontWeight: '600' },
+    nearbyHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 10 },
+    nearbyHeaderTxt:     { fontSize: 10, fontWeight: '700', color: C.textSub, textTransform: 'uppercase', letterSpacing: 0.8 },
+    nearbyHeaderCount: { fontSize: 13, color: C.text, fontWeight: '600', backgroundColor: cardBg(C), paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, overflow: 'hidden', ...floatEdge },
     nearbyScroll:        { flexGrow: 0 },
-    nearbyScrollContent: { paddingLeft: 16, paddingRight: 20, paddingVertical: 4, gap: 8 },
-    nearbyCard:          { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: C.card, borderRadius: 10, borderWidth: 1, paddingRight: 12, overflow: 'hidden' },
-    nearbyCardIconTile:  { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-    nearbyCardInfo:      { flexShrink: 1, maxWidth: 110 },
-    nearbyCardName:      { fontSize: 11, fontWeight: '600', color: C.text, lineHeight: 15 },
-    nearbyCardDist:      { fontSize: 10, color: C.textMuted, marginTop: 1 },
+    nearbyScrollContent: { paddingLeft: 16, paddingRight: 20, paddingVertical: 6, gap: 10 },
+    nearbyCard: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: cardBg(C), borderRadius: 999, paddingVertical: 8, paddingLeft: 8, paddingRight: 16, ...lift, ...floatEdge },
+    nearbyCardIconTile: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+    nearbyCardInfo: { flexShrink: 1, maxWidth: 150 },
+    nearbyCardName: { fontSize: 14, fontWeight: '600', color: C.text, lineHeight: 18 },
+    nearbyCardDist: { fontSize: 12, color: C.textSub, marginTop: 1 },
   });
 }
