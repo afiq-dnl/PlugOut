@@ -439,10 +439,11 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     return () => { token.aborted = true; };
   }, [destination, customOrigin, vehicle, batteryPct]);
 
-  const { workshops }        = useNearbyWorkshops();
-  const { shops: tyreShops } = useNearbyTyreShops();
   const showWorkshops  = activeFilters.has('workshops');
   const showTyreShops  = activeFilters.has('tyre_shops');
+  // Only query OpenStreetMap while the matching filter is on.
+  const { workshops }        = useNearbyWorkshops(showWorkshops);
+  const { shops: tyreShops } = useNearbyTyreShops(showTyreShops);
 
   // Priority 1: voice guidance
   useVoiceNavigation({

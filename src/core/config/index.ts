@@ -8,6 +8,11 @@ export const CONFIG = {
     GOOGLE_DIRECTIONS_KEY:     process.env.EXPO_PUBLIC_GOOGLE_DIRECTIONS_KEY ?? '',
     GOOGLE_DIRECTIONS_BASE:    'https://maps.googleapis.com/maps/api/directions/json',
     OVERPASS:                  'https://overpass-api.de/api/interpreter',
+    // Tried in order when the primary is rate-limited (429) or down (502/503/504). All public, no key.
+    OVERPASS_MIRRORS: [
+      'https://overpass.openstreetmap.fr/api/interpreter',
+      'https://overpass.kumi.systems/api/interpreter',
+    ],
   },
 
   SEARCH: {

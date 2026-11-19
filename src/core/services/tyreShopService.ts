@@ -1,9 +1,7 @@
 import { TyreShop, Coordinates } from '../types';
 import { haversineKm } from '../utils';
-import { CONFIG } from '../config';
-import { logger } from '../logger';
+import { overpass, gridKey } from './overpass';
 
-const OVERPASS_URL = CONFIG.API.OVERPASS;
 
 // Keywords that suggest EV tyre expertise in shop names / descriptions
 const EV_SPECIALIST_KEYWORDS = [
@@ -85,25 +83,9 @@ export async function fetchNearbyTyreShops(
 out center tags;
   `.trim();
 
-  let res: Response;
-  try {
-    res = await fetch(OVERPASS_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: `data=${encodeURIComponent(query)}`,
-    });
-  } catch (error) {
-    logger.error('fetchNearbyTyreShops network error', error);
-    throw error;
-  }
+  const elements = await overpass.query(query, gridKey('tyres', lat, lon, radiusM));
 
-  if (!res.ok) {
-    logger.error(`Overpass API error: ${res.status}`);
-    throw new Error(`Overpass API error: ${res.status}`);
-  }
-  const json = await res.json();
-
-  const shops = (json.elements ?? [])
+  const shops = elements
     .map((el: any) => mapOverpassElement(el, coords))
     .filter((s: TyreShop | null): s is TyreShop => s !== null);
 

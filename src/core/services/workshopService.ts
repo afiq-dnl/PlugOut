@@ -1,9 +1,7 @@
 import { EVWorkshop, Coordinates } from '../types';
 import { haversineKm } from '../utils';
-import { CONFIG } from '../config';
-import { logger } from '../logger';
+import { overpass, gridKey } from './overpass';
 
-const OVERPASS_URL = CONFIG.API.OVERPASS;
 
 const EV_BRAND_KEYWORDS = [
   'tesla', 'byd', 'ioniq', 'hyundai ev', 'kia ev', 'chery', 'omoda',
@@ -81,26 +79,9 @@ export async function fetchNearbyWorkshops(
 out center tags;
   `.trim();
 
-  let res: Response;
-  try {
-    res = await fetch(OVERPASS_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: `data=${encodeURIComponent(query)}`,
-    });
-  } catch (e) {
-    logger.error('fetchNearbyWorkshops network error', e);
-    throw e;
-  }
+  const elements = await overpass.query(query, gridKey('workshops', lat, lon, radiusM));
 
-  if (!res.ok) {
-    logger.error(`Overpass workshops error: ${res.status}`);
-    throw new Error(`Overpass API error: ${res.status}`);
-  }
-
-  const json = await res.json();
-
-  const workshops = (json.elements ?? [])
+  const workshops = elements
     .map((el: any) => mapOverpassElement(el, coords))
     .filter((w: EVWorkshop | null): w is EVWorkshop => w !== null && !!w.name);
 

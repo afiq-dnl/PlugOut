@@ -61,3 +61,10 @@ Skills in `.claude/skills/`: `mobile-design` (original), `mobile-design-craft`, 
 - Auth landing: no glow/gradient decoration; hero logo, one-line promise, three features, Get started (lime) + Sign in (tonal).
 - Use `email-outline`, not `mail` (`mail` is an old newspaper-looking glyph in the MDI set).
 - Not visually checked: onboarding "How many EVs" and "Confirm your vehicles" steps (they share the verified tokens), Settings and Add Vehicle in dark mode.
+
+## Data services: Overpass (workshops, tyre shops)
+- Both go through `src/core/services/overpassClient.ts` (wired in `overpass.ts`): cache on a ~2 km grid (memory + AsyncStorage, 6 h), retry with backoff, endpoint rotation (`CONFIG.API.OVERPASS` + `OVERPASS_MIRRORS`, remembers the one that last worked), Retry-After, one request at a time, de-duplication, and stale-on-error. Requests carry `Accept` + `User-Agent` because overpass-api.de answers 406 to anonymous clients.
+- `useNearbyWorkshops(enabled)` / `useNearbyTyreShops(enabled)` only fetch while the matching map filter is on, and only re-fetch after the user moves ~2 km.
+- Run `npm run test:overpass` after touching the client (13 behaviour tests, no network). Mirrors are public volunteer servers: re-check them (`curl` a tiny query) if the pins stop loading; at last check overpass.openstreetmap.fr answered, kumi.systems was flaky.
+- Known, not fixed: workshop and tyre-shop pins are individual `PointAnnotation`s and pile up when zoomed out (chargers were moved to a clustered ShapeSource; these could be too).
+
