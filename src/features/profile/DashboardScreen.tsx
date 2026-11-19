@@ -35,6 +35,9 @@ const innerBg = (C: ColorSet) => (C === DARK ? C.surface : C.card);
 
 type MCIName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
+// No lineHeight on text inputs: on iOS it pushes typed text below the icon / placeholder baseline.
+const INPUT_TEXT = { fontFamily: FontFamily.interRegular, fontSize: 16 } as const;
+
 function makeSettingsStyles(C: ColorSet) {
   return StyleSheet.create({
     group:   { backgroundColor: innerBg(C), borderRadius: 16, overflow: 'hidden' },
@@ -101,6 +104,8 @@ interface VehicleModalProps {
 function VehicleModal({ visible, onClose, onSave, initialBatteryPct }: VehicleModalProps) {
   const C = useThemeColors();
   const m = React.useMemo(() => makeModalStyles(C), [C]);
+  const { width: winW } = useWindowDimensions();
+  const brandCardW = (winW - 32 - 20) / 3; // 16 px page padding each side, two 10 px gaps
 
   const setVehicle    = useStore(s => s.setVehicle);
   const setBatteryPct = useStore(s => s.setBatteryPct);
@@ -175,7 +180,7 @@ function VehicleModal({ visible, onClose, onSave, initialBatteryPct }: VehicleMo
     if (step === 'details') { setStep('model'); }
   }
 
-  const title = step === 'brand' ? 'Select Brand' : step === 'model' ? `${brand?.make} Models` : 'Confirm Details';
+  const title = step === 'brand' ? 'Choose a brand' : step === 'model' ? `${brand?.make} models` : 'Confirm details';
   const canGoBack = step !== 'brand';
 
   return (
@@ -188,7 +193,7 @@ function VehicleModal({ visible, onClose, onSave, initialBatteryPct }: VehicleMo
             <TouchableOpacity onPress={handleBack} style={m.backBtn}>
               <MaterialCommunityIcons name="arrow-left" size={18} color={C.text} />
             </TouchableOpacity>
-          ) : <View style={m.backBtn} />}
+          ) : <View style={m.headerSpacer} />}
           <Text style={m.title}>{title}</Text>
           <TouchableOpacity onPress={handleClose} style={m.closeBtn}>
             <MaterialCommunityIcons name="close" size={18} color={C.text} />
@@ -199,7 +204,7 @@ function VehicleModal({ visible, onClose, onSave, initialBatteryPct }: VehicleMo
         {step === 'brand' && (
           <ScrollView contentContainerStyle={m.brandGrid} showsVerticalScrollIndicator={false}>
             {MALAYSIAN_EVS.map(b => (
-              <TouchableOpacity key={b.make} style={m.brandCard} onPress={() => pickBrand(b)} activeOpacity={0.75}>
+              <TouchableOpacity key={b.make} style={[m.brandCard, { width: brandCardW }]} onPress={() => pickBrand(b)} activeOpacity={0.75}>
                 <BrandLogo make={b.make} color={b.color} logoUrl={b.logoUrl} size={46} />
                 <Text style={m.brandName}>{b.make}</Text>
                 <Text style={m.brandCount}>{b.models.length} model{b.models.length !== 1 ? 's' : ''}</Text>
@@ -232,9 +237,9 @@ function VehicleModal({ visible, onClose, onSave, initialBatteryPct }: VehicleMo
           <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
             <ScrollView contentContainerStyle={m.detailsContent} keyboardShouldPersistTaps="handled">
 
-              <View style={[m.summaryChip, { borderColor: brand.color + '55', backgroundColor: brand.color + '18' }]}>
+              <View style={m.summaryChip}>
                 <View style={[m.summaryDot, { backgroundColor: brand.color }]} />
-                <Text style={[m.summaryText, { color: brand.color }]}>{brand.make} {spec.model}</Text>
+                <Text style={m.summaryText}>{brand.make} {spec.model}</Text>
                 <TouchableOpacity onPress={() => setStep('brand')} style={m.changeBrandBtn}>
                   <Text style={m.changeBrandTxt}>Change</Text>
                 </TouchableOpacity>
@@ -259,16 +264,16 @@ function VehicleModal({ visible, onClose, onSave, initialBatteryPct }: VehicleMo
 
               <View style={m.row}>
                 <View style={{ flex: 1 }}>
-                  <ModalField icon="calendar" placeholder="Year" value={year} onChange={setYear} keyboardType="number-pad" />
+                  <ModalField icon="calendar" label="Year" placeholder="e.g. 2024" value={year} onChange={setYear} keyboardType="number-pad" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <ModalField icon="water" placeholder="Color (optional)" value={color} onChange={setColor} />
+                  <ModalField icon="water" label="Colour (optional)" placeholder="e.g. White" value={color} onChange={setColor} />
                 </View>
               </View>
 
-              <ModalField icon="percent" placeholder="Current battery % (e.g. 80)" value={pctStr} onChange={setPctStr} keyboardType="number-pad" />
+              <ModalField icon="percent" label="Current battery level (%)" placeholder="e.g. 80" value={pctStr} onChange={setPctStr} keyboardType="number-pad" />
 
-              <Text style={m.fieldGroupLabel}>Connector Type(s)</Text>
+              <Text style={m.fieldGroupLabel}>Connector types</Text>
               <View style={m.chips}>
                 {CONNECTORS.map(c => (
                   <TouchableOpacity key={c} style={[m.chip, conns.includes(c) && m.chipActive]} onPress={() => toggleConn(c)}>
@@ -280,7 +285,7 @@ function VehicleModal({ visible, onClose, onSave, initialBatteryPct }: VehicleMo
               <TouchableOpacity style={m.saveBtn} onPress={handleSave} disabled={saving} activeOpacity={0.85}>
                 {saving
                   ? <ActivityIndicator color={C.onAccent} size="small" />
-                  : <><MaterialCommunityIcons name="check-circle" size={16} color={C.onAccent} /><Text style={m.saveBtnTxt}>Save Vehicle</Text></>}
+                  : <><MaterialCommunityIcons name="check-circle" size={16} color={C.onAccent} /><Text style={m.saveBtnTxt}>Save vehicle</Text></>}
               </TouchableOpacity>
             </ScrollView>
           </KeyboardAvoidingView>
@@ -293,23 +298,26 @@ function VehicleModal({ visible, onClose, onSave, initialBatteryPct }: VehicleMo
 // ─── Field helper (modal) ─────────────────────────────────────────────────────
 
 function ModalField({
-  icon, placeholder, value, onChange, keyboardType,
+  icon, label, placeholder, value, onChange, keyboardType,
 }: {
   icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
-  placeholder: string; value: string;
+  label: string; placeholder: string; value: string;
   onChange: (v: string) => void;
   keyboardType?: 'default' | 'number-pad';
 }) {
   const C = useThemeColors();
   const m = React.useMemo(() => makeModalStyles(C), [C]);
   return (
-    <View style={m.inputWrap}>
-      <MaterialCommunityIcons name={icon} size={15} color={C.textMuted} style={{ marginRight: 9 }} />
-      <TextInput
-        style={m.input} placeholder={placeholder} placeholderTextColor={C.textMuted}
-        value={value} onChangeText={onChange}
-        keyboardType={keyboardType ?? 'default'} autoCapitalize="none"
-      />
+    <View style={{ gap: 6 }}>
+      <Text style={m.fieldLabel}>{label}</Text>
+      <View style={m.inputWrap}>
+        <MaterialCommunityIcons name={icon} size={18} color={C.textSub} style={{ marginRight: 10 }} />
+        <TextInput
+          style={m.input} placeholder={placeholder} placeholderTextColor={C.textMuted}
+          value={value} onChangeText={onChange}
+          keyboardType={keyboardType ?? 'default'} autoCapitalize="none"
+        />
+      </View>
     </View>
   );
 }
@@ -318,50 +326,52 @@ function ModalField({
 
 function makeModalStyles(C: ColorSet) {
   return StyleSheet.create({
-    root:       { flex: 1, backgroundColor: C.bg },
-    header:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.border },
-    title:      { fontSize: 16, fontWeight: '800', color: C.text },
-    backBtn:    { width: 34, height: 34, borderRadius: 10, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
-    closeBtn:   { width: 34, height: 34, borderRadius: 10, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
+    root:         { flex: 1, backgroundColor: C.bg },
+    header:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12 },
+    title:        { ...T.titleMd, color: C.text },
+    backBtn:      { width: 36, height: 36, borderRadius: 18, backgroundColor: cardBg(C), alignItems: 'center', justifyContent: 'center' },
+    closeBtn:     { width: 36, height: 36, borderRadius: 18, backgroundColor: cardBg(C), alignItems: 'center', justifyContent: 'center' },
+    headerSpacer: { width: 36, height: 36 },
 
-    brandGrid:  { flexDirection: 'row', flexWrap: 'wrap', padding: 12, gap: 10 },
-    brandCard:  { width: '30%', backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14, alignItems: 'center', gap: 6 },
-    brandDot:   { width: 46, height: 46, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-    brandInitial:{ fontSize: 13, fontWeight: '800', letterSpacing: 0.5 },
-    brandName:  { fontSize: 12, fontWeight: '700', color: C.text, textAlign: 'center' },
-    brandCount: { fontSize: 10, color: C.textMuted, textAlign: 'center' },
+    // Brand tiles keep their own colours (those are the brands' logos); everything around them is tonal.
+    brandGrid:  { flexDirection: 'row', flexWrap: 'wrap', padding: 16, paddingBottom: 32, gap: 10 },
+    brandCard:  { backgroundColor: cardBg(C), borderRadius: 16, paddingVertical: 14, paddingHorizontal: 8, alignItems: 'center', gap: 6 },
+    brandName:  { ...T.label, fontSize: 13, color: C.text, textAlign: 'center' },
+    brandCount: { ...T.bodySm, color: C.textSub, textAlign: 'center' },
 
-    modelList:  { padding: 12, gap: 8 },
-    modelRow:   { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14 },
-    modelName:  { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 3 },
-    modelMeta:  { fontSize: 12, color: C.textMuted },
-    modelBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: C.accentDim, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
-    modelBadgeTxt:{ fontSize: 11, fontWeight: '700', color: C.accentFg },
+    modelList:  { padding: 16, paddingBottom: 32, gap: 8 },
+    modelRow:   { flexDirection: 'row', alignItems: 'center', backgroundColor: cardBg(C), borderRadius: 16, paddingVertical: 14, paddingHorizontal: 16 },
+    modelName:  { ...T.titleSm, color: C.text, marginBottom: 2 },
+    modelMeta:  { ...T.bodySm, color: C.textSub },
+    modelBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: C.accentDim, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 5 },
+    modelBadgeTxt:{ ...T.label, color: C.accentFg, fontVariant: ['tabular-nums'] },
 
-    detailsContent: { padding: 16, gap: 12 },
-    summaryChip:    { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 10 },
-    summaryDot:     { width: 8, height: 8, borderRadius: 4 },
-    summaryText:    { flex: 1, fontSize: 14, fontWeight: '700' },
-    changeBrandBtn: { paddingHorizontal: 10, paddingVertical: 4, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 8 },
-    changeBrandTxt: { fontSize: 12, fontWeight: '600', color: C.textMuted },
+    detailsContent: { padding: 16, paddingBottom: 32, gap: 14 },
+    summaryChip:    { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, backgroundColor: cardBg(C), paddingHorizontal: 16, paddingVertical: 12 },
+    summaryDot:     { width: 10, height: 10, borderRadius: 5 },
+    summaryText:    { flex: 1, ...T.titleSm, color: C.text },
+    changeBrandBtn: { paddingHorizontal: 12, paddingVertical: 6, backgroundColor: innerBg(C), borderRadius: 12 },
+    changeBrandTxt: { ...T.label, color: C.text },
 
-    specsRow:   { flexDirection: 'row', gap: 8 },
-    specBox:    { flex: 1, backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12, alignItems: 'center' },
-    specVal:    { fontSize: 18, fontWeight: '800', color: C.text, marginBottom: 2 },
-    specLabel:  { fontSize: 11, color: C.textMuted },
+    specsRow:   { flexDirection: 'row', gap: 10 },
+    specBox:    { flex: 1, backgroundColor: cardBg(C), borderRadius: 16, paddingVertical: 14, alignItems: 'center' },
+    specVal:    { ...T.titleLg, color: C.text, fontVariant: ['tabular-nums'] },
+    specLabel:  { ...T.bodySm, color: C.textSub },
 
-    fieldGroupLabel: { fontSize: 11, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 1 },
+    fieldGroupLabel: { ...T.label, color: C.textSub, marginTop: 4 },
+    fieldLabel:      { ...T.label, color: C.textSub },
 
     row:        { flexDirection: 'row', gap: 10 },
-    inputWrap:  { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, paddingHorizontal: 12, height: 48 },
-    input:      { flex: 1, fontSize: 14, color: C.text },
+    inputWrap:  { flexDirection: 'row', alignItems: 'center', backgroundColor: cardBg(C), borderRadius: 14, paddingHorizontal: 14, height: 52 },
+    input:      { flex: 1, height: 52, paddingVertical: 0, ...INPUT_TEXT, color: C.text },
     chips:      { flexDirection: 'row', gap: 8 },
-    chip:       { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
-    chipActive: { backgroundColor: C.accent, borderColor: C.accent },
-    chipTxt:    { fontSize: 13, fontWeight: '600', color: C.textSub },
-    chipTxtActive: { color: C.onAccent },
-    saveBtn:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.accent, borderRadius: 12, height: 50, marginTop: 8 },
-    saveBtnTxt: { fontSize: 15, fontWeight: '700', color: C.onAccent },
+    // Selected = inverted neutral, so lime stays reserved for the primary action.
+    chip:       { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 20, backgroundColor: cardBg(C) },
+    chipActive: { backgroundColor: C.text },
+    chipTxt:    { ...T.label, fontSize: 13, color: C.textSub },
+    chipTxtActive: { color: C.bg },
+    saveBtn:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.accent, borderRadius: 16, height: 52, marginTop: 8 },
+    saveBtnTxt: { ...T.titleSm, color: C.onAccent },
   });
 }
 
@@ -390,14 +400,14 @@ function BatterySheet({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <TouchableOpacity style={bs.overlay} activeOpacity={1} onPress={onClose} />
-      <View style={[bs.sheet, { backgroundColor: C.card, borderColor: C.border, paddingBottom: Math.max(insets.bottom + 16, 40) }]}>
-        <View style={bs.handle} />
+      <View style={[bs.sheet, { backgroundColor: cardBg(C), paddingBottom: Math.max(insets.bottom + 16, 40) }]}>
+        <View style={[bs.handle, { backgroundColor: C.border }]} />
         <Text style={[bs.vehicleName, { color: C.text }]}>{vehicle.make} {vehicle.model}</Text>
-        <Text style={[bs.label, { color: C.textMuted }]}>Current battery level</Text>
+        <Text style={[bs.label, { color: C.textSub }]}>Current battery level</Text>
 
         <View style={bs.stepperRow}>
           <TouchableOpacity
-            style={[bs.stepBtn, { backgroundColor: C.surface, borderColor: C.border }]}
+            style={[bs.stepBtn, { backgroundColor: innerBg(C) }]}
             onPress={() => setPct(p => Math.max(0, p - 1))}
             activeOpacity={0.7}
           >
@@ -406,11 +416,11 @@ function BatterySheet({
 
           <View style={bs.pctBox}>
             <Text style={[bs.pctNum, { color: barColor }]}>{pct}</Text>
-            <Text style={[bs.pctSymbol, { color: C.textMuted }]}>%</Text>
+            <Text style={[bs.pctSymbol, { color: C.textSub }]}>%</Text>
           </View>
 
           <TouchableOpacity
-            style={[bs.stepBtn, { backgroundColor: C.surface, borderColor: C.border }]}
+            style={[bs.stepBtn, { backgroundColor: innerBg(C) }]}
             onPress={() => setPct(p => Math.min(100, p + 1))}
             activeOpacity={0.7}
           >
@@ -426,17 +436,17 @@ function BatterySheet({
           value={pct}
           onValueChange={(val) => setPct(Math.round(val))}
           minimumTrackTintColor={barColor}
-          maximumTrackTintColor={C.surface}
+          maximumTrackTintColor={innerBg(C)}
           thumbTintColor={barColor}
         />
-        <Text style={[bs.rangeHint, { color: C.textMuted }]}>~{rangeKm} km estimated range</Text>
+        <Text style={[bs.rangeHint, { color: C.textSub }]}>~{rangeKm} km estimated range</Text>
 
         <TouchableOpacity
           style={[bs.saveBtn, { backgroundColor: C.accent }]}
           onPress={() => { onSave(pct); onClose(); }}
           activeOpacity={0.85}
         >
-          <Text style={[bs.saveBtnTxt, { color: C.onAccent }]}>Update Battery</Text>
+          <Text style={[bs.saveBtnTxt, { color: C.onAccent }]}>Update battery</Text>
         </TouchableOpacity>
       </View>
     </Modal>
@@ -445,19 +455,19 @@ function BatterySheet({
 
 const bs = StyleSheet.create({
   overlay:    { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
-  sheet:      { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderBottomWidth: 0, padding: 24, paddingBottom: 40, alignItems: 'center', gap: 12 },
-  handle:     { width: 36, height: 4, borderRadius: 2, backgroundColor: '#555', marginBottom: 4 },
-  vehicleName:{ fontSize: 17, fontWeight: '800' },
-  label:      { fontSize: 12, fontWeight: '500', marginTop: -4 },
+  sheet:      { borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, paddingTop: 12, paddingBottom: 40, alignItems: 'center', gap: 12 },
+  handle:     { width: 36, height: 4, borderRadius: 2, marginBottom: 8 },
+  vehicleName:{ ...T.titleMd },
+  label:      { ...T.bodySm, marginTop: -4 },
   stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 24, marginTop: 8 },
-  stepBtn:    { width: 52, height: 52, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  stepBtn:    { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   pctBox:     { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
   pctNum:     { fontSize: 64, fontWeight: '800', lineHeight: 72 },
   pctSymbol:  { fontSize: 24, fontWeight: '700', paddingBottom: 10 },
   slider:     { width: '100%', height: 40 },
-  rangeHint:  { fontSize: 12 },
-  saveBtn:    { width: '100%', height: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  saveBtnTxt: { fontSize: 15, fontWeight: '700' },
+  rangeHint:  { ...T.bodySm },
+  saveBtn:    { width: '100%', height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  saveBtnTxt: { ...T.titleSm },
 });
 
 // ─── Fleet vehicle row ────────────────────────────────────────────────────────
@@ -474,12 +484,12 @@ function FleetRow({
   C: ColorSet;
 }) {
   const barColor = battPct > 20 ? C.accentFg : C.red;
-  const nameColor = isActive ? C.text : C.textMuted;
-  const battColor = isActive ? C.textMuted : C.textMuted + '88';
+  const nameColor = isActive ? C.text : C.textSub;
+  const battColor = C.textSub;
 
   return (
     <TouchableOpacity
-      style={[fr.row, { backgroundColor: C.card, borderColor: isActive ? C.accentFg : C.border }]}
+      style={[fr.row, { backgroundColor: cardBg(C), borderColor: isActive ? C.accentFg : 'transparent' }]}
       onPress={onSetActive}
       activeOpacity={0.8}
     >
@@ -505,17 +515,17 @@ function FleetRow({
       <View style={{ flex: 1 }}>
         <Text style={[fr.name, { color: nameColor }]}>{v.make} {v.model}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
-          <View style={[fr.miniBar, { backgroundColor: C.surface }]}>
+          <View style={[fr.miniBar, { backgroundColor: innerBg(C) }]}>
             <View style={[fr.miniBarFill, { width: `${battPct}%` as any, backgroundColor: isActive ? barColor : C.textMuted + '44' }]} />
           </View>
           <Text style={[fr.battTxt, { color: battColor }]}>{battPct}% · ~{Math.round(v.rangeKm * battPct / 100)} km</Text>
         </View>
       </View>
 
-      <TouchableOpacity style={[fr.iconBtn, { backgroundColor: isActive ? C.accentDim : C.surface }]} onPress={onEditBattery} hitSlop={8}>
+      <TouchableOpacity style={[fr.iconBtn, { backgroundColor: innerBg(C) }]} onPress={onEditBattery} hitSlop={8}>
         <MaterialCommunityIcons name="battery-charging" size={15} color={isActive ? C.accentFg : C.textMuted} />
       </TouchableOpacity>
-      <TouchableOpacity style={[fr.iconBtn, { backgroundColor: C.surface }]} onPress={onRemove} hitSlop={8}>
+      <TouchableOpacity style={[fr.iconBtn, { backgroundColor: innerBg(C) }]} onPress={onRemove} hitSlop={8}>
         <MaterialCommunityIcons name="trash-can-outline" size={15} color={C.textMuted} />
       </TouchableOpacity>
     </TouchableOpacity>
@@ -523,13 +533,13 @@ function FleetRow({
 }
 
 const fr = StyleSheet.create({
-  row:        { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, borderWidth: 1.5, padding: 14, marginBottom: 8 },
+  row:        { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, borderWidth: 2, padding: 14, marginBottom: 8 },
   iconBox:    { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  name:       { fontSize: 14, fontWeight: '700' },
+  name:       { ...T.titleSm },
   miniBar:    { width: 60, height: 6, borderRadius: 3, overflow: 'hidden' },
   miniBarFill:{ height: '100%', borderRadius: 3 },
-  battTxt:    { fontSize: 11 },
-  iconBtn:    { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  battTxt:    { ...T.bodySm, fontVariant: ['tabular-nums'] },
+  iconBtn:    { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
 });
 
 
@@ -1228,7 +1238,7 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
                 <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 2 }}>
                   <Text style={{ ...T.label, color: C.textSub }}>Display name</Text>
                   <TextInput
-                    style={{ ...T.bodyLg, color: C.text, paddingVertical: 6 }}
+                    style={{ ...INPUT_TEXT, color: C.text, paddingVertical: 8 }}
                     value={editName}
                     onChangeText={setEditName}
                     placeholder="Your name"
@@ -1240,7 +1250,7 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
                 <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 2 }}>
                   <Text style={{ ...T.label, color: C.textSub }}>Email address</Text>
                   <TextInput
-                    style={{ ...T.bodyLg, color: C.text, paddingVertical: 6 }}
+                    style={{ ...INPUT_TEXT, color: C.text, paddingVertical: 8 }}
                     value={editEmail}
                     onChangeText={setEditEmail}
                     placeholder="your@email.com"
