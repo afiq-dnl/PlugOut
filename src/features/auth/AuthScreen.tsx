@@ -3,7 +3,6 @@ import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
   KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView, Image,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Slider from '@react-native-community/slider';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
@@ -17,7 +16,12 @@ import { uuidv4 } from '../../core/utils';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
 import { MALAYSIAN_EVS, EVBrand, EVModelSpec } from '../../core/data/malaysianEVs';
 import { BrandLogo } from '../../components/BrandLogo';
-import type { ColorSet } from '../../theme/themes';
+import { DARK, type ColorSet } from '../../theme/themes';
+import { T, FontFamily } from '../../theme/typography';
+
+// Tonal depth instead of borders: cards sit on cardBg, fields/tiles inside a card go the other way.
+const cardBg  = (C: ColorSet) => (C === DARK ? C.card : C.surface);
+const innerBg = (C: ColorSet) => (C === DARK ? C.surface : C.card);
 
 type EvStep    = 'count' | 'pick_brand' | 'pick_model' | 'summary';
 type SignupStep = 'email' | 'otp' | 'profile';
@@ -48,7 +52,7 @@ function Field({
   const [show, setShow] = useState(false);
   return (
     <View style={a.inputWrap}>
-      <MaterialCommunityIcons name={icon} size={16} color={C.textMuted} style={{ marginRight: 10 }} />
+      <MaterialCommunityIcons name={icon} size={18} color={C.textSub} style={{ marginRight: 10 }} />
       <TextInput
         style={[a.input, { flex: 1 }]}
         placeholder={placeholder}
@@ -63,8 +67,8 @@ function Field({
         onSubmitEditing={onSubmit}
       />
       {secureEntry && (
-        <TouchableOpacity onPress={() => setShow(v => !v)} style={{ padding: 4 }}>
-          <MaterialCommunityIcons name={show ? 'eye-off' : 'eye'} size={16} color={C.textMuted} />
+        <TouchableOpacity onPress={() => setShow(v => !v)} style={{ padding: 8 }} accessibilityLabel={show ? 'Hide password' : 'Show password'}>
+          <MaterialCommunityIcons name={show ? 'eye-off' : 'eye'} size={18} color={C.textSub} />
         </TouchableOpacity>
       )}
     </View>
@@ -111,7 +115,7 @@ function BackRow({ onPress, label = 'Back' }: { onPress: () => void; label?: str
   const a = React.useMemo(() => makeStyles(C), [C]);
   return (
     <TouchableOpacity onPress={onPress} style={a.backRow} activeOpacity={0.7}>
-      <MaterialCommunityIcons name="arrow-left" size={18} color={C.textMuted} />
+      <MaterialCommunityIcons name="arrow-left" size={20} color={C.textSub} />
       <Text style={a.backTxt}>{label}</Text>
     </TouchableOpacity>
   );
@@ -342,7 +346,7 @@ export function AuthScreen() {
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
           <View style={a.logoWrap}>
             <View style={a.logoIcon}><MaterialCommunityIcons name="car-electric" size={32} color={C.accentFg} /></View>
-            <Text style={a.logoTitle}>Your EV Fleet</Text>
+            <Text style={a.logoTitle}>Your EV fleet</Text>
             <Text style={a.logoSub}>Let's set up your electric vehicle profile</Text>
           </View>
           <View style={a.card}>
@@ -389,7 +393,7 @@ export function AuthScreen() {
           <BackRow onPress={goBackInEv} label={evCurrentIdx === 0 ? 'Back' : `Vehicle ${evCurrentIdx} of ${evCount}`} />
           <View style={a.logoWrap}>
             <View style={a.logoIcon}><MaterialCommunityIcons name="car-electric" size={32} color={C.accentFg} /></View>
-            <Text style={a.logoTitle}>Select EV Brand</Text>
+            <Text style={a.logoTitle}>Choose your EV brand</Text>
             <Text style={a.logoSub}>Vehicle {evCurrentIdx + 1} of {evCount}</Text>
           </View>
           <View style={a.card}>
@@ -438,7 +442,7 @@ export function AuthScreen() {
           <BackRow onPress={goBackInEv} />
           <View style={a.logoWrap}>
             <View style={a.logoIcon}><MaterialCommunityIcons name="car-electric" size={32} color={C.accentFg} /></View>
-            <Text style={a.logoTitle}>Your EV Fleet</Text>
+            <Text style={a.logoTitle}>Your EV fleet</Text>
             <Text style={a.logoSub}>{evSelections.length} vehicle{evSelections.length !== 1 ? 's' : ''} selected</Text>
           </View>
           <View style={a.card}>
@@ -480,7 +484,7 @@ export function AuthScreen() {
             <TouchableOpacity style={[a.primaryBtn, loading && a.btnDisabled]} onPress={handleSaveVehicles} activeOpacity={0.85} disabled={loading}>
               {loading
                 ? <ActivityIndicator color={C.onAccent} size="small" />
-                : <><MaterialCommunityIcons name="check-circle" size={16} color={C.onAccent} /><Text style={a.primaryBtnTxt}>Save & Enter App</Text></>
+                : <><MaterialCommunityIcons name="check-circle" size={16} color={C.onAccent} /><Text style={a.primaryBtnTxt}>Save and enter app</Text></>
               }
             </TouchableOpacity>
           </View>
@@ -495,7 +499,7 @@ export function AuthScreen() {
     return (
       <KeyboardAvoidingView style={a.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={a.scroll} keyboardShouldPersistTaps="handled">
-          <BackRow onPress={() => { setMode('login'); setError(''); setResetSent(false); }} label="Back to Sign In" />
+          <BackRow onPress={() => { setMode('login'); setError(''); setResetSent(false); }} label="Back to sign in" />
           <View style={a.logoWrap}>
             <Image source={require('../../../assets/plugout-logo.png')} style={a.logoIcon} resizeMode="cover" />
             <Text style={a.logoTitle}>PlugOut</Text>
@@ -513,19 +517,19 @@ export function AuthScreen() {
                 </Text>
                 <TouchableOpacity style={a.primaryBtn} onPress={() => { setMode('login'); setResetSent(false); setError(''); }} activeOpacity={0.85}>
                   <MaterialCommunityIcons name="arrow-left" size={16} color={C.onAccent} />
-                  <Text style={a.primaryBtnTxt}>Back to Sign In</Text>
+                  <Text style={a.primaryBtnTxt}>Back to sign in</Text>
                 </TouchableOpacity>
               </>
             ) : (
               <>
                 <Text style={a.cardTitle}>Reset password</Text>
                 <Text style={a.cardSub}>Enter your email and we'll send a reset link.</Text>
-                <Field icon="mail" placeholder="Email address" value={email} onChange={setEmail} keyboardType="email-address" autoCapitalize="none" autoFocus onSubmit={handleForgotPassword} />
+                <Field icon="email-outline" placeholder="Email address" value={email} onChange={setEmail} keyboardType="email-address" autoCapitalize="none" autoFocus onSubmit={handleForgotPassword} />
                 {error ? <ErrorBox message={error} /> : null}
                 <TouchableOpacity style={[a.primaryBtn, loading && a.btnDisabled]} onPress={handleForgotPassword} activeOpacity={0.85} disabled={loading}>
                   {loading
                     ? <ActivityIndicator color={C.onAccent} size="small" />
-                    : <><MaterialCommunityIcons name="send" size={16} color={C.onAccent} /><Text style={a.primaryBtnTxt}>Send Reset Link</Text></>
+                    : <><MaterialCommunityIcons name="send" size={16} color={C.onAccent} /><Text style={a.primaryBtnTxt}>Send reset link</Text></>
                   }
                 </TouchableOpacity>
               </>
@@ -549,7 +553,7 @@ export function AuthScreen() {
             <Text style={a.logoSub}>Sign in to your account</Text>
           </View>
           <View style={a.card}>
-            <Field icon="mail" placeholder="Email address" value={email} onChange={setEmail} keyboardType="email-address" autoCapitalize="none" autoFocus />
+            <Field icon="email-outline" placeholder="Email address" value={email} onChange={setEmail} keyboardType="email-address" autoCapitalize="none" autoFocus />
             <Field icon="lock" placeholder="Password" value={password} onChange={setPassword} secureEntry autoCapitalize="none" onSubmit={handleLogin} />
             <TouchableOpacity onPress={() => { setMode('forgot'); setError(''); setResetSent(false); }} style={a.forgotLink}>
               <Text style={a.forgotTxt}>Forgot password?</Text>
@@ -558,7 +562,7 @@ export function AuthScreen() {
             <TouchableOpacity style={[a.primaryBtn, loading && a.btnDisabled]} onPress={handleLogin} activeOpacity={0.85} disabled={loading}>
               {loading
                 ? <ActivityIndicator color={C.onAccent} size="small" />
-                : <><MaterialCommunityIcons name="login" size={16} color={C.onAccent} /><Text style={a.primaryBtnTxt}>Sign In</Text></>
+                : <><MaterialCommunityIcons name="login" size={16} color={C.onAccent} /><Text style={a.primaryBtnTxt}>Sign in</Text></>
               }
             </TouchableOpacity>
           </View>
@@ -580,12 +584,12 @@ export function AuthScreen() {
             <Text style={a.logoSub}>Step 1 of 3 · Verify your email</Text>
           </View>
           <View style={a.card}>
-            <Field icon="mail" placeholder="Email address" value={email} onChange={setEmail} keyboardType="email-address" autoCapitalize="none" autoFocus onSubmit={handleSendOtp} />
+            <Field icon="email-outline" placeholder="Email address" value={email} onChange={setEmail} keyboardType="email-address" autoCapitalize="none" autoFocus onSubmit={handleSendOtp} />
             {error ? <ErrorBox message={error} /> : null}
             <TouchableOpacity style={[a.primaryBtn, loading && a.btnDisabled]} onPress={handleSendOtp} activeOpacity={0.85} disabled={loading}>
               {loading
                 ? <ActivityIndicator color={C.onAccent} size="small" />
-                : <><MaterialCommunityIcons name="send" size={16} color={C.onAccent} /><Text style={a.primaryBtnTxt}>Send Code</Text></>
+                : <><MaterialCommunityIcons name="send" size={16} color={C.onAccent} /><Text style={a.primaryBtnTxt}>Send code</Text></>
               }
             </TouchableOpacity>
           </View>
@@ -653,7 +657,7 @@ export function AuthScreen() {
             <TouchableOpacity style={[a.primaryBtn, loading && a.btnDisabled]} onPress={handleCompleteProfile} activeOpacity={0.85} disabled={loading}>
               {loading
                 ? <ActivityIndicator color={C.onAccent} size="small" />
-                : <><MaterialCommunityIcons name="account-check" size={16} color={C.onAccent} /><Text style={a.primaryBtnTxt}>Complete Sign Up</Text></>
+                : <><MaterialCommunityIcons name="account-check" size={16} color={C.onAccent} /><Text style={a.primaryBtnTxt}>Complete sign up</Text></>
               }
             </TouchableOpacity>
           </View>
@@ -666,20 +670,15 @@ export function AuthScreen() {
   // ── Choice (landing) ──────────────────────────────────────────────────────
 
   const FEATURES = [
-    { icon: 'map-marker-radius' as const, title: 'Find Chargers',     body: 'Discover EV charging stations across Malaysia in real time.' },
-    { icon: 'car-electric'      as const, title: 'Manage Your Fleet', body: 'Track battery, range and charging sessions for all your EVs.' },
-    { icon: 'account-group'     as const, title: 'Community Forum',   body: 'Connect with Malaysian EV owners and share experiences.' },
+    { icon: 'map-marker-radius' as const, title: 'Find chargers',     body: 'Discover EV charging stations across Malaysia in real time.' },
+    { icon: 'car-electric'      as const, title: 'Manage your fleet', body: 'Track battery, range and charging sessions for all your EVs.' },
+    { icon: 'account-group'     as const, title: 'Community forum',   body: 'Connect with Malaysian EV owners and share experiences.' },
   ];
 
   return (
     <ScrollView style={a.root} contentContainerStyle={[a.choiceScroll, { paddingBottom: Math.max(insets.bottom + 16, 40) }]} keyboardShouldPersistTaps="handled" bounces={false}>
-      {/* Hero section with radial glow */}
+      {/* Hero */}
       <View style={a.heroSection}>
-        <LinearGradient
-          colors={[C.accent + '28', C.accent + '00']}
-          style={a.glowCircle}
-          pointerEvents="none"
-        />
         <Image source={require('../../../assets/plugout-logo.png')} style={a.choiceLogoIcon} resizeMode="cover" />
         <Text style={a.choiceTitle}>PlugOut</Text>
         <Text style={a.choiceSub}>Malaysia's EV charging companion</Text>
@@ -708,7 +707,7 @@ export function AuthScreen() {
           activeOpacity={0.85}
         >
           <MaterialCommunityIcons name="account-plus" size={18} color={C.onAccent} />
-          <Text style={a.primaryBtnTxt}>Get Started</Text>
+          <Text style={a.primaryBtnTxt}>Get started</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -717,7 +716,7 @@ export function AuthScreen() {
           activeOpacity={0.85}
         >
           <MaterialCommunityIcons name="login" size={18} color={C.accentFg} />
-          <Text style={a.outlineBtnTxt}>Sign In</Text>
+          <Text style={a.outlineBtnTxt}>Sign in</Text>
         </TouchableOpacity>
 
         <Text style={a.footer}>Your data is stored securely and synced across all your devices.</Text>
@@ -753,22 +752,14 @@ function makeStyles(C: ColorSet) {
       paddingTop: 72,
       paddingBottom: 32,
       gap: 10,
-      overflow: 'hidden',
     },
-    glowCircle: {
-      position: 'absolute',
-      width: 320,
-      height: 320,
-      borderRadius: 160,
-      top: -60,
-    },
-    choiceLogoIcon: { width: 88, height: 88, borderRadius: 24, overflow: 'hidden', zIndex: 1 },
-    choiceTitle:    { fontSize: 32, fontWeight: '900', color: C.text, letterSpacing: -1, zIndex: 1 },
-    choiceSub:      { fontSize: 14, color: C.textMuted, textAlign: 'center', zIndex: 1 },
+    choiceLogoIcon: { width: 88, height: 88, borderRadius: 24, overflow: 'hidden' },
+    choiceTitle:    { ...T.displayMd, color: C.text },
+    choiceSub:      { ...T.bodyMd, color: C.textSub, textAlign: 'center' },
 
     featureList: {
       paddingHorizontal: 28,
-      gap: 14,
+      gap: 16,
       marginBottom: 8,
     },
     featureRow: {
@@ -777,14 +768,13 @@ function makeStyles(C: ColorSet) {
       gap: 14,
     },
     featureIconWrap: {
-      width: 40, height: 40, borderRadius: 12,
-      backgroundColor: C.accent + '18',
-      borderWidth: 1, borderColor: C.accentFg + '30',
+      width: 44, height: 44, borderRadius: 14,
+      backgroundColor: cardBg(C),
       alignItems: 'center', justifyContent: 'center',
       flexShrink: 0,
     },
-    featureTitle: { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 2 },
-    featureBody:  { fontSize: 12, color: C.textMuted, lineHeight: 17 },
+    featureTitle: { ...T.titleSm, color: C.text, marginBottom: 2 },
+    featureBody:  { ...T.bodySm, color: C.textSub },
 
     choiceActions: { paddingHorizontal: 28, paddingTop: 16, gap: 12 },
 
@@ -792,82 +782,81 @@ function makeStyles(C: ColorSet) {
     scroll: { flexGrow: 1, padding: 24, gap: 24, paddingTop: 48 },
 
     logoWrap:  { alignItems: 'center', gap: 8, paddingTop: 16 },
-    logoIcon:  { width: 72, height: 72, borderRadius: 22, backgroundColor: C.accentDim, borderWidth: 1, borderColor: C.accentMuted, alignItems: 'center', justifyContent: 'center' },
-    logoTitle: { fontSize: 26, fontWeight: '800', color: C.text },
-    logoSub:   { fontSize: 14, color: C.textMuted, textAlign: 'center' },
+    logoIcon:  { width: 72, height: 72, borderRadius: 22, backgroundColor: cardBg(C), alignItems: 'center', justifyContent: 'center' },
+    logoTitle: { ...T.displaySm, color: C.text },
+    logoSub:   { ...T.bodyMd, color: C.textSub, textAlign: 'center' },
 
-    card: { backgroundColor: C.card, borderRadius: 20, padding: 20, gap: 14, borderWidth: 1, borderColor: C.border },
-    cardTitle: { fontSize: 20, fontWeight: '800', color: C.text },
-    cardSub:   { fontSize: 13, color: C.textMuted, marginTop: -6 },
+    card: { backgroundColor: cardBg(C), borderRadius: 24, padding: 20, gap: 14 },
+    cardTitle: { ...T.titleLg, color: C.text },
+    cardSub:   { ...T.bodyMd, color: C.textSub, marginTop: -6 },
 
     // ── Buttons ───────────────────────────────────────────────────────────
     primaryBtn: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-      gap: 8, backgroundColor: C.accent, borderRadius: 14, height: 52, marginTop: 4,
+      gap: 8, backgroundColor: C.accent, borderRadius: 16, height: 54, marginTop: 4,
     },
-    primaryBtnTxt: { fontSize: 15, fontWeight: '700', color: C.onAccent },
+    primaryBtnTxt: { ...T.titleSm, color: C.onAccent },
+    // Secondary = tonal, never an outline: lime stays reserved for the one primary action.
     outlineBtn: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-      gap: 8, borderRadius: 14, height: 52,
-      borderWidth: 1.5, borderColor: C.accentFg,
+      gap: 8, borderRadius: 16, height: 54, backgroundColor: cardBg(C),
     },
-    outlineBtnTxt: { fontSize: 15, fontWeight: '700', color: C.accentFg },
+    outlineBtnTxt: { ...T.titleSm, color: C.text },
     btnDisabled: { opacity: 0.5 },
 
     // ── Inputs ────────────────────────────────────────────────────────────
     inputWrap: {
       flexDirection: 'row', alignItems: 'center',
-      backgroundColor: C.surface, borderRadius: 12,
-      borderWidth: 1, borderColor: C.border,
-      paddingHorizontal: 12, height: 48,
+      backgroundColor: innerBg(C), borderRadius: 14,
+      paddingHorizontal: 14, height: 54,
     },
-    input: { flex: 1, fontSize: 14, color: C.text },
+    // No lineHeight on text inputs: on iOS it pushes typed text off the icon / placeholder baseline.
+    input: { flex: 1, height: 54, paddingVertical: 0, fontFamily: FontFamily.interRegular, fontSize: 16, color: C.text },
 
     // ── OTP boxes ─────────────────────────────────────────────────────────
     otpRow:       { flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingVertical: 4 },
     otpHidden:    { position: 'absolute', opacity: 0, width: 0, height: 0 },
-    otpBox:       { flex: 1, height: 56, borderRadius: 12, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
-    otpBoxCursor: { borderColor: C.accentFg, backgroundColor: C.accentDim },
-    otpBoxFilled: { borderColor: C.accentFg + '80' },
-    otpChar:      { fontSize: 22, fontWeight: '800', color: C.text },
+    otpBox:       { flex: 1, height: 58, borderRadius: 14, borderWidth: 2, borderColor: 'transparent', backgroundColor: innerBg(C), alignItems: 'center', justifyContent: 'center' },
+    otpBoxCursor: { borderColor: C.accentFg },
+    otpBoxFilled: { backgroundColor: innerBg(C) },
+    otpChar:      { ...T.titleLg, color: C.text, fontVariant: ['tabular-nums'] },
 
-    sentTo: { fontSize: 13, color: C.textMuted },
+    sentTo: { ...T.bodyMd, color: C.textSub },
 
     // ── Misc ──────────────────────────────────────────────────────────────
-    backRow:    { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    backTxt:    { fontSize: 14, color: C.textMuted },
-    forgotLink: { alignSelf: 'flex-end', marginTop: -4 },
-    forgotTxt:  { fontSize: 12, color: C.accentFg, fontWeight: '600' },
-    linkTxt:    { textAlign: 'center', fontSize: 13, color: C.accentFg, fontWeight: '600', paddingTop: 4 },
-    footer:     { fontSize: 11, color: C.textMuted, textAlign: 'center' },
+    backRow:    { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, alignSelf: 'flex-start' },
+    backTxt:    { ...T.bodyMd, color: C.textSub },
+    forgotLink: { alignSelf: 'flex-end', marginTop: -4, paddingVertical: 4 },
+    forgotTxt:  { ...T.label, fontSize: 13, color: C.text },
+    linkTxt:    { textAlign: 'center', ...T.label, fontSize: 13, color: C.text, paddingTop: 4 },
+    footer:     { ...T.bodySm, color: C.textSub, textAlign: 'center' },
     iconCircle: {
-      width: 56, height: 56, borderRadius: 16,
-      backgroundColor: C.accentDim, borderWidth: 1, borderColor: C.accentMuted,
+      width: 56, height: 56, borderRadius: 18,
+      backgroundColor: innerBg(C),
       alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 4,
     },
 
-    errorBox:  { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.red + '18', borderRadius: 8, padding: 10, borderWidth: 1, borderColor: C.red + '30' },
-    errorText: { fontSize: 12, color: C.red, flex: 1 },
+    errorBox:  { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.red + '18', borderRadius: 12, padding: 12 },
+    errorText: { ...T.bodySm, color: C.text, flex: 1 },
 
     // ── Step 2 EV fleet questionnaire ─────────────────────────────────────────
     stepper:           { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 28, paddingVertical: 12 },
-    stepperBtn:        { width: 48, height: 48, borderRadius: 24, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
+    stepperBtn:        { width: 52, height: 52, borderRadius: 26, backgroundColor: innerBg(C), alignItems: 'center', justifyContent: 'center' },
     stepperBtnDisabled:{ opacity: 0.35 },
-    stepperVal:        { fontSize: 44, fontWeight: '900', color: C.text, minWidth: 60, textAlign: 'center' },
-    brandGrid:         { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
-    brandCard:         { width: '29%', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 10, alignItems: 'center', gap: 5 },
-    brandDot:          { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-    brandInitial:      { fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
-    brandName:         { fontSize: 10, fontWeight: '700', color: C.text, textAlign: 'center' },
-    modelRow:          { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12 },
-    modelName:         { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 2 },
-    modelMeta:         { fontSize: 11, color: C.textMuted },
-    evCarCard:  { flexDirection: 'column', gap: 4, backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12 },
+    stepperVal:        { ...T.displayLg, fontSize: 48, color: C.text, minWidth: 60, textAlign: 'center', fontVariant: ['tabular-nums'] },
+    // Brand logos keep their own colours (they are the brands' logos); the tile around them is tonal.
+    brandGrid:         { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8, marginTop: 4 },
+    brandCard:         { width: '31.5%', backgroundColor: innerBg(C), borderRadius: 14, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', gap: 6 },
+    brandName:         { ...T.label, color: C.text, textAlign: 'center' },
+    modelRow:          { flexDirection: 'row', alignItems: 'center', backgroundColor: innerBg(C), borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14 },
+    modelName:         { ...T.titleSm, color: C.text, marginBottom: 2 },
+    modelMeta:         { ...T.bodySm, color: C.textSub },
+    evCarCard:  { flexDirection: 'column', gap: 4, backgroundColor: innerBg(C), borderRadius: 14, padding: 14 },
     evCarTop:   { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    evCarName:  { fontSize: 13, fontWeight: '700', color: C.text, marginBottom: 2 },
-    evCarMeta:  { fontSize: 11, color: C.textMuted },
+    evCarName:  { ...T.titleSm, color: C.text, marginBottom: 2 },
+    evCarMeta:  { ...T.bodySm, color: C.textSub },
     evBattRow:  { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
-    evBattLabel:{ fontSize: 12, color: C.textSub, flex: 1 },
-    evBattPct:  { fontSize: 13, fontWeight: '700' },
+    evBattLabel:{ ...T.bodySm, color: C.textSub, flex: 1 },
+    evBattPct:  { ...T.label, fontSize: 13, fontVariant: ['tabular-nums'] },
   });
 }

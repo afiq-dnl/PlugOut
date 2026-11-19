@@ -7,7 +7,11 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { updatePassword } from '../../core/services/authService';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
-import type { ColorSet } from '../../theme/themes';
+import { DARK, type ColorSet } from '../../theme/themes';
+import { T, FontFamily } from '../../theme/typography';
+
+const cardBg  = (C: ColorSet) => (C === DARK ? C.card : C.surface);
+const innerBg = (C: ColorSet) => (C === DARK ? C.surface : C.card);
 
 interface Props {
   onDone: () => void;
@@ -62,16 +66,16 @@ export function ResetPasswordScreen({ onDone }: Props) {
               <Text style={s.cardSub}>Your password has been changed. You can now sign in with your new password.</Text>
               <TouchableOpacity style={s.submitBtn} onPress={onDone} activeOpacity={0.85}>
                 <MaterialCommunityIcons name="login" size={16} color={C.onAccent} />
-                <Text style={s.submitBtnText}>Sign In</Text>
+                <Text style={s.submitBtnText}>Sign in</Text>
               </TouchableOpacity>
             </>
           ) : (
             <>
-              <Text style={s.cardTitle}>Set new password</Text>
+              <Text style={s.cardTitle}>Set a new password</Text>
               <Text style={s.cardSub}>Choose a new password for your account.</Text>
 
               <View style={s.inputWrap}>
-                <MaterialCommunityIcons name="lock" size={16} color={C.textMuted} style={{ marginRight: 10 }} />
+                <MaterialCommunityIcons name="lock" size={18} color={C.textSub} style={{ marginRight: 10 }} />
                 <TextInput
                   style={[s.input, { flex: 1 }]}
                   placeholder="New password"
@@ -82,13 +86,13 @@ export function ResetPasswordScreen({ onDone }: Props) {
                   autoCapitalize="none"
                   autoFocus
                 />
-                <TouchableOpacity onPress={() => setShowPass(v => !v)} style={{ padding: 4 }}>
-                  <MaterialCommunityIcons name={showPass ? 'eye-off' : 'eye'} size={16} color={C.textMuted} />
+                <TouchableOpacity onPress={() => setShowPass(v => !v)} style={{ padding: 8 }} accessibilityLabel={showPass ? 'Hide password' : 'Show password'}>
+                  <MaterialCommunityIcons name={showPass ? 'eye-off' : 'eye'} size={18} color={C.textSub} />
                 </TouchableOpacity>
               </View>
 
               <View style={s.inputWrap}>
-                <MaterialCommunityIcons name="lock" size={16} color={C.textMuted} style={{ marginRight: 10 }} />
+                <MaterialCommunityIcons name="lock" size={18} color={C.textSub} style={{ marginRight: 10 }} />
                 <TextInput
                   style={[s.input, { flex: 1 }]}
                   placeholder="Confirm new password"
@@ -100,8 +104,8 @@ export function ResetPasswordScreen({ onDone }: Props) {
                   returnKeyType="go"
                   onSubmitEditing={handleSubmit}
                 />
-                <TouchableOpacity onPress={() => setShowConfirm(v => !v)} style={{ padding: 4 }}>
-                  <MaterialCommunityIcons name={showConfirm ? 'eye-off' : 'eye'} size={16} color={C.textMuted} />
+                <TouchableOpacity onPress={() => setShowConfirm(v => !v)} style={{ padding: 8 }} accessibilityLabel={showConfirm ? 'Hide password' : 'Show password'}>
+                  <MaterialCommunityIcons name={showConfirm ? 'eye-off' : 'eye'} size={18} color={C.textSub} />
                 </TouchableOpacity>
               </View>
 
@@ -122,7 +126,7 @@ export function ResetPasswordScreen({ onDone }: Props) {
                   ? <ActivityIndicator color={C.onAccent} size="small" />
                   : <>
                       <MaterialCommunityIcons name="check" size={16} color={C.onAccent} />
-                      <Text style={s.submitBtnText}>Update Password</Text>
+                      <Text style={s.submitBtnText}>Update password</Text>
                     </>
                 }
               </TouchableOpacity>
@@ -141,24 +145,25 @@ function makeStyles(C: ColorSet) {
     scroll: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 24 },
 
     logoWrap:  { alignItems: 'center', gap: 8 },
-    logoIcon:  { width: 72, height: 72, borderRadius: 22, backgroundColor: C.accentDim, borderWidth: 1, borderColor: C.accentMuted, alignItems: 'center', justifyContent: 'center' },
-    logoTitle: { fontSize: 26, fontWeight: '800', color: C.text },
-    logoSub:   { fontSize: 14, color: C.textMuted, textAlign: 'center' },
+    logoIcon:  { width: 72, height: 72, borderRadius: 22, backgroundColor: cardBg(C), alignItems: 'center', justifyContent: 'center' },
+    logoTitle: { ...T.displaySm, color: C.text },
+    logoSub:   { ...T.bodyMd, color: C.textSub, textAlign: 'center' },
 
-    card:     { backgroundColor: C.card, borderRadius: 20, padding: 20, gap: 14, borderWidth: 1, borderColor: C.border },
-    cardTitle:{ fontSize: 20, fontWeight: '800', color: C.text },
-    cardSub:  { fontSize: 13, color: C.textMuted, marginTop: -6 },
+    card:     { backgroundColor: cardBg(C), borderRadius: 24, padding: 20, gap: 14 },
+    cardTitle:{ ...T.titleLg, color: C.text },
+    cardSub:  { ...T.bodyMd, color: C.textSub, marginTop: -6 },
 
-    inputWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, paddingHorizontal: 12, height: 48 },
-    input:     { flex: 1, fontSize: 14, color: C.text },
+    inputWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: innerBg(C), borderRadius: 14, paddingHorizontal: 14, height: 54 },
+    // No lineHeight on text inputs: on iOS it pushes typed text off the icon / placeholder baseline.
+    input:     { flex: 1, height: 54, paddingVertical: 0, fontFamily: FontFamily.interRegular, fontSize: 16, color: C.text },
 
-    errorBox:  { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.red + '18', borderRadius: 8, padding: 10, borderWidth: 1, borderColor: C.red + '30' },
-    errorText: { fontSize: 12, color: C.red, flex: 1 },
+    errorBox:  { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.red + '18', borderRadius: 12, padding: 12 },
+    errorText: { ...T.bodySm, color: C.text, flex: 1 },
 
-    submitBtn:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.accent, borderRadius: 12, height: 50, marginTop: 4 },
+    submitBtn:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.accent, borderRadius: 16, height: 54, marginTop: 4 },
     submitBtnDisabled: { opacity: 0.6 },
-    submitBtnText:     { fontSize: 15, fontWeight: '700', color: C.onAccent },
+    submitBtnText:     { ...T.titleSm, color: C.onAccent },
 
-    successIcon: { width: 56, height: 56, borderRadius: 16, backgroundColor: C.accentDim, borderWidth: 1, borderColor: C.accentMuted, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 4 },
+    successIcon: { width: 56, height: 56, borderRadius: 18, backgroundColor: innerBg(C), alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 4 },
   });
 }

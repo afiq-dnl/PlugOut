@@ -17,7 +17,7 @@ Written by the `mobile-design-craft` skill (Inherited-direction lane). Keep this
 - Estimate tags: yellow icon, neutral `textSub` text (yellow text fails contrast on white).
 
 ## Next screens to bring in line
-Profile/Dashboard is already close to the brand. Not yet polished: Community/forum, charger detail sheets, Settings.
+All main screens, sheets and auth screens are now on this system.
 
 ## Icons
 - One icon library: `MaterialCommunityIcons` from `@expo/vector-icons` (it has the EV glyphs: `ev-station`, `ev-plug-type2`, `ev-plug-ccs2`, `car-electric`). Do not mix in Lucide/Feather/Ionicons.
@@ -51,4 +51,13 @@ Skills in `.claude/skills/`: `mobile-design` (original), `mobile-design-craft`, 
 - Arrival prompt: the "You've arrived! Start charging?" modal shows only when the user is actually there: automatically within 50 m of the destination while navigating, or when they press End Navigation within `ARRIVAL_PROMPT_RADIUS_KM` (150 m). Ending navigation early, far away, shows nothing. It also only uses `arrivalCharger`, i.e. `destinationCharger` while it is still the destination (that state is only cleared by the route panel's close button, so it can go stale).
 - While a route is loading, previewed or driven (`routeActive`), cluster discs and counts fade to 30% opacity (300 ms transition) so the route leads; single pins stay fully visible because they are the real charging options. They return to full strength when the route is closed.
 - The idle `<Camera>` sets `followUserLocation={false}` explicitly. Both `<Camera>`s share one React slot, so just dropping the prop after navigation left the native camera tracking the user and made every later `fitBounds` (the route fit) a silent no-op.
-- Known, not fixed: Settings sheet, Edit Profile, Auth and the Add Vehicle flow are not polished yet.
+
+## Profile sheets, Add Vehicle and Auth (polished 2026-11-20)
+- Same system everywhere. `cardBg` / `innerBg` helpers (also in `AuthScreen`, `ResetPasswordScreen`, `DashboardScreen`), no borders, sentence-case labels, type from `T` tokens, 52-54 pt controls.
+- Settings is a grouped list built from `SettingsGroup` + `SettingsRow` (DashboardScreen): rows are 54 pt with a 20 pt icon, hairline dividers inset past the icon, Delete account in its own red group. Use these two for any new list-style screen (`onPage` when the group sits on the page background instead of inside a sheet).
+- Text inputs must not carry a `lineHeight` (use `INPUT_TEXT`, or `fontFamily` + `fontSize` only) and should fill the field height; on iOS a line height pushes typed text off the icon/placeholder baseline and can clip descenders.
+- Selected chips (connector types, filters) are the inverted neutral (`C.text` on `C.bg`); lime stays for the one primary button per screen. Secondary buttons are tonal, never outlined.
+- Brand logo tiles (Add Vehicle, onboarding) keep their own brand colours because they are the brands' logos; everything around them is tonal. Brand grids use 3 equal columns that fill the width.
+- Auth landing: no glow/gradient decoration; hero logo, one-line promise, three features, Get started (lime) + Sign in (tonal).
+- Use `email-outline`, not `mail` (`mail` is an old newspaper-looking glyph in the MDI set).
+- Not visually checked: onboarding "How many EVs" and "Confirm your vehicles" steps (they share the verified tokens), Settings and Add Vehicle in dark mode.
