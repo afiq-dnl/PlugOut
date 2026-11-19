@@ -10,5 +10,6 @@ export const overpass = createOverpassClient({
   fetchImpl: fetch,
   headers: { Accept: 'application/json', 'User-Agent': 'PlugOut/1.0 (EV charging app, Malaysia)' },
   storage: AsyncStorage,
+  timeoutMs: 15_000,   // a healthy answer takes 1-3 s; fail over fast instead of hanging on a dead server
   log: { warn: (msg, extra) => logger.warn(msg, extra) },
 });

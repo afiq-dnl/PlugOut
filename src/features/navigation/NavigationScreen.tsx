@@ -50,6 +50,9 @@ const PIN_OFFLINE  = '#6B7280';
 const PIN_SERVICE  = '#1A1A1A';   // workshops + tyre shops: dark rounded squares, not charger circles
 const PIN_INK      = '#111111';
 const CHARGER_CLUSTER_RADIUS = 80;   // px; larger = fewer, bigger clusters
+const CLUSTER_DISC_RADIUS = 20;      // px; every cluster marker is the same size, the number carries the count
+const SERVICE_CLUSTER_RADIUS = 50;   // px; workshops / tyre shops cluster tighter than chargers
+type MapSourcePress = { features: Array<{ properties?: Record<string, unknown> | null; geometry: { type: string; coordinates?: unknown } }> };
 const ARRIVAL_PROMPT_RADIUS_KM = 0.15; // ending navigation within this distance counts as arriving
 
 const DAY_STYLE    = 'mapbox://styles/mapbox/light-v11';
@@ -137,7 +140,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const s = React.useMemo(() => makeStyles(C, insets), [C, insets]);
 
   const cameraRef   = useRef<Camera>(null);
-  const chargerSourceRef = useRef<Mapbox.ShapeSource>(null);
+  const chargerSourceRef  = useRef<Mapbox.ShapeSource>(null);
+  const serviceSourceRef  = useRef<Mapbox.ShapeSource>(null);
   const inputRef    = useRef<TextInput>(null);
 
   const userLocation       = useStore(st => st.userLocation);
@@ -572,7 +576,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   }, [visibleChargers, activeFilters]);
 
   // Tap on the clustered charger layer: a cluster zooms in to where it breaks apart; a single pin opens the sheet.
-  async function handleChargerSourcePress(e: { features: Array<{ properties?: Record<string, unknown> | null; geometry: { type: string; coordinates?: unknown } }> }) {
+  async function handleChargerSourcePress(e: MapSourcePress) {
     const feature = e.features?.[0];
     if (!feature || isNavigating) return;
     if (feature.properties?.cluster) {
@@ -590,6 +594,48 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     if (analysis) return;
     const charger = nearbyChargers.find(c => c.id === feature.properties?.id);
     if (charger) setSelectedCharger(charger);
+  }
+
+  // Workshops and tyre shops share ONE clustered source, so the two kinds cluster together instead of
+  // stacking on top of each other. Only the kinds whose filter is on are included.
+  const servicesGeoJSON = React.useMemo(() => ({
+    type: 'FeatureCollection' as const,
+    features: [
+      ...(showWorkshops ? workshops.map(w => ({
+        type: 'Feature' as const, id: `workshop:${w.id}`, properties: { id: w.id, kind: 'workshop' },
+        geometry: { type: 'Point' as const, coordinates: [w.coordinates.longitude, w.coordinates.latitude] },
+      })) : []),
+      ...(showTyreShops ? tyreShops.map(t => ({
+        type: 'Feature' as const, id: `tyre:${t.id}`, properties: { id: t.id, kind: 'tyre_shop' },
+        geometry: { type: 'Point' as const, coordinates: [t.coordinates.longitude, t.coordinates.latitude] },
+      })) : []),
+    ],
+  }), [workshops, tyreShops, showWorkshops, showTyreShops]);
+
+  async function handleServiceSourcePress(e: MapSourcePress) {
+    const feature = e.features?.[0];
+    if (!feature) return;
+    if (feature.properties?.cluster) {
+      if (isNavigating) return;                       // the camera is following the car
+      try {
+        const zoom = await serviceSourceRef.current?.getClusterExpansionZoom(feature as never);
+        const coords = feature.geometry.coordinates as number[];
+        cameraRef.current?.setCamera({
+          centerCoordinate: [coords[0], coords[1]],
+          zoomLevel: Math.min((zoom ?? 12) + 0.5, 17),
+          animationDuration: 500,
+        });
+      } catch { /* tap raced with a source update; ignore */ }
+      return;
+    }
+    const id = feature.properties?.id;
+    if (feature.properties?.kind === 'workshop') {
+      const w = workshops.find(x => x.id === id);
+      if (w) setSelectedServicePOI({ kind: 'workshop', item: w });
+    } else {
+      const t = tyreShops.find(x => x.id === id);
+      if (t) setSelectedServicePOI({ kind: 'tyre_shop', item: t });
+    }
   }
 
   function haversineKm(a: Coordinates, b: Coordinates): number {
@@ -980,6 +1026,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             'pin-bolt':         { image: require('../../../assets/map/pin-bolt.png'),         scale: 3 },
             'pin-plug':         { image: require('../../../assets/map/pin-plug.png'),         scale: 3 },
             'pin-bolt-outline': { image: require('../../../assets/map/pin-bolt-outline.png'), scale: 3 },
+            'pin-workshop':     { image: require('../../../assets/map/pin-workshop.png'),     scale: 3 },
+            'pin-tyre':         { image: require('../../../assets/map/pin-tyre.png'),         scale: 3 },
+            'cluster-service':  { image: require('../../../assets/map/cluster-service.png'),  scale: 3 },
           }}
         />
         <Mapbox.ShapeSource
@@ -998,7 +1047,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             filter={['has', 'point_count']}
             style={{
               circleColor: PIN_SERVICE,
-              circleRadius: ['step', ['get', 'point_count'], 17, 10, 21, 50, 26, 200, 31],
+              circleRadius: CLUSTER_DISC_RADIUS,
               circleStrokeWidth: 2.5,
               circleStrokeColor: PIN_DC,
               circleOpacity: clusterFade,
@@ -1045,35 +1094,39 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
           />
         </Mapbox.ShapeSource>
 
-        {/* Workshop pins */}
-        {showWorkshops && workshops.map(w => (
-          <Mapbox.PointAnnotation
-            key={`ws-${w.id}`}
-            id={`ws-${w.id}`}
-            coordinate={[w.coordinates.longitude, w.coordinates.latitude]}
-            onSelected={() => { setSelectedServicePOI({ kind: 'workshop', item: w }); }}
+        {/* Workshop and tyre-shop pins: clustered like the chargers, but dark rounded squares with a white
+            edge (the services' shape) so they never read as chargers. A cluster shows its count on the square. */}
+        {(showWorkshops || showTyreShops) && (
+          <Mapbox.ShapeSource
+            id="servicesSource"
+            ref={serviceSourceRef}
+            shape={servicesGeoJSON}
+            cluster
+            clusterRadius={SERVICE_CLUSTER_RADIUS}
+            clusterMaxZoomLevel={14}
+            hitbox={{ width: 36, height: 36 }}
+            onPress={handleServiceSourcePress}
           >
-            <View style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: PIN_SERVICE, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }}>
-              <MaterialCommunityIcons name="wrench" size={14} color="#fff" />
-            </View>
-            <Mapbox.Callout title="" />
-          </Mapbox.PointAnnotation>
-        ))}
-
-        {/* Tyre shop pins */}
-        {showTyreShops && tyreShops.map(shop => (
-          <Mapbox.PointAnnotation
-            key={`ts-${shop.id}`}
-            id={`ts-${shop.id}`}
-            coordinate={[shop.coordinates.longitude, shop.coordinates.latitude]}
-            onSelected={() => { setSelectedServicePOI({ kind: 'tyre_shop', item: shop }); }}
-          >
-            <View style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: PIN_SERVICE, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }}>
-              <MaterialCommunityIcons name="car-tire-alert" size={14} color="#fff" />
-            </View>
-            <Mapbox.Callout title="" />
-          </Mapbox.PointAnnotation>
-        ))}
+            <Mapbox.SymbolLayer
+              id="serviceClusters"
+              filter={['has', 'point_count']}
+              style={{
+                iconImage: 'cluster-service', iconAllowOverlap: true, iconIgnorePlacement: true,
+                iconOpacity: clusterFade,
+                textField: ['get', 'point_count_abbreviated'], textSize: 13, textColor: '#FFFFFF',
+                textAllowOverlap: true, textIgnorePlacement: true, textOpacity: clusterFade,
+              }}
+            />
+            <Mapbox.SymbolLayer
+              id="servicePins"
+              filter={['!', ['has', 'point_count']]}
+              style={{
+                iconImage: ['match', ['get', 'kind'], 'workshop', 'pin-workshop', 'pin-tyre'],
+                iconAllowOverlap: true, iconIgnorePlacement: true,
+              }}
+            />
+          </Mapbox.ShapeSource>
+        )}
 
         {destination && (
           <Mapbox.PointAnnotation
