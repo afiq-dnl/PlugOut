@@ -189,6 +189,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const [navFollowing,        setNavFollowing]        = useState(true);
   const [mapPannedAway,       setMapPannedAway]       = useState(false);
   const [navHudHeight,        setNavHudHeight]        = useState(200);
+  const [routePanelH,         setRoutePanelH]         = useState(0);
   const [chargeStopIncluded,  setChargeStopIncluded]  = useState(false);
   const [stopRouteLoading,    setStopRouteLoading]    = useState(false);
   const [routeSteps,          setRouteSteps]          = useState<RouteStep[]>([]);
@@ -366,6 +367,29 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
 
   useEffect(() => { setRemainingRoute(routeLine); remainingRouteRef.current = routeLine; }, [routeLine]);
 
+  // Fit the camera to a set of points, keeping them clear of the status bar, the locate
+  // button and the bottom panel (bottomPx = that panel's measured height).
+  function fitToPoints(points: Coordinates[], bottomPx: number, duration = 700) {
+    if (points.length < 2) return;
+    const lngs = points.map(p => p.longitude);
+    const lats = points.map(p => p.latitude);
+    const ne: [number, number] = [Math.max(...lngs), Math.max(...lats)];
+    const sw: [number, number] = [Math.min(...lngs), Math.min(...lats)];
+    cameraRef.current?.fitBounds(ne, sw, [insets.top + 72, 36, bottomPx + 28, 36], duration);
+  }
+
+  // Route preview: frame the whole route (not just its two ends) above the summary panel.
+  // Runs again when the panel's height settles (loading -> loaded, charge stop added) and
+  // when navigation ends and the preview comes back.
+  useEffect(() => {
+    if (isNavigating || routeLine.length < 2 || routePanelH === 0) return;
+    const pts = [...routeLine];
+    if (analysis?.suggestion) pts.push(analysis.suggestion.charger.coordinates);
+    fitToPoints(pts, routePanelH);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeLine, analysis, routePanelH, isNavigating]);
+
+
   useEffect(() => {
     if (!destination) return;
 
@@ -402,13 +426,12 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
         setRouteAvgSpeedKmh(route.distanceKm / route.durationMin * 60);
         setTrafficFactor(route.trafficFactor);
       }
-      const pts: Coordinates[] = [origin, destination.coordinates];
-      if (a?.suggestion) pts.push(a.suggestion.charger.coordinates);
-      const lngs = pts.map(p => p.longitude);
-      const lats = pts.map(p => p.latitude);
-      const ne: [number, number] = [Math.max(...lngs), Math.max(...lats)];
-      const sw: [number, number] = [Math.min(...lngs), Math.min(...lats)];
-      cameraRef.current?.fitBounds(ne, sw, [80, 40, 320, 40], 800);
+      // With geometry, the effect above frames the route once the panel has its final height.
+      if (!route?.geometry || route.geometry.length < 2) {
+        const pts: Coordinates[] = [origin, destination.coordinates];
+        if (a?.suggestion) pts.push(a.suggestion.charger.coordinates);
+        fitToPoints(pts, 320, 800);
+      }
     }).finally(() => {
       if (!token.aborted) setLoading(false);
     });
@@ -757,13 +780,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
         setDriverProfile(updated);
       }).catch(() => {});
     }
-    if (routeLine.length > 1) {
-      const lngs = routeLine.map(p => p.longitude);
-      const lats  = routeLine.map(p => p.latitude);
-      const ne: [number, number] = [Math.max(...lngs), Math.max(...lats)];
-      const sw: [number, number] = [Math.min(...lngs), Math.min(...lats)];
-      cameraRef.current?.fitBounds(ne, sw, [80, 40, 220, 40], 600);
-    }
+    // The route-preview effect re-frames the route now that isNavigating is false.
     if (destinationCharger && !activeChargerSession) {
       setArrivalModalVisible(true);
     }
@@ -1390,7 +1407,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       {/* ── Route summary panel ─────────────────────────────────────────────── */}
       {!isNavigating && (loading || analysis || routeLine.length > 1) && (
         <View style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end' }]} pointerEvents="box-none">
-          <View style={s.bottomPanel}>
+          <View style={s.bottomPanel} onLayout={(e) => setRoutePanelH(Math.round(e.nativeEvent.layout.height))}>
             <View style={s.routeHeader}>
               <Text style={s.routeDestLabel} numberOfLines={1}>{destination?.label ?? 'Route'}</Text>
               <TouchableOpacity onPress={() => { setDestination(null); setDestText(''); setAnalysis(null); setRouteLine([]); setDestinationCharger(null); }} hitSlop={8}>
