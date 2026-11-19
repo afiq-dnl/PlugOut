@@ -22,3 +22,11 @@ Profile/Dashboard is already close to the brand. Not yet polished: Community/for
 ## Icons
 - One icon library: `MaterialCommunityIcons` from `@expo/vector-icons` (it has the EV glyphs: `ev-station`, `ev-plug-type2`, `ev-plug-ccs2`, `car-electric`). Do not mix in Lucide/Feather/Ionicons.
 - Run `npm run check:icons` after touching any screen. A wrong name does not crash, it renders a "?". The script validates every icon name passed to `name=` / `icon:` / `iconName` against the real glyph map and suggests the right name (e.g. `zap` → `lightning-bolt`). `npx tsc --noEmit` covers icons typed as `MCIName`.
+
+## Community / Forum screen (polished 2026-11-20)
+- Same system as Analytics: `cardBg` / `innerBg` helpers, no borders, lime fills only.
+- Category colours removed: a category is a quiet icon + label in `textSub`. Only status keeps meaning: operational = lime fill, degraded = yellow tint, offline = red tint (status text stays `C.text`, never yellow/lime text on white).
+- Active filter chip is the inverted neutral (`C.text` on `C.bg`), so lime stays reserved for the primary tab, FAB, Post/Send, voted upvote, and "operational".
+- Removed the filler "N threads / Malaysian EV Community / Crowd-verified" strip; the count is a one-line caption. No emoji headings.
+- Reputation tags are a single text line (`Long-range driver · Tesla owner`), not grey micro-pills.
+- QA tip: the forum is intentionally empty in production. To see the populated UI, temporarily stub `getThreads` / `getThread` / `getReplies` in `src/core/services/forumService.ts` with fixture data, then `git checkout` that file. Never seed the live database.

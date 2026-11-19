@@ -21,26 +21,40 @@ import {
   computeReputationTags,
 } from '../../core/services/forumService';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
+import { DARK } from '../../theme/themes';
 import type { ColorSet } from '../../theme/themes';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 
+// Brand: black / white / lime only (lime = fills, never text on white). Depth comes from
+// tone, not borders: cards use cardBg, anything nested in a card uses innerBg. In light mode
+// the page is white, so cards drop to the grey surface and nested blocks go back to white.
+const cardBg  = (C: ColorSet) => (C === DARK ? C.card : C.surface);
+const innerBg = (C: ColorSet) => (C === DARK ? C.surface : C.card);
+
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const CATEGORIES: { key: ForumCategory | 'all'; label: string; icon: string; color: string }[] = [
-  { key: 'all',          label: 'All',            icon: 'grid',          color: '#8b8fa8' },
-  { key: 'range_anxiety',label: 'Range & Battery', icon: 'battery',       color: '#3b82f6' },
-  { key: 'hardware',     label: 'Hardware Help',   icon: 'tools',         color: '#ef4444' },
-  { key: 'local_updates',label: 'Local Updates',   icon: 'map-marker',    color: '#22c55e' },
-  { key: 'charging_tips',label: 'Charging Tips',   icon: 'lightning-bolt',color: '#f59e0b' },
-  { key: 'general',      label: 'General',         icon: 'forum',         color: '#a78bfa' },
+const CATEGORIES: { key: ForumCategory | 'all'; label: string; icon: string }[] = [
+  { key: 'all',           label: 'All',             icon: 'view-grid-outline' },
+  { key: 'range_anxiety', label: 'Range & Battery', icon: 'battery-outline' },
+  { key: 'hardware',      label: 'Hardware Help',   icon: 'tools' },
+  { key: 'local_updates', label: 'Local Updates',   icon: 'map-marker-outline' },
+  { key: 'charging_tips', label: 'Charging Tips',   icon: 'lightning-bolt' },
+  { key: 'general',       label: 'General',         icon: 'forum-outline' },
 ];
 
+// Status keeps real meaning (good / caution / bad); only "good" uses the brand lime.
 const STATUS_META = {
-  operational: { color: '#22c55e', label: 'Operational', icon: 'check-circle' },
-  degraded:    { color: '#f59e0b', label: 'Degraded',    icon: 'alert' },
-  offline:     { color: '#ef4444', label: 'Offline',     icon: 'close-circle' },
+  operational: { tone: 'good', label: 'Operational', icon: 'check-circle' },
+  degraded:    { tone: 'warn', label: 'Degraded',    icon: 'alert' },
+  offline:     { tone: 'bad',  label: 'Offline',     icon: 'close-circle' },
 } as const;
+
+function statusTone(C: ColorSet, tone: 'good' | 'warn' | 'bad') {
+  if (tone === 'good') return { bg: C.accent,        fg: C.onAccent, icon: C.onAccent };
+  if (tone === 'warn') return { bg: C.yellow + '26', fg: C.text,     icon: C.yellow };
+  return                      { bg: C.red + '26',    fg: C.text,     icon: C.red };
+}
 
 // ─── Time-ago helper ──────────────────────────────────────────────────────────
 
@@ -59,61 +73,57 @@ function timeAgo(ms: number): string {
 
 function makeAtomStyles(C: ColorSet) {
   return StyleSheet.create({
-    badge:            { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, borderWidth: 1 },
-    badgeText:        { fontSize: 9, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.3 },
-    repTag:           { backgroundColor: C.border, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 },
-    repTagText:       { fontSize: 9, color: C.textMuted, fontWeight: '600' },
-    upvote:           { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.surface, borderRadius: 8, borderWidth: 1, borderColor: C.border, paddingHorizontal: 10, paddingVertical: 6 },
-    upvoteVoted:      { backgroundColor: C.accent + '18', borderColor: C.accentFg + '40' },
-    upvoteSmall:      { paddingHorizontal: 8, paddingVertical: 5 },
-    upvoteCount:      { fontSize: 13, fontWeight: '700', color: C.textMuted },
-    upvoteCountVoted: { color: C.accentFg },
-    upvoteCountSmall: { fontSize: 11 },
+    badge:            { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    badgeText:        { fontSize: 12, fontWeight: '600', color: C.textSub },
+    upvote:           { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: innerBg(C), borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, minHeight: 36 },
+    upvoteVoted:      { backgroundColor: C.accent },
+    upvoteSmall:      { paddingHorizontal: 12, paddingVertical: 7, minHeight: 32 },
+    upvoteCount:      { fontSize: 13, fontWeight: '700', color: C.textSub },
+    upvoteCountVoted: { color: C.onAccent },
+    upvoteCountSmall: { fontSize: 13 },
   });
 }
 
 function makeSharedCardStyles(C: ColorSet) {
   return StyleSheet.create({
-    authorRow:  { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    avatar:     { width: 28, height: 28, borderRadius: 14, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
-    avatarText: { fontSize: 12, fontWeight: '700', color: C.accentFg },
-    authorName: { fontSize: 11, color: C.textSub, fontWeight: '600', marginBottom: 3 },
-    tagRow:     { flexDirection: 'row', gap: 4, flexWrap: 'wrap' },
-    statsRow:   { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    time:       { fontSize: 10, color: C.textMuted },
-    stat:       { flexDirection: 'row', alignItems: 'center', gap: 3 },
-    statText:   { fontSize: 11, color: C.textMuted },
+    authorRow:  { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    avatar:     { width: 32, height: 32, borderRadius: 16, backgroundColor: innerBg(C), alignItems: 'center', justifyContent: 'center' },
+    avatarText: { fontSize: 13, fontWeight: '700', color: C.accentFg },
+    authorName: { fontSize: 13, color: C.text, fontWeight: '600' },
+    tagLine:    { fontSize: 12, color: C.textSub, marginTop: 1 },
+    statsRow:   { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    time:       { fontSize: 12, color: C.textSub },
+    stat:       { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    statText:   { fontSize: 13, color: C.textSub, fontWeight: '600' },
   });
 }
 
 function makeThreadCardStyles(C: ColorSet) {
   return StyleSheet.create({
-    card:        { backgroundColor: C.card, borderRadius: 16, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: C.border, gap: 8 },
-    pinRow:      { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    pinText:     { fontSize: 10, color: C.yellow, fontWeight: '600' },
-    header:      { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
-    chargerBadge:{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#22c55e18', borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2, borderWidth: 1, borderColor: '#22c55e30', maxWidth: 160 },
-    chargerText: { fontSize: 9, color: '#22c55e', fontWeight: '600' },
-    title:       { fontSize: 14, fontWeight: '700', color: C.text, lineHeight: 20 },
-    preview:     { fontSize: 12, color: C.textMuted, lineHeight: 17 },
-    footer:      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
-    authorCol:   { flex: 1 },
+    card:        { backgroundColor: cardBg(C), borderRadius: 20, padding: 16, marginBottom: 12, gap: 10 },
+    header:      { flexDirection: 'row', gap: 10, flexWrap: 'wrap', alignItems: 'center' },
+    chargerBadge:{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: innerBg(C), borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, maxWidth: 220 },
+    chargerText: { fontSize: 12, color: C.text, fontWeight: '600', flexShrink: 1 },
+    title:       { fontSize: 16, fontWeight: '700', color: C.text, lineHeight: 22 },
+    preview:     { fontSize: 13, color: C.textSub, lineHeight: 19 },
+    footer:      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 2 },
+    authorCol:   { flex: 1, paddingRight: 8 },
   });
 }
 
 function makeReplyCardStyles(C: ColorSet) {
   return StyleSheet.create({
-    card:              { backgroundColor: C.card, borderRadius: 14, padding: 14, marginBottom: 8, borderWidth: 1, borderColor: C.border, gap: 10 },
-    statusBanner:      { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 8, borderWidth: 1, padding: 8, flexWrap: 'wrap' },
-    statusLabel:       { fontSize: 11, fontWeight: '700' },
-    verifyCount:       { fontSize: 11, color: C.textMuted, flex: 1 },
-    verifyBtn:         { backgroundColor: '#22c55e20', borderRadius: 6, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: '#22c55e40' },
-    verifyBtnText:     { fontSize: 11, color: '#22c55e', fontWeight: '700' },
-    verifiedCheck:     { flexDirection: 'row', alignItems: 'center', gap: 3 },
-    verifiedCheckText: { fontSize: 10, color: '#22c55e' },
-    content:           { fontSize: 13, color: C.textSub, lineHeight: 20 },
-    footer:            { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
-    authorName:        { fontSize: 11, color: C.textSub, fontWeight: '600', marginBottom: 2 },
+    card:              { backgroundColor: cardBg(C), borderRadius: 18, padding: 16, marginBottom: 10, gap: 12 },
+    statusBanner:      { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, flexWrap: 'wrap' },
+    statusLabel:       { fontSize: 13, fontWeight: '700' },
+    verifyCount:       { fontSize: 12, flex: 1 },
+    verifyBtn:         { backgroundColor: C.charcoal, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
+    verifyBtnText:     { fontSize: 12, color: '#fff', fontWeight: '700' },
+    verifiedCheck:     { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    verifiedCheckText: { fontSize: 12, fontWeight: '600' },
+    content:           { fontSize: 14, color: C.text, lineHeight: 21 },
+    footer:            { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    authorName:        { fontSize: 13, color: C.text, fontWeight: '600' },
   });
 }
 
@@ -123,21 +133,23 @@ function makeComposeStyles(C: ColorSet) {
     navbar:           { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
     cancelBtn:        { paddingVertical: 6, paddingRight: 8 },
     cancelText:       { fontSize: 16, color: C.text, fontWeight: '400' },
-    postBtn:          { backgroundColor: C.surface, borderRadius: 20, paddingHorizontal: 18, paddingVertical: 8 },
+    postBtn:          { backgroundColor: cardBg(C), borderRadius: 999, paddingHorizontal: 20, paddingVertical: 9 },
     postBtnReady:     { backgroundColor: C.accent },
-    postBtnText:      { fontSize: 14, fontWeight: '700', color: C.textMuted },
+    postBtnText:      { fontSize: 14, fontWeight: '700', color: C.textSub },
     postBtnTextReady: { color: C.onAccent },
     body:             { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 32 },
     composeRow:       { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-    avatar:           { width: 42, height: 42, borderRadius: 21, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+    avatar:           { width: 42, height: 42, borderRadius: 21, backgroundColor: cardBg(C), alignItems: 'center', justifyContent: 'center', marginTop: 2 },
     avatarText:       { fontSize: 16, fontWeight: '700', color: C.accentFg },
     fields:           { flex: 1, gap: 10 },
-    catChip:          { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', backgroundColor: C.surface, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: C.border },
-    catChipText:      { fontSize: 12, fontWeight: '600', color: C.textSub },
-    dropdown:         { backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.border, overflow: 'hidden', marginTop: 2 },
-    dropItem:         { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 11 },
-    dropIcon:         { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-    dropItemText:     { fontSize: 13, fontWeight: '600', color: C.textSub },
+    catChip:          { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: cardBg(C), borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+    catChipText:      { fontSize: 13, fontWeight: '600', color: C.text },
+    dropdown:         { backgroundColor: cardBg(C), borderRadius: 18, overflow: 'hidden', marginTop: 2 },
+    dropItem:         { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
+    dropItemActive:   { backgroundColor: innerBg(C) },
+    dropIcon:         { width: 30, height: 30, borderRadius: 15, backgroundColor: innerBg(C), alignItems: 'center', justifyContent: 'center' },
+    dropItemText:     { fontSize: 14, fontWeight: '600', color: C.textSub },
+    dropItemTextActive: { color: C.text },
     titleInput:       { fontSize: 18, fontWeight: '700', color: C.text, lineHeight: 26, minHeight: 34, paddingTop: 0, paddingBottom: 0 },
     contentInput:     { fontSize: 15, color: C.textSub, lineHeight: 23, minHeight: 120, paddingTop: 0, paddingBottom: 0 },
     imageRow:         { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
@@ -150,72 +162,71 @@ function makeComposeStyles(C: ColorSet) {
     toolbar:          { flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border, paddingHorizontal: 16, paddingVertical: 10, gap: 12 },
     toolbarBtn:       { padding: 4 },
     toolbarDivider:   { flex: 1 },
-    charCount:        { fontSize: 11, color: C.textMuted },
-    imageCount:       { fontSize: 11, color: C.accentFg, fontWeight: '600' },
+    charCount:        { fontSize: 12, color: C.textSub },
+    imageCount:       { fontSize: 12, color: C.text, fontWeight: '600' },
   });
 }
 
 function makeComposerStyles(C: ColorSet) {
   return StyleSheet.create({
-    wrap:               { backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.border, padding: 12, gap: 8 },
+    wrap:               { backgroundColor: C.bg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border, padding: 12, gap: 10 },
     statusToggleRow:    { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-    statusToggle:       { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
-    statusToggleOn:     { backgroundColor: C.yellow + '18', borderColor: C.yellow + '40' },
-    statusToggleText:   { fontSize: 11, color: C.textMuted, fontWeight: '600' },
-    statusToggleTextOn: { color: C.yellow },
+    statusToggle:       { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: cardBg(C) },
+    statusToggleOn:     { backgroundColor: C.accent },
+    statusToggleText:   { fontSize: 13, color: C.textSub, fontWeight: '600' },
+    statusToggleTextOn: { color: C.onAccent },
     statusBtns:         { flexDirection: 'row', gap: 6 },
-    statusBtn:          { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
-    statusBtnText:      { fontSize: 10, color: C.textMuted, fontWeight: '600' },
+    statusBtn:          { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: cardBg(C) },
+    statusBtnText:      { fontSize: 12, color: C.textSub, fontWeight: '600' },
     inputRow:           { flexDirection: 'row', gap: 10, alignItems: 'flex-end' },
-    input:              { flex: 1, backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: C.text, maxHeight: 100 },
-    sendBtn:            { width: 42, height: 42, borderRadius: 12, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
-    sendBtnDisabled:    { backgroundColor: C.surface },
+    input:              { flex: 1, backgroundColor: cardBg(C), borderRadius: 22, paddingHorizontal: 16, paddingVertical: 11, fontSize: 15, color: C.text, maxHeight: 110 },
+    sendBtn:            { width: 44, height: 44, borderRadius: 22, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
+    sendBtnDisabled:    { backgroundColor: cardBg(C) },
   });
 }
 
 function makeDetailStyles(C: ColorSet) {
   return StyleSheet.create({
-    header:            { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: C.bg, borderBottomWidth: 1, borderBottomColor: C.border },
-    backBtn:           { width: 36, height: 36, borderRadius: 10, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
+    header:            { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: C.bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
+    backBtn:           { width: 40, height: 40, borderRadius: 20, backgroundColor: cardBg(C), alignItems: 'center', justifyContent: 'center' },
     headerTitle:       { flex: 1, fontSize: 15, fontWeight: '700', color: C.text },
     loadingWrap:       { flex: 1, alignItems: 'center', justifyContent: 'center' },
     scroll:            { flex: 1, backgroundColor: C.bg },
     content:           { padding: 16 },
-    opCard:            { backgroundColor: C.card, borderRadius: 16, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: C.border, gap: 10 },
-    opMeta:            { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
-    opTitle:           { fontSize: 17, fontWeight: '800', color: C.text, lineHeight: 24 },
-    opContent:         { fontSize: 14, color: C.textSub, lineHeight: 22 },
-    opFooter:          { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 4 },
-    statusSummary:     { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.accent + '10', borderRadius: 8, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: C.accentFg + '20' },
-    statusSummaryText: { fontSize: 12, color: C.accentFg },
-    repliesHeader:     { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-    repliesCount:      { fontSize: 11, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 0.8 },
+    opCard:            { backgroundColor: cardBg(C), borderRadius: 22, padding: 18, marginBottom: 14, gap: 12 },
+    opMeta:            { flexDirection: 'row', gap: 10, flexWrap: 'wrap', alignItems: 'center' },
+    opTitle:           { fontSize: 20, fontWeight: '800', color: C.text, lineHeight: 27 },
+    opContent:         { fontSize: 15, color: C.textSub, lineHeight: 23 },
+    opFooter:          { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 },
+    statusSummary:     { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: cardBg(C), borderRadius: 14, padding: 12, marginBottom: 12 },
+    statusSummaryText: { fontSize: 13, color: C.text, fontWeight: '600' },
+    repliesHeader:     { flexDirection: 'row', alignItems: 'center', marginBottom: 10, marginTop: 4 },
+    repliesCount:      { fontSize: 16, fontWeight: '700', color: C.text },
     noReplies:         { alignItems: 'center', paddingVertical: 32, gap: 10 },
-    noRepliesText:     { fontSize: 13, color: C.textMuted },
+    noRepliesText:     { fontSize: 14, color: C.textSub },
   });
 }
 
 function makeListStyles(C: ColorSet) {
   return StyleSheet.create({
-    filterWrap:  { backgroundColor: C.bg, borderBottomWidth: 1, borderBottomColor: C.card },
+    filterWrap:  { backgroundColor: C.bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
     filterRow:   { paddingHorizontal: 16, paddingVertical: 10, gap: 8, alignItems: 'center' },
     filterFade:  { position: 'absolute', right: 0, top: 0, bottom: 0, width: 48 },
-    chip:        { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 20, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
-    chipText:    { fontSize: 11, color: C.textMuted, fontWeight: '600' },
+    chip:        { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, backgroundColor: cardBg(C) },
+    chipActive:  { backgroundColor: C.text },
+    chipText:    { fontSize: 13, color: C.textSub, fontWeight: '600' },
+    chipTextActive: { color: C.bg },
     loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-    list:        { padding: 14 },
-    statsBar:    { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 12, padding: 12, marginBottom: 14, borderWidth: 1, borderColor: C.border },
-    stat:        { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5, justifyContent: 'center' },
-    statText:    { fontSize: 10, color: C.textMuted, fontWeight: '600' },
-    statDivider: { width: 1, height: 16, backgroundColor: C.border },
-    sectionLabel:{ fontSize: 10, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8, marginTop: 4 },
+    list:        { padding: 16 },
+    countLabel:  { fontSize: 12, color: C.textSub, marginBottom: 12 },
+    sectionLabel:{ fontSize: 15, fontWeight: '700', color: C.text, marginBottom: 10, marginTop: 4 },
     empty:       { alignItems: 'center', paddingVertical: 60, paddingHorizontal: 32, gap: 12 },
-    emptyRing:   { width: 64, height: 64, borderRadius: 32, borderWidth: 1.5, borderColor: C.accent + '55', alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-    emptyTitle:  { fontSize: 17, fontWeight: '800', color: C.text, textAlign: 'center' },
-    emptyHint:   { fontSize: 13, color: C.textMuted, textAlign: 'center', lineHeight: 20 },
-    emptyBtn:    { backgroundColor: C.accent, paddingHorizontal: 22, paddingVertical: 11, borderRadius: 12, marginTop: 4 },
+    emptyRing:   { width: 72, height: 72, borderRadius: 36, backgroundColor: cardBg(C), alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+    emptyTitle:  { fontSize: 18, fontWeight: '800', color: C.text, textAlign: 'center' },
+    emptyHint:   { fontSize: 14, color: C.textSub, textAlign: 'center', lineHeight: 21 },
+    emptyBtn:    { backgroundColor: C.accent, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 999, marginTop: 4 },
     emptyBtnTxt: { fontSize: 14, fontWeight: '700', color: C.onAccent },
-    fab:         { position: 'absolute', bottom: 16, right: 20, width: 58, height: 58, borderRadius: 29, backgroundColor: C.charcoal, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.35, shadowRadius: 10, elevation: 10 },
+    fab:         { position: 'absolute', bottom: 16, right: 20, width: 58, height: 58, borderRadius: 29, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 10, elevation: 10 },
   });
 }
 
@@ -226,19 +237,9 @@ function CategoryBadge({ category }: { category: ForumCategory }) {
   const atom = React.useMemo(() => makeAtomStyles(C), [C]);
   const meta = CATEGORIES.find((c) => c.key === category)!;
   return (
-    <View style={[atom.badge, { backgroundColor: meta.color + '20', borderColor: meta.color + '40' }]}>
-      <MaterialCommunityIcons name={meta.icon as any} size={9} color={meta.color} />
-      <Text style={[atom.badgeText, { color: meta.color }]}>{meta.label}</Text>
-    </View>
-  );
-}
-
-function ReputationTag({ label }: { label: string }) {
-  const C = useThemeColors();
-  const atom = React.useMemo(() => makeAtomStyles(C), [C]);
-  return (
-    <View style={atom.repTag}>
-      <Text style={atom.repTagText}>{label}</Text>
+    <View style={atom.badge}>
+      <MaterialCommunityIcons name={meta.icon as any} size={14} color={C.textSub} />
+      <Text style={atom.badgeText}>{meta.label}</Text>
     </View>
   );
 }
@@ -247,8 +248,15 @@ function UpvoteButton({ count, voted, onPress, small }: { count: number; voted: 
   const C = useThemeColors();
   const atom = React.useMemo(() => makeAtomStyles(C), [C]);
   return (
-    <TouchableOpacity style={[atom.upvote, voted && atom.upvoteVoted, small && atom.upvoteSmall]} onPress={onPress} activeOpacity={0.75}>
-      <MaterialCommunityIcons name="arrow-up" size={small ? 12 : 14} color={voted ? C.accentFg : C.textMuted} />
+    <TouchableOpacity
+      style={[atom.upvote, voted && atom.upvoteVoted, small && atom.upvoteSmall]}
+      onPress={onPress}
+      activeOpacity={0.75}
+      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+      accessibilityRole="button"
+      accessibilityLabel={voted ? `Remove upvote, ${count} upvotes` : `Upvote, ${count} upvotes`}
+    >
+      <MaterialCommunityIcons name="arrow-up" size={small ? 14 : 16} color={voted ? C.onAccent : C.textSub} />
       <Text style={[atom.upvoteCount, voted && atom.upvoteCountVoted, small && atom.upvoteCountSmall]}>{count}</Text>
     </TouchableOpacity>
   );
@@ -263,19 +271,14 @@ function ThreadCard({ thread, userId, onPress, onUpvote }: {
   const tc = React.useMemo(() => makeThreadCardStyles(C), [C]);
   const sh = React.useMemo(() => makeSharedCardStyles(C), [C]);
   const voted = thread.upvotedBy.includes(userId);
+  const tags = thread.reputationTags.slice(0, 2).join(' · ');
   return (
     <TouchableOpacity style={tc.card} onPress={onPress} activeOpacity={0.85}>
-      {thread.isPinned && (
-        <View style={tc.pinRow}>
-          <MaterialCommunityIcons name="bookmark" size={10} color={C.yellow} />
-          <Text style={tc.pinText}>Pinned</Text>
-        </View>
-      )}
       <View style={tc.header}>
         <CategoryBadge category={thread.category} />
         {thread.chargerName && (
           <View style={tc.chargerBadge}>
-            <MaterialCommunityIcons name="lightning-bolt" size={9} color="#22c55e" />
+            <MaterialCommunityIcons name="lightning-bolt" size={12} color={C.accentFg} />
             <Text style={tc.chargerText} numberOfLines={1}>{thread.chargerName}</Text>
           </View>
         )}
@@ -288,20 +291,17 @@ function ThreadCard({ thread, userId, onPress, onUpvote }: {
             <View style={sh.avatar}>
               <Text style={sh.avatarText}>{thread.authorName[0]}</Text>
             </View>
-            <View>
-              <Text style={sh.authorName}>{thread.authorName}</Text>
-              <View style={sh.tagRow}>
-                {thread.reputationTags.slice(0, 2).map((t) => <ReputationTag key={t} label={t} />)}
-              </View>
+            <View style={{ flex: 1 }}>
+              <Text style={sh.authorName} numberOfLines={1}>{thread.authorName} <Text style={sh.time}>· {timeAgo(thread.createdAt)}</Text></Text>
+              {tags ? <Text style={sh.tagLine} numberOfLines={1}>{tags}</Text> : null}
             </View>
           </View>
         </View>
         <View style={sh.statsRow}>
           <View style={sh.stat}>
-            <MaterialCommunityIcons name="message" size={11} color={C.textMuted} />
+            <MaterialCommunityIcons name="message-outline" size={15} color={C.textSub} />
             <Text style={sh.statText}>{thread.replyCount}</Text>
           </View>
-          <Text style={sh.time}>{timeAgo(thread.createdAt)}</Text>
           <UpvoteButton count={thread.upvotes} voted={voted} onPress={onUpvote} small />
         </View>
       </View>
@@ -320,44 +320,41 @@ function ReplyCard({ reply, userId, onUpvote, onVerify }: {
   const voted    = reply.upvotedBy.includes(userId);
   const verified = reply.verifiedBy.includes(userId);
   const statusMeta = reply.statusValue ? STATUS_META[reply.statusValue] : null;
+  const tone = statusMeta ? statusTone(C, statusMeta.tone) : null;
+  const tags = reply.reputationTags.slice(0, 1).join(' · ');
 
   return (
     <View style={rc.card}>
-      {reply.isStatusReport && statusMeta && (
-        <View style={[rc.statusBanner, { backgroundColor: statusMeta.color + '18', borderColor: statusMeta.color + '40' }]}>
-          <MaterialCommunityIcons name={statusMeta.icon as any} size={13} color={statusMeta.color} />
-          <Text style={[rc.statusLabel, { color: statusMeta.color }]}>{statusMeta.label}</Text>
-          <Text style={rc.verifyCount}>· {reply.verifiedBy.length} confirmed</Text>
+      {reply.isStatusReport && statusMeta && tone && (
+        <View style={[rc.statusBanner, { backgroundColor: tone.bg }]}>
+          <MaterialCommunityIcons name={statusMeta.icon as any} size={16} color={tone.icon} />
+          <Text style={[rc.statusLabel, { color: tone.fg }]}>{statusMeta.label}</Text>
+          <Text style={[rc.verifyCount, { color: tone.fg, opacity: 0.75 }]}>· {reply.verifiedBy.length} confirmed</Text>
           {!verified && (
-            <TouchableOpacity style={rc.verifyBtn} onPress={onVerify} activeOpacity={0.8}>
+            <TouchableOpacity style={rc.verifyBtn} onPress={onVerify} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Confirm this status report">
               <Text style={rc.verifyBtnText}>Confirm</Text>
             </TouchableOpacity>
           )}
           {verified && (
             <View style={rc.verifiedCheck}>
-              <MaterialCommunityIcons name="check" size={10} color="#22c55e" />
-              <Text style={rc.verifiedCheckText}>You confirmed</Text>
+              <MaterialCommunityIcons name="check" size={14} color={tone.fg} />
+              <Text style={[rc.verifiedCheckText, { color: tone.fg }]}>You confirmed</Text>
             </View>
           )}
         </View>
       )}
       <Text style={rc.content}>{reply.content}</Text>
       <View style={rc.footer}>
-        <View style={sh.authorRow}>
-          <View style={[sh.avatar, { width: 24, height: 24, borderRadius: 12 }]}>
-            <Text style={[sh.avatarText, { fontSize: 10 }]}>{reply.authorName[0]}</Text>
+        <View style={[sh.authorRow, { flex: 1 }]}>
+          <View style={[sh.avatar, { width: 28, height: 28, borderRadius: 14 }]}>
+            <Text style={[sh.avatarText, { fontSize: 12 }]}>{reply.authorName[0]}</Text>
           </View>
-          <View>
-            <Text style={rc.authorName}>{reply.authorName}</Text>
-            <View style={sh.tagRow}>
-              {reply.reputationTags.slice(0, 1).map((t) => <ReputationTag key={t} label={t} />)}
-            </View>
+          <View style={{ flex: 1 }}>
+            <Text style={rc.authorName} numberOfLines={1}>{reply.authorName} <Text style={sh.time}>· {timeAgo(reply.createdAt)}</Text></Text>
+            {tags ? <Text style={sh.tagLine} numberOfLines={1}>{tags}</Text> : null}
           </View>
         </View>
-        <View style={sh.statsRow}>
-          <Text style={sh.time}>{timeAgo(reply.createdAt)}</Text>
-          <UpvoteButton count={reply.upvotes} voted={voted} onPress={onUpvote} small />
-        </View>
+        <UpvoteButton count={reply.upvotes} voted={voted} onPress={onUpvote} small />
       </View>
     </View>
   );
@@ -399,7 +396,7 @@ function ComposeScreen({ onClose, onSubmit }: {
     return () => { willShow.remove(); willHide.remove(); };
   }, []);
 
-  const categories = CATEGORIES.filter((c) => c.key !== 'all') as { key: ForumCategory; label: string; icon: string; color: string }[];
+  const categories = CATEGORIES.filter((c) => c.key !== 'all') as { key: ForumCategory; label: string; icon: string }[];
   const activeCat  = categories.find((c) => c.key === category)!;
   const canPost    = title.trim().length > 0 && content.trim().length > 0;
   const mediaCount = media.length;
@@ -479,7 +476,7 @@ function ComposeScreen({ onClose, onSubmit }: {
           activeOpacity={0.8}
         >
           {posting
-            ? <ActivityIndicator size="small" color="#fff" style={{ width: 46 }} />
+            ? <ActivityIndicator size="small" color={C.onAccent} style={{ width: 46 }} />
             : <Text style={[cs.postBtnText, canPost && cs.postBtnTextReady]}>Post</Text>
           }
         </TouchableOpacity>
@@ -499,13 +496,13 @@ function ComposeScreen({ onClose, onSubmit }: {
 
             <View style={cs.fields}>
               <TouchableOpacity
-                style={[cs.catChip, { borderColor: C.accent + '50' }]}
+                style={cs.catChip}
                 onPress={() => setDropOpen((v) => !v)}
                 activeOpacity={0.8}
               >
-                <MaterialCommunityIcons name={activeCat.icon as any} size={11} color={C.accent} />
-                <Text style={[cs.catChipText, { color: C.accent }]}>{activeCat.label}</Text>
-                <MaterialCommunityIcons name={dropOpen ? 'chevron-up' : 'chevron-down'} size={11} color={C.accent} />
+                <MaterialCommunityIcons name={activeCat.icon as any} size={15} color={C.textSub} />
+                <Text style={cs.catChipText}>{activeCat.label}</Text>
+                <MaterialCommunityIcons name={dropOpen ? 'chevron-up' : 'chevron-down'} size={15} color={C.textSub} />
               </TouchableOpacity>
 
               {dropOpen && (
@@ -513,15 +510,15 @@ function ComposeScreen({ onClose, onSubmit }: {
                   {categories.map((c) => (
                     <TouchableOpacity
                       key={c.key}
-                      style={[cs.dropItem, category === c.key && { backgroundColor: c.color + '15' }]}
+                      style={[cs.dropItem, category === c.key && cs.dropItemActive]}
                       onPress={() => { setCategory(c.key); setDropOpen(false); }}
                       activeOpacity={0.75}
                     >
-                      <View style={[cs.dropIcon, { backgroundColor: c.color + '20' }]}>
-                        <MaterialCommunityIcons name={c.icon as any} size={13} color={c.color} />
+                      <View style={cs.dropIcon}>
+                        <MaterialCommunityIcons name={c.icon as any} size={16} color={C.textSub} />
                       </View>
-                      <Text style={[cs.dropItemText, category === c.key && { color: c.color }]}>{c.label}</Text>
-                      {category === c.key && <MaterialCommunityIcons name="check" size={13} color={c.color} style={{ marginLeft: 'auto' }} />}
+                      <Text style={[cs.dropItemText, category === c.key && cs.dropItemTextActive]}>{c.label}</Text>
+                      {category === c.key && <MaterialCommunityIcons name="check" size={16} color={C.accentFg} style={{ marginLeft: 'auto' }} />}
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -630,7 +627,7 @@ function ReplyComposer({ onSubmit, hasCharger }: { onSubmit: (text: string, isSt
             style={[comp.statusToggle, isStatus && comp.statusToggleOn]}
             onPress={() => setIsStatus((v) => !v)}
           >
-            <MaterialCommunityIcons name="lightning-bolt" size={11} color={isStatus ? C.yellow : C.textMuted} />
+            <MaterialCommunityIcons name="lightning-bolt" size={14} color={isStatus ? C.onAccent : C.textSub} />
             <Text style={[comp.statusToggleText, isStatus && comp.statusToggleTextOn]}>
               Status report
             </Text>
@@ -639,13 +636,14 @@ function ReplyComposer({ onSubmit, hasCharger }: { onSubmit: (text: string, isSt
             <View style={comp.statusBtns}>
               {(['operational', 'degraded', 'offline'] as const).map((s) => {
                 const m = STATUS_META[s];
+                const t = statusTone(C, m.tone);
                 return (
                   <TouchableOpacity
                     key={s}
-                    style={[comp.statusBtn, statusVal === s && { backgroundColor: m.color + '20', borderColor: m.color }]}
+                    style={[comp.statusBtn, statusVal === s && { backgroundColor: t.bg }]}
                     onPress={() => setStatusVal(s)}
                   >
-                    <Text style={[comp.statusBtnText, statusVal === s && { color: m.color }]}>{m.label}</Text>
+                    <Text style={[comp.statusBtnText, statusVal === s && { color: t.fg }]}>{m.label}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -678,7 +676,7 @@ function ReplyComposer({ onSubmit, hasCharger }: { onSubmit: (text: string, isSt
           }}
           activeOpacity={0.8}
         >
-          <MaterialCommunityIcons name="send" size={16} color="#fff" />
+          <MaterialCommunityIcons name="send" size={18} color={(posting || !text.trim()) ? C.textSub : C.onAccent} />
         </TouchableOpacity>
       </View>
     </View>
@@ -779,7 +777,7 @@ function ThreadDetailView({ threadId, userId, authorName, reputationTags, vehicl
     <View style={StyleSheet.absoluteFill}>
       <View style={dv.header}>
         <TouchableOpacity style={dv.backBtn} onPress={onBack}>
-          <MaterialCommunityIcons name="arrow-left" size={18} color={C.text} />
+          <MaterialCommunityIcons name="arrow-left" size={20} color={C.text} />
         </TouchableOpacity>
         <Text style={dv.headerTitle} numberOfLines={1}>{thread?.title ?? ''}</Text>
         {thread && (
@@ -807,8 +805,8 @@ function ThreadDetailView({ threadId, userId, authorName, reputationTags, vehicl
                 <View style={dv.opMeta}>
                   <CategoryBadge category={thread.category} />
                   {thread.chargerName && (
-                    <View style={[tc.chargerBadge, { maxWidth: 200 }]}>
-                      <MaterialCommunityIcons name="lightning-bolt" size={9} color="#22c55e" />
+                    <View style={[tc.chargerBadge, { maxWidth: 260 }]}>
+                      <MaterialCommunityIcons name="lightning-bolt" size={12} color={C.accentFg} />
                       <Text style={tc.chargerText}>{thread.chargerName}</Text>
                     </View>
                   )}
@@ -822,9 +820,7 @@ function ThreadDetailView({ threadId, userId, authorName, reputationTags, vehicl
                     </View>
                     <View>
                       <Text style={sh.authorName}>{thread.authorName}</Text>
-                      <View style={sh.tagRow}>
-                        {thread.reputationTags.map((t) => <ReputationTag key={t} label={t} />)}
-                      </View>
+                      {thread.reputationTags.length > 0 && <Text style={sh.tagLine}>{thread.reputationTags.join(' · ')}</Text>}
                     </View>
                   </View>
                   <Text style={sh.time}>{timeAgo(thread.createdAt)}</Text>
@@ -833,7 +829,7 @@ function ThreadDetailView({ threadId, userId, authorName, reputationTags, vehicl
 
               {thread.category === 'local_updates' && replies.some((r) => r.isStatusReport) && (
                 <View style={dv.statusSummary}>
-                  <MaterialCommunityIcons name="lightning-bolt" size={12} color={C.accentFg} />
+                  <MaterialCommunityIcons name="lightning-bolt" size={16} color={C.accentFg} />
                   <Text style={dv.statusSummaryText}>
                     {replies.filter((r) => r.isStatusReport).length} community status report{replies.filter((r) => r.isStatusReport).length !== 1 ? 's' : ''} below
                   </Text>
@@ -845,7 +841,7 @@ function ThreadDetailView({ threadId, userId, authorName, reputationTags, vehicl
               </View>
               {replies.length === 0 && (
                 <View style={dv.noReplies}>
-                  <MaterialCommunityIcons name="forum" size={28} color={C.border} />
+                  <MaterialCommunityIcons name="forum-outline" size={28} color={C.textSub} />
                   <Text style={dv.noRepliesText}>No replies yet — be the first</Text>
                 </View>
               )}
@@ -975,19 +971,19 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
             return (
               <TouchableOpacity
                 key={c.key}
-                style={[lv.chip, active && { backgroundColor: c.color + '20', borderColor: c.color }]}
+                style={[lv.chip, active && lv.chipActive]}
                 onPress={() => setActiveCategory(c.key as any)}
                 activeOpacity={0.8}
               >
-                <MaterialCommunityIcons name={c.icon as any} size={11} color={active ? c.color : C.textMuted} />
-                <Text style={[lv.chipText, active && { color: c.color }]}>{c.label}</Text>
+                <MaterialCommunityIcons name={c.icon as any} size={15} color={active ? C.bg : C.textSub} />
+                <Text style={[lv.chipText, active && lv.chipTextActive]}>{c.label}</Text>
               </TouchableOpacity>
             );
           })}
         </ScrollView>
         {!filterAtEnd && (
           <LinearGradient
-            colors={['transparent', C.bg]}
+            colors={[C.bg + '00', C.bg]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={lv.filterFade}
@@ -1000,8 +996,8 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
         <View style={lv.loadingWrap}><ActivityIndicator color={C.accentFg} /></View>
       ) : loadError ? (
         <View style={lv.loadingWrap}>
-          <MaterialCommunityIcons name="wifi-off" size={28} color={C.textMuted} />
-          <Text style={{ color: C.textMuted, marginTop: 10 }}>Failed to load threads</Text>
+          <MaterialCommunityIcons name="wifi-off" size={28} color={C.textSub} />
+          <Text style={{ color: C.textSub, marginTop: 10 }}>Failed to load threads</Text>
           <TouchableOpacity onPress={load} style={{ marginTop: 12 }}>
             <Text style={{ color: C.accentFg, fontWeight: '600' }}>Retry</Text>
           </TouchableOpacity>
@@ -1013,17 +1009,11 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={C.accentFg} />}
         >
-          <View style={lv.statsBar}>
-            <View style={lv.stat}><MaterialCommunityIcons name="account-group" size={12} color={C.accentFg} /><Text style={lv.statText}>{threads.length} threads</Text></View>
-            <View style={lv.statDivider} />
-            <View style={lv.stat}><MaterialCommunityIcons name="lightning-bolt" size={12} color="#22c55e" /><Text style={lv.statText}>Malaysian EV Community</Text></View>
-            <View style={lv.statDivider} />
-            <View style={lv.stat}><MaterialCommunityIcons name="shield" size={12} color="#a78bfa" /><Text style={lv.statText}>Crowd-verified</Text></View>
-          </View>
+          <Text style={lv.countLabel}>{threads.length} {threads.length === 1 ? 'thread' : 'threads'}</Text>
 
           {pinned.length > 0 && (
             <>
-              <Text style={lv.sectionLabel}>📌 Pinned</Text>
+              <Text style={lv.sectionLabel}>Pinned</Text>
               {pinned.map((t) => (
                 <ThreadCard key={t.id} thread={t} userId={userId} onPress={() => onSelectThread(t.id)} onUpvote={() => handleUpvote(t.id)} />
               ))}
@@ -1047,7 +1037,7 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
                   : `No threads in this category yet. Open the discussion.`}
               </Text>
               <TouchableOpacity style={lv.emptyBtn} onPress={openCompose} activeOpacity={0.8}>
-                <Text style={lv.emptyBtnTxt}>+ New Thread</Text>
+                <Text style={lv.emptyBtnTxt}>New thread</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -1061,7 +1051,7 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
           onPress={openCompose}
           activeOpacity={0.85}
         >
-          <MaterialCommunityIcons name="pencil" size={22} color={C.accent} />
+          <MaterialCommunityIcons name="pencil" size={22} color={C.onAccent} />
         </TouchableOpacity>
       )}
 
@@ -1254,7 +1244,7 @@ function makeNewsStyles(C: ReturnType<typeof useThemeColors>) {
     viewAllBtn:   { flexDirection: 'row', alignItems: 'center', gap: S.xs },
     viewAllTxt:   { ...T.label, color: C.accentFg },
 
-    card:         { backgroundColor: C.card, borderRadius: R.xl, borderWidth: 1, borderColor: C.border, overflow: 'hidden', marginBottom: S.md },
+    card:         { backgroundColor: cardBg(C), borderRadius: R.xl, overflow: 'hidden', marginBottom: S.md },
     cardThumb:    { height: 160, backgroundColor: C.surface, position: 'relative' },
     cardThumbFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     sourcePill:   { position: 'absolute', bottom: S.sm, left: S.sm, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: R.full, paddingHorizontal: S.sm, paddingVertical: 3, maxWidth: '70%' },
@@ -1262,7 +1252,7 @@ function makeNewsStyles(C: ReturnType<typeof useThemeColors>) {
     cardBody:     { padding: S.md, gap: S.sm },
     cardTitle:    { ...T.bodySm, fontFamily: FontFamily.poppinsMedium, color: C.text, lineHeight: 20 },
     cardMeta:     { flexDirection: 'row', alignItems: 'center', gap: S.xs },
-    cardMetaTxt:  { ...T.caption, color: C.textMuted },
+    cardMetaTxt:  { ...T.caption, color: C.textSub },
 
     empty:        { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 80, gap: S.md },
     emptyTitle:   { ...T.titleSm, color: C.textSub },
