@@ -38,18 +38,19 @@ type MCIName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 function makeSettingsStyles(C: ColorSet) {
   return StyleSheet.create({
     group:   { backgroundColor: innerBg(C), borderRadius: 16, overflow: 'hidden' },
-    row:     { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 54, paddingHorizontal: 16 },
-    label:   { flex: 1, ...T.bodyLg, color: C.text },
+    row:     { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 54, paddingVertical: 10, paddingHorizontal: 16 },
+    label:   { ...T.bodyLg, color: C.text },
+    sub:     { ...T.bodySm, color: C.textSub, marginTop: 1 },
     divider: { height: StyleSheet.hairlineWidth, backgroundColor: C.border, marginLeft: 50 },
   });
 }
 
-function SettingsGroup({ children }: { children: React.ReactNode }) {
+function SettingsGroup({ children, onPage }: { children: React.ReactNode; onPage?: boolean }) {
   const C = useThemeColors();
   const st = React.useMemo(() => makeSettingsStyles(C), [C]);
   const rows = React.Children.toArray(children);
   return (
-    <View style={st.group}>
+    <View style={[st.group, onPage && { backgroundColor: cardBg(C) }]}>
       {rows.map((row, i) => (
         <React.Fragment key={i}>
           {i > 0 && <View style={st.divider} />}
@@ -60,8 +61,8 @@ function SettingsGroup({ children }: { children: React.ReactNode }) {
   );
 }
 
-function SettingsRow({ icon, label, onPress, trailing, danger, busy }: {
-  icon: MCIName; label: string; onPress?: () => void;
+function SettingsRow({ icon, label, sub, onPress, trailing, danger, busy }: {
+  icon: MCIName; label: string; sub?: string; onPress?: () => void;
   trailing?: React.ReactNode; danger?: boolean; busy?: boolean;
 }) {
   const C = useThemeColors();
@@ -69,9 +70,12 @@ function SettingsRow({ icon, label, onPress, trailing, danger, busy }: {
   const body = (
     <>
       {busy
-        ? <ActivityIndicator size="small" color={C.red} />
+        ? <ActivityIndicator size="small" color={danger ? C.red : C.textSub} />
         : <MaterialCommunityIcons name={icon} size={20} color={danger ? C.red : C.textSub} />}
-      <Text style={[st.label, danger && { color: C.red }]}>{label}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={[st.label, danger && { color: C.red }]}>{label}</Text>
+        {sub ? <Text style={st.sub}>{sub}</Text> : null}
+      </View>
       {trailing ?? (onPress && !danger
         ? <MaterialCommunityIcons name="chevron-right" size={20} color={C.textMuted} />
         : null)}
@@ -1196,36 +1200,35 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
       {/* Edit Profile modal */}
       <Modal visible={editProfileVisible} animationType="slide" transparent={false} onRequestClose={() => setEditProfileVisible(false)}>
         <View style={{ flex: 1, backgroundColor: C.bg }}>
-          {/* Header — paddingTop from insets.top so it clears notch/Dynamic Island on every device */}
-          <View style={{ paddingTop: insets.top, borderBottomWidth: 1, borderBottomColor: C.border }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 8 }}>
-              <TouchableOpacity
-                onPress={() => setEditProfileVisible(false)}
-                style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10 }}
-                activeOpacity={0.7}
-              >
-                <MaterialCommunityIcons name="arrow-left" size={22} color={C.text} />
-              </TouchableOpacity>
-              <Text style={{ ...T.labelLg, color: C.text }}>Edit Profile</Text>
-            </View>
+          {/* Header: paddingTop from insets.top so it clears the notch / Dynamic Island on every device */}
+          <View style={{ paddingTop: insets.top, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 8 }}>
+            <TouchableOpacity
+              onPress={() => setEditProfileVisible(false)}
+              style={[s.sheetClose, { backgroundColor: cardBg(C) }]}
+              activeOpacity={0.7}
+              accessibilityLabel="Back"
+            >
+              <MaterialCommunityIcons name="arrow-left" size={20} color={C.text} />
+            </TouchableOpacity>
+            <Text style={{ ...T.titleLg, color: C.text }}>Edit profile</Text>
           </View>
           <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-            <ScrollView contentContainerStyle={{ padding: 20, gap: 20 }} keyboardShouldPersistTaps="handled">
+            <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 24, gap: 16 }} keyboardShouldPersistTaps="handled">
 
               {/* Avatar */}
-              <View style={{ alignItems: 'center', paddingVertical: 8 }}>
-                <View style={[s.avatar, { width: 72, height: 72, borderRadius: 36 }]}>
-                  <Text style={[s.avatarText, { fontSize: 26 }]}>{initials}</Text>
+              <View style={{ alignItems: 'center', paddingVertical: 8, gap: 10 }}>
+                <View style={[s.avatar, { width: 80, height: 80, borderRadius: 40 }]}>
+                  <Text style={[s.avatarText, { fontSize: 28 }]}>{initials}</Text>
                 </View>
-                <Text style={{ ...T.label, color: C.textMuted, marginTop: 8 }}>{profile?.email}</Text>
+                <Text style={{ ...T.bodySm, color: C.textSub }}>{profile?.email}</Text>
               </View>
 
-              {/* Name & Email fields */}
-              <View style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.border, overflow: 'hidden' }}>
-                <View style={{ padding: 16, gap: 4 }}>
-                  <Text style={{ fontSize: 11, fontWeight: '600', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 0.5 }}>Display Name</Text>
+              {/* Name and email */}
+              <View style={{ backgroundColor: cardBg(C), borderRadius: 16, overflow: 'hidden' }}>
+                <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 2 }}>
+                  <Text style={{ ...T.label, color: C.textSub }}>Display name</Text>
                   <TextInput
-                    style={{ fontSize: 15, color: C.text, paddingVertical: 4 }}
+                    style={{ ...T.bodyLg, color: C.text, paddingVertical: 6 }}
                     value={editName}
                     onChangeText={setEditName}
                     placeholder="Your name"
@@ -1233,11 +1236,11 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
                     autoCapitalize="words"
                   />
                 </View>
-                <View style={{ height: 1, backgroundColor: C.border }} />
-                <View style={{ padding: 16, gap: 4 }}>
-                  <Text style={{ fontSize: 11, fontWeight: '600', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 0.5 }}>Email Address</Text>
+                <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: C.border, marginLeft: 16 }} />
+                <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 2 }}>
+                  <Text style={{ ...T.label, color: C.textSub }}>Email address</Text>
                   <TextInput
-                    style={{ fontSize: 15, color: C.text, paddingVertical: 4 }}
+                    style={{ ...T.bodyLg, color: C.text, paddingVertical: 6 }}
                     value={editEmail}
                     onChangeText={setEditEmail}
                     placeholder="your@email.com"
@@ -1249,16 +1252,21 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
                 </View>
               </View>
 
-              {/* Status message */}
+              {/* Status message: icon carries the meaning, text stays readable on both themes */}
               {editMsg && (
-                <View style={{ backgroundColor: editMsg.type === 'ok' ? C.accentMuted : C.red + '18', borderRadius: 10, padding: 12, borderWidth: 1, borderColor: editMsg.type === 'ok' ? C.accentFg + '30' : C.red + '30' }}>
-                  <Text style={{ fontSize: 13, color: editMsg.type === 'ok' ? C.accentFg : C.red }}>{editMsg.text}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, backgroundColor: editMsg.type === 'ok' ? C.accentDim : C.red + '18', borderRadius: 14, padding: 14 }}>
+                  <MaterialCommunityIcons
+                    name={editMsg.type === 'ok' ? 'check-circle' : 'alert-circle'}
+                    size={20}
+                    color={editMsg.type === 'ok' ? C.accentFg : C.red}
+                  />
+                  <Text style={{ ...T.bodyMd, color: C.text, flex: 1 }}>{editMsg.text}</Text>
                 </View>
               )}
 
               {/* Save button */}
               <TouchableOpacity
-                style={[{ backgroundColor: C.accent, borderRadius: 14, height: 50, alignItems: 'center', justifyContent: 'center' }, editSaving && { opacity: 0.6 }]}
+                style={[{ backgroundColor: C.accent, borderRadius: 16, height: 52, alignItems: 'center', justifyContent: 'center' }, editSaving && { opacity: 0.6 }]}
                 onPress={async () => {
                   if (!profile) return;
                   const trimName  = editName.trim();
@@ -1289,14 +1297,18 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
               >
                 {editSaving
                   ? <ActivityIndicator color={C.onAccent} />
-                  : <Text style={{ fontSize: 15, fontWeight: '700', color: C.onAccent }}>Save Changes</Text>}
+                  : <Text style={{ ...T.titleSm, color: C.onAccent }}>Save changes</Text>}
               </TouchableOpacity>
 
-              {/* Reset Password */}
-              <View style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.border }}>
-                <TouchableOpacity
-                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, opacity: pwResetLoading ? 0.6 : 1 }}
-                  onPress={async () => {
+              {/* Reset password */}
+              <SettingsGroup onPage>
+                <SettingsRow
+                  icon="lock-reset"
+                  label={pwResetSent ? 'Reset email sent' : 'Reset password'}
+                  sub={pwResetSent ? 'Check your inbox for the link' : 'Send a password reset link to your email'}
+                  busy={pwResetLoading}
+                  trailing={pwResetSent ? <MaterialCommunityIcons name="check-circle" size={20} color={C.accentFg} /> : undefined}
+                  onPress={pwResetSent || pwResetLoading ? undefined : async () => {
                     if (!profile?.email) return;
                     setPwResetLoading(true);
                     try {
@@ -1308,24 +1320,8 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
                       setPwResetLoading(false);
                     }
                   }}
-                  activeOpacity={0.7}
-                  disabled={pwResetSent || pwResetLoading}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <MaterialCommunityIcons name="lock-reset" size={20} color={pwResetSent ? C.textMuted : C.textSub} />
-                    <View>
-                      <Text style={{ fontSize: 15, fontWeight: '600', color: pwResetSent ? C.textMuted : C.text }}>
-                        {pwResetSent ? 'Reset email sent' : 'Reset Password'}
-                      </Text>
-                      <Text style={{ fontSize: 12, color: C.textMuted, marginTop: 1 }}>
-                        {pwResetSent ? 'Check your inbox for the link' : 'Send a password reset link to your email'}
-                      </Text>
-                    </View>
-                  </View>
-                  {!pwResetSent && <MaterialCommunityIcons name="chevron-right" size={18} color={C.textMuted} />}
-                  {pwResetSent && <MaterialCommunityIcons name="check-circle" size={18} color={C.accentFg} />}
-                </TouchableOpacity>
-              </View>
+                />
+              </SettingsGroup>
 
             </ScrollView>
           </KeyboardAvoidingView>
