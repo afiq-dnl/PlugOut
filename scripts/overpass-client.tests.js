@@ -10,7 +10,7 @@
  */
 const assert = require('assert');
 const path = require('path');
-const { createOverpassClient, gridKey } = require(path.join(process.argv[2], 'overpassClient.js'));
+const { createOverpassClient, gridKey } = require(process.argv[2]);
 
 function mkRes(status, body, headers = {}) {
   return { ok: status >= 200 && status < 300, status, headers: { get: k => headers[k.toLowerCase()] ?? null }, json: async () => body };
