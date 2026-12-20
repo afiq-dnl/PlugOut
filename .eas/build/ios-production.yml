@@ -14,6 +14,7 @@ build:
         working_directory: ./ios
         command: export PATH="/Users/expo/.gems/arm64/bin:/opt/homebrew/bin:$PATH" && pod install
     - eas/configure_ios_credentials
+    - eas/configure_ios_version
     - eas/configure_eas_update
     - eas/generate_gymfile_from_template:
         inputs:
