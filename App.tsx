@@ -35,8 +35,13 @@ function Inner() {
   );
 }
 
+function FontGate() {
+  const C = useThemeColors();
+  return <View style={{ flex: 1, backgroundColor: C.bg }} />;
+}
+
 export default Sentry.wrap(function App() {
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Poppins_300Light,
     Poppins_500Medium,
     Poppins_600SemiBold,
@@ -44,7 +49,10 @@ export default Sentry.wrap(function App() {
     Inter_400Regular,
   });
 
-  // Render app even before fonts load — system fonts fill in, then swap
+  // Wait for the fonts. Text measured with the system font keeps that width after the swap,
+  // which cut the ends off labels ("Get starte"). A font error must not block the app.
+  if (!fontsLoaded && !fontError) return <FontGate />;
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>

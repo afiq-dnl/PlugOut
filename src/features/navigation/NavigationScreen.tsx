@@ -32,6 +32,7 @@ import {
   getRecentDestinations,
 } from '../../core/services/recentDestinations';
 import { kwhToPct } from '../../core/utils/evBatteryCapacity';
+import { confirmDistance } from '../../core/utils/confirmDistance';
 import { DARK } from '../../theme/themes';
 import type { ColorSet } from '../../theme/themes';
 
@@ -893,6 +894,12 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     }
     const cost = parseFloat(sessionCostText);
     const dist = parseFloat(sessionDistText);
+    confirmDistance(kwh, isNaN(dist) || dist <= 0 ? undefined : dist, vehicle?.efficiencyKwhPer100km,
+      (km) => saveSession(kwh, isNaN(cost) ? undefined : cost, km));
+  }
+
+  function saveSession(kwh: number, cost?: number, distanceKm?: number) {
+    if (!activeChargerSession) return;
     addChargingSession({
       id:            uuidv4(),
       chargerId:     activeChargerSession.chargerId,
@@ -900,9 +907,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       startTime:     activeChargerSession.startTime,
       endTime:       new Date().toISOString(),
       kwhAdded:      kwh,
-      cost:          isNaN(cost) || sessionCostText === '' ? undefined : cost,
+      cost,
       connectorType: sessionConnector,
-      distanceKm:    isNaN(dist) || sessionDistText === '' ? undefined : dist,
+      distanceKm,
     });
     // Auto-compute battery % from kWh using vehicle capacity lookup
     if (vehicle && kwh > 0) {
@@ -1728,13 +1735,13 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
 
             {/* Distance */}
             <Text style={[s.endModalLabel, { color: C.textSub }]}>
-              km Driven <Text style={{ opacity: 0.5, fontWeight: '400' }}>(optional · used for efficiency stats)</Text>
+              km since last charge <Text style={{ opacity: 0.5, fontWeight: '400' }}>(optional)</Text>
             </Text>
             <View style={[s.endModalRow, { backgroundColor: innerBg(C) }]}>
               <MaterialCommunityIcons name="road-variant" size={15} color={C.textSub} />
               <TextInput
                 style={[s.endModalInput, { color: C.text }]}
-                placeholder="150"
+                placeholder="e.g. 150"
                 placeholderTextColor={C.textSub}
                 keyboardType="decimal-pad"
                 value={sessionDistText}

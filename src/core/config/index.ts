@@ -64,3 +64,11 @@ export const CONFIG = {
     SIDEBAR_MAX_WIDTH:     280,
   },
 } as const;
+
+/** Inputs for computeDrivingStats, shared by Profile and Analytics. */
+export const EV_CONSTANTS = {
+  petrolRmPerLitre:    CONFIG.PRICING.PETROL_RM_PER_LITRE,
+  petrolLPer100Km:     CONFIG.PRICING.PETROL_L_PER_100KM,
+  petrolCo2KgPerLitre: CONFIG.EMISSIONS.PETROL_CO2_KG_PER_LITRE,
+  gridCo2KgPerKwh:     CONFIG.EMISSIONS.MY_GRID_CO2_KG_PER_KWH,
+};

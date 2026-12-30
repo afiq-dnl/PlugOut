@@ -52,7 +52,8 @@
     "check:icons": "node scripts/check-icons.js",
     "test": "node scripts/run-tests.js",
     "test:overpass": "node scripts/run-tests.js overpass",
-    "test:chargers": "node scripts/run-tests.js chargers"
+    "test:chargers": "node scripts/run-tests.js chargers",
+    "test:evstats": "node scripts/run-tests.js evstats"
   },
   "private": true
 }

@@ -14,6 +14,7 @@ import { S, R } from '../../theme/spacing';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useStore } from '../../core/store';
+import { getEvNews, NewsItem } from '../../core/services/newsService';
 import { ForumThread, ForumReply, ForumCategory } from '../../core/types';
 import {
   getThreads, getThread, createThread, toggleUpvoteThread,
@@ -1066,14 +1067,6 @@ function ForumListView({ userId, authorName, reputationTags, vehicleTag, onSelec
 
 // ─── News types & helpers ─────────────────────────────────────────────────────
 
-interface NewsItem {
-  title: string;
-  source: { name: string };
-  publishedAt: string;
-  image: string | null;
-  url: string;
-}
-
 function newsTimeAgo(dateStr: string): string {
   const ms = new Date(dateStr).getTime();
   if (!dateStr || isNaN(ms)) return 'Recently';
@@ -1093,6 +1086,7 @@ function NewsView({ C }: { C: ReturnType<typeof useThemeColors> }) {
   const [news, setNews]               = useState<NewsItem[]>([]);
   const [loading, setLoading]         = useState(true);
   const [refreshing, setRefreshing]   = useState(false);
+  const [failed, setFailed]           = useState(false);
   const [webViewUrl, setWebViewUrl]   = useState<string | null>(null);
   const [webViewTitle, setWebViewTitle] = useState('');
   const [webLoading, setWebLoading]   = useState(false);
@@ -1100,17 +1094,16 @@ function NewsView({ C }: { C: ReturnType<typeof useThemeColors> }) {
 
   useEffect(() => { return () => { mountedRef.current = false; }; }, []);
 
-  const fetchNews = useCallback((isRefresh = false) => {
-    const key = process.env.EXPO_PUBLIC_GNEWS_API_KEY;
-    if (!key) { setLoading(false); return; }
-    isRefresh ? setRefreshing(true) : setLoading(true);
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
-    fetch(`https://gnews.io/api/v4/search?q=electric+vehicle+malaysia+EV&lang=en&max=10&apikey=${key}`, { signal: controller.signal })
-      .then(r => r.json())
-      .then(j => { if (mountedRef.current && j.articles?.length) setNews(j.articles.slice(0, 10)); })
-      .catch(() => {})
-      .finally(() => { clearTimeout(timeout); if (mountedRef.current) { setLoading(false); setRefreshing(false); } });
+  const fetchNews = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true); else setLoading(true);
+    try {
+      const items = await getEvNews(isRefresh);
+      if (mountedRef.current) { setNews(items); setFailed(false); }
+    } catch {
+      if (mountedRef.current) setFailed(true);
+    } finally {
+      if (mountedRef.current) { setLoading(false); setRefreshing(false); }
+    }
   }, []);
 
   useEffect(() => { fetchNews(); }, [fetchNews]);
@@ -1149,8 +1142,8 @@ function NewsView({ C }: { C: ReturnType<typeof useThemeColors> }) {
       ) : news.length === 0 ? (
         <View style={s.empty}>
           <MaterialCommunityIcons name="newspaper-variant-outline" size={40} color={C.textMuted} />
-          <Text style={s.emptyTitle}>No news available</Text>
-          <Text style={s.emptySub}>Add a GNews API key to enable the news feed</Text>
+          <Text style={s.emptyTitle}>{failed ? "Couldn't load the news" : 'No EV news right now'}</Text>
+          <Text style={s.emptySub}>{failed ? 'Check your connection, then pull down to try again.' : 'Pull down to check again.'}</Text>
         </View>
       ) : (
         news.map((item, i) => (

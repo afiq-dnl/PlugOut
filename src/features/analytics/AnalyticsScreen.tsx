@@ -3,15 +3,17 @@ import { View, Text, StyleSheet, ScrollView, Platform } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useStore } from '../../core/store';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
+import { EV_CONSTANTS } from '../../core/config';
+import { computeDrivingStats } from '../../core/utils/evStats';
 import { DARK } from '../../theme/themes';
 import type { ColorSet } from '../../theme/themes';
 
 // ─── Constants with sources ───────────────────────────────────────────────────
 
-const RON95_RM_PER_LITRE = 2.05;
-const ICE_LITRES_PER_100KM = 8.0;
-const MY_GRID_CO2_KG_PER_KWH = 0.549;
-const PETROL_CO2_KG_PER_LITRE = 2.31;
+const RON95_RM_PER_LITRE = EV_CONSTANTS.petrolRmPerLitre;
+const ICE_LITRES_PER_100KM = EV_CONSTANTS.petrolLPer100Km;
+const MY_GRID_CO2_KG_PER_KWH = EV_CONSTANTS.gridCo2KgPerKwh;
+const PETROL_CO2_KG_PER_LITRE = EV_CONSTANTS.petrolCo2KgPerLitre;
 const TREE_CO2_KG_PER_YEAR = 21;
 const BATTERY_DEGRADATION_PCT_PER_YEAR = 2;
 const BATTERY_HEALTH_FLOOR_PCT = 80;
@@ -166,7 +168,10 @@ export function AnalyticsScreen() {
   const stats = useMemo(() => {
     if (sessions.length === 0) return null;
 
-    const totalKwh     = sessions.reduce((a, r) => a + r.kwhAdded, 0);
+    const {
+      totalKwh, ratedKwhPerKm, actualKwhPerKm, totalDistKm, distanceIsEstimated,
+      ignoredDistanceCount, iceCost, iceCo2, evCo2, co2AvoidedKg,
+    } = computeDrivingStats(sessions, vehicle?.efficiencyKwhPer100km, EV_CONSTANTS);
     const sessionCount = sessions.length;
 
     // Only sessions where the user actually logged a cost count as real cost data.
@@ -183,14 +188,6 @@ export function AnalyticsScreen() {
     const unloggedSessionCount = sessionCount - costLoggedSessions.length;
     const totalCost    = loggedCost + unloggedKwh * tariffUsed;
 
-    const measuredSessions = sessions.filter((r) => r.distanceKm != null && r.distanceKm > 0);
-    const totalMeasuredKwh = measuredSessions.reduce((a, r) => a + r.kwhAdded, 0);
-    const totalMeasuredKm  = measuredSessions.reduce((a, r) => a + (r.distanceKm ?? 0), 0);
-    const hasDistanceData  = measuredSessions.length > 0;
-
-    const actualKwhPerKm = hasDistanceData ? totalMeasuredKwh / totalMeasuredKm : null;
-    const ratedKwhPerKm  = vehicle?.efficiencyKwhPer100km ? vehicle.efficiencyKwhPer100km / 100 : null;
-
     const effScore = (actualKwhPerKm && ratedKwhPerKm)
       ? Math.round(Math.min((ratedKwhPerKm / actualKwhPerKm) * 100, 100))
       : null;
@@ -200,19 +197,10 @@ export function AnalyticsScreen() {
       ? Math.round(Math.max(100 - vehicleAgeYears * BATTERY_DEGRADATION_PCT_PER_YEAR, BATTERY_HEALTH_FLOOR_PCT))
       : null;
 
-    const estimatedTotalKm = ratedKwhPerKm ? totalKwh / ratedKwhPerKm : null;
-    const totalDistKm = hasDistanceData
-      ? (totalMeasuredKm * (totalKwh / totalMeasuredKwh))
-      : estimatedTotalKm;
-    const distanceIsEstimated = !hasDistanceData;
-
-    const iceCost = totalDistKm ? (totalDistKm / 100) * ICE_LITRES_PER_100KM * RON95_RM_PER_LITRE : null;
     const savings = iceCost != null ? iceCost - totalCost : null;
     const savingsPct = (iceCost && iceCost > 0) ? Math.round((savings! / iceCost) * 100) : null;
 
-    const iceCo2  = totalDistKm ? (totalDistKm / 100) * ICE_LITRES_PER_100KM * PETROL_CO2_KG_PER_LITRE : 0;
-    const evCo2   = totalKwh * MY_GRID_CO2_KG_PER_KWH;
-    const co2Saved = Math.max(0, iceCo2 - evCo2);
+    const co2Saved = co2AvoidedKg ?? 0;
     const treesEquiv = co2Saved / TREE_CO2_KG_PER_YEAR;
 
     const REGEN_RECOVERY_RATE = 0.15;
@@ -227,7 +215,7 @@ export function AnalyticsScreen() {
     return {
       totalKwh, totalCost, sessionCount, avgCostPerKwh,
       loggedKwh, loggedCost, tariffUsed, costIsEstimated, unloggedSessionCount,
-      hasDistanceData, distanceIsEstimated, totalDistKm,
+      ignoredDistanceCount, distanceIsEstimated, totalDistKm,
       actualKwhPerKm, ratedKwhPerKm, effScore,
       batteryHealth, vehicleAgeYears,
       iceCost, savings, savingsPct,
@@ -299,6 +287,13 @@ export function AnalyticsScreen() {
         )}
       </View>
 
+      {stats.ignoredDistanceCount > 0 && (
+        <EstimateTag
+          text={`The km on ${stats.ignoredDistanceCount} session${stats.ignoredDistanceCount === 1 ? '' : 's'} didn't match the energy added, so we left ${stats.ignoredDistanceCount === 1 ? 'it' : 'them'} out. Next time, enter the distance since your last charge.`}
+          C={C}
+        />
+      )}
+
       {/* ── Energy consumption ────────────────────────────────────────── */}
       <SectionHeader title="Energy consumption" />
 
@@ -335,9 +330,9 @@ export function AnalyticsScreen() {
       ) : (
         <EmptyCard
           icon="pulse"
-          title={hasVehicle ? 'Log trip distances to unlock' : 'No vehicle selected'}
+          title={hasVehicle ? 'Log your distance to unlock' : 'No vehicle selected'}
           hint={hasVehicle
-            ? 'When adding a charging session, enter how far you drove. Your real kWh/km will appear here instead of an estimate.'
+            ? 'When adding a charging session, enter the km since your last charge. Your real kWh/km will appear here instead of an estimate.'
             : 'Select your vehicle in My Vehicle to compare against manufacturer-rated efficiency.'}
         />
       )}
@@ -398,7 +393,7 @@ export function AnalyticsScreen() {
       {stats.iceCost != null && stats.savings != null ? (
         <>
           {stats.distanceIsEstimated && (
-            <EstimateTag text={`Distance estimated from rated efficiency — log trip km for exact figures`} C={C} />
+            <EstimateTag text={`Distance estimated from rated efficiency — log km since last charge for exact figures`} C={C} />
           )}
           {stats.costIsEstimated && (
             <EstimateTag
@@ -465,7 +460,7 @@ export function AnalyticsScreen() {
             <StatCard label="Trees equivalent" value={stats.treesEquiv.toFixed(1)} unit="trees/yr"
               formula={`${stats.co2Saved.toFixed(1)} ÷ ${TREE_CO2_KG_PER_YEAR} kg/tree`} />
           </View>
-          {stats.distanceIsEstimated && <EstimateTag text="Based on estimated distance. Log trip km for exact figures." C={C} />}
+          {stats.distanceIsEstimated && <EstimateTag text="Based on estimated distance. Log km since last charge for exact figures." C={C} />}
           <Workings lines={[
             `ICE CO₂ = ${Math.round(stats.totalDistKm)} km ÷ 100 × ${ICE_LITRES_PER_100KM}L × ${PETROL_CO2_KG_PER_LITRE} kg/L = ${stats.iceCo2.toFixed(1)} kg`,
             `EV CO₂  = ${stats.totalKwh.toFixed(1)} kWh × ${MY_GRID_CO2_KG_PER_KWH} kg/kWh = ${stats.evCo2.toFixed(1)} kg`,

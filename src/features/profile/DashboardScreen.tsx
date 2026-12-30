@@ -14,11 +14,13 @@ import { ConnectorType, EVVehicle } from '../../core/types';
 import { uuidv4, haversineKm } from '../../core/utils';
 import { MALAYSIAN_EVS, EVBrand, EVModelSpec } from '../../core/data/malaysianEVs';
 import { BrandLogo } from '../../components/BrandLogo';
-import { CONFIG } from '../../core/config';
+import { CONFIG, EV_CONSTANTS } from '../../core/config';
 import { AnalyticsScreen } from '../analytics/AnalyticsScreen';
 import { calcSmartRange } from '../../core/services/drivingTelemetry';
 import { getCarImageUrl, getBrandColor } from '../../core/utils/carImages';
 import { kwhToPct } from '../../core/utils/evBatteryCapacity';
+import { computeDrivingStats } from '../../core/utils/evStats';
+import { confirmDistance } from '../../core/utils/confirmDistance';
 import { T, FontFamily } from '../../theme/typography';
 import { S, R } from '../../theme/spacing';
 import { DARK, type ColorSet } from '../../theme/themes';
@@ -656,6 +658,11 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
     if (isNaN(kwh) || kwh <= 0) { Alert.alert('Missing info', 'Please enter the kWh added.'); return; }
     const cost = parseFloat(manualCost);
     const dist = parseFloat(manualDist);
+    confirmDistance(kwh, isNaN(dist) || dist <= 0 ? undefined : dist, vehicle?.efficiencyKwhPer100km,
+      (km) => saveManualSession(kwh, isNaN(cost) ? undefined : cost, km));
+  }
+
+  function saveManualSession(kwh: number, cost?: number, distanceKm?: number) {
     addChargingSession({
       id:            uuidv4(),
       chargerId:     `manual-${Date.now()}`,
@@ -663,9 +670,9 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
       startTime:     new Date().toISOString(),
       endTime:       new Date().toISOString(),
       kwhAdded:      kwh,
-      cost:          isNaN(cost) || manualCost === '' ? undefined : cost,
+      cost,
       connectorType: manualConnector,
-      distanceKm:    isNaN(dist) || manualDist === '' ? undefined : dist,
+      distanceKm,
     });
     // Auto-compute battery % from kWh using vehicle capacity lookup
     if (vehicle && kwh > 0) {
@@ -707,9 +714,8 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
     );
   }
 
-  const totalKwh  = sessions.reduce((acc, r) => acc + r.kwhAdded, 0);
   const totalCost = sessions.reduce((acc, r) => acc + (r.cost ?? 0), 0);
-  const co2Saved  = totalKwh * CONFIG.EMISSIONS.MY_GRID_CO2_KG_PER_KWH;
+  const { totalKwh, co2AvoidedKg } = computeDrivingStats(sessions, vehicle?.efficiencyKwhPer100km, EV_CONSTANTS);
 
   const initials = profile?.name
     ?.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase() ?? '?';
@@ -945,7 +951,7 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
             { icon: 'lightning-bolt',   label: undefined,   color: C.accentFg,   val: sessions.length > 0 ? totalKwh.toFixed(1)          : '—', unit: 'kWh charged' },
             { icon: undefined, label: 'RM',      color: C.blue,    val: sessions.length > 0 ? `RM ${totalCost.toFixed(2)}`  : '—', unit: 'total spent' },
             { icon: 'clock', label: undefined,   color: C.yellow,  val: sessions.length > 0 ? String(sessions.length)       : '—', unit: 'sessions' },
-            { icon: 'leaf',  label: undefined,   color: C.textSub, val: sessions.length > 0 ? `${co2Saved.toFixed(1)} kg`   : '—', unit: 'CO₂ saved' },
+            { icon: 'leaf',  label: undefined,   color: C.textSub, val: co2AvoidedKg != null ? `${co2AvoidedKg.toFixed(1)} kg` : '—', unit: 'CO₂ avoided (est.)' },
           ].map(stat => (
             <View key={stat.unit} style={[s.statCard, { borderColor: stat.color + '30', backgroundColor: stat.color + '0a' }]}>
               {stat.label
@@ -1100,13 +1106,13 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
 
             {/* Distance */}
             <Text style={[s.manualLabel, { color: C.textMuted }]}>
-              km Driven <Text style={{ opacity: 0.5, fontWeight: '400' }}>(optional · for efficiency stats)</Text>
+              km since last charge <Text style={{ opacity: 0.5, fontWeight: '400' }}>(optional)</Text>
             </Text>
             <View style={[s.manualRow, { backgroundColor: C.surface, borderColor: C.border }]}>
               <MaterialCommunityIcons name="road-variant" size={15} color={C.textMuted} />
               <TextInput
                 style={[s.manualInput, { color: C.text }]}
-                placeholder="150"
+                placeholder="e.g. 150"
                 placeholderTextColor={C.textMuted}
                 keyboardType="decimal-pad"
                 value={manualDist}
