@@ -16,6 +16,8 @@ The approved design is the dark one: https://claude.ai/artifact/PRVY47F6J1HzhkJk
 - Secondary text uses `textSub`. Text fields never get a `lineHeight` (iOS pushes typed text off its baseline) and set `keyboardAppearance` from the theme.
 - Brand logos sit on a white tile, because several are dark blue or black.
 - Words are plain and short, in sentence case. Say what the app does not know ("No status listed", "Battery level not set") instead of guessing.
+- `ToggleRow`: the knob is always white. A knob colour that changes with the value sometimes doesn't apply on iOS.
+- Chips and quiet buttons on a sheet use `onSheet` (grey in light mode; sheets are white).
 - `Row`: extra buttons go in `actions`, beside the row. A button inside a button cannot be reached by screen readers.
 - QA tip: the forum is intentionally empty in production. To see it populated, temporarily stub `getThreads` / `getThread` / `getReplies` in `forumService.ts`, then `git checkout` that file. Never seed the live database.
 

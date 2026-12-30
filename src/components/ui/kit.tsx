@@ -16,8 +16,8 @@ export type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name
 
 /** A block that sits on the page. */
 export const cardBg = (C: ColorSet) => (C === DARK ? C.card : C.surface);
-/** Something nested inside a block or a sheet. */
-export const innerBg = (C: ColorSet) => (C === DARK ? C.surface : C.card);
+/** A button or chip on a sheet. Light sheets are white, so it needs the grey there too. */
+export const innerBg = (C: ColorSet) => C.surface;
 /** Bottom sheets and floating panels. */
 export const sheetBg = (C: ColorSet) => (C === DARK ? C.bg : C.card);
 
@@ -243,9 +243,9 @@ export function ToggleRow({ icon, title, sub, value, onChange }: { icon?: IconNa
   const C = useThemeColors();
   return (
     <Row icon={icon} title={title} sub={sub} right={
-      <Switch value={value} onValueChange={onChange} accessibilityLabel={title}
+      <Switch value={value} onValueChange={onChange} accessibilityLabel={title} style={{ alignSelf: 'center' }}
         trackColor={{ false: C === DARK ? '#3A3C3A' : '#D5D7D3', true: C.accent }} ios_backgroundColor={C === DARK ? '#3A3C3A' : '#D5D7D3'}
-        thumbColor={value ? '#0D0E0D' : '#FFFFFF'} />
+        thumbColor={Platform.OS === 'android' ? '#FFFFFF' : undefined /* iOS keeps its own white knob: a colour that changes with the value sometimes didn't apply */} />
     } />
   );
 }

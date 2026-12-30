@@ -1082,7 +1082,7 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
           >
             <Mapbox.LineLayer
               id="routeCasing"
-              style={{ lineColor: '#000000', lineWidth: 10, lineCap: 'round', lineJoin: 'round', lineOpacity: 0.35 }}
+              style={{ lineColor: '#000000', lineWidth: 10, lineCap: 'round', lineJoin: 'round', lineOpacity: C === DARK ? 0.35 : 0.8 }}
             />
             <Mapbox.LineLayer
               id="routeLayer"

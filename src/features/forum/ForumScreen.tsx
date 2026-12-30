@@ -86,6 +86,16 @@ function Problem({ title, body, action }: { title: string; body: string; action?
 /** What this person just reported or blocked: taken off the list at once, before the next load. */
 type Hidden = { posts: string[]; people: string[] };
 
+/** Name and car, then the time. A long car name is cut short, never the time. */
+function Byline({ who, when }: { who: (string | undefined)[]; when: number | string }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      <Sub lines={1} style={{ flexShrink: 1 }}>{who.filter(Boolean).join(', ')}</Sub>
+      <Sub lines={1} style={{ flexShrink: 0 }}>{timeAgo(when)}</Sub>
+    </View>
+  );
+}
+
 // ── Posts ────────────────────────────────────────────────────────────────────
 
 const PostRow = React.memo(function PostRow({ thread, voted, onOpen, onUpvote }: {
@@ -96,7 +106,7 @@ const PostRow = React.memo(function PostRow({ thread, voted, onOpen, onUpvote }:
     <TouchableOpacity onPress={() => onOpen(thread.id)} activeOpacity={0.7} accessibilityRole="button" style={{ flexDirection: 'row', gap: 12, paddingVertical: 16 }}>
       <Avatar name={thread.authorName} />
       <View style={{ flex: 1 }}>
-        <Sub lines={1}>{[thread.authorName, thread.vehicleTag, timeAgo(thread.createdAt)].filter(Boolean).join(', ')}</Sub>
+        <Byline who={[thread.authorName, thread.vehicleTag]} when={thread.createdAt} />
         <Text numberOfLines={3} style={[T.titleSm, { color: C.text, marginTop: 2 }]}>{thread.isPinned ? 'Pinned: ' : ''}{thread.title}</Text>
         {thread.content ? <Sub lines={2} style={{ marginTop: 2 }}>{thread.content}</Sub> : null}
         <View style={{ flexDirection: 'row', gap: 20, marginTop: 10 }}>
@@ -260,7 +270,7 @@ function Reply({ reply, userId, onUpvote, onVerify, onMore }: { reply: ForumRepl
     <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 14 }}>
       <Avatar name={reply.authorName} size={36} />
       <View style={{ flex: 1 }}>
-        <Sub lines={1}>{[reply.authorName, reply.vehicleTag, timeAgo(reply.createdAt)].filter(Boolean).join(', ')}</Sub>
+        <Byline who={[reply.authorName, reply.vehicleTag]} when={reply.createdAt} />
         {status && (
           <View style={[s.meta, { marginTop: 4 }]}>
             <Icon name={status.icon} size={20} color={tone} />

@@ -34,7 +34,7 @@ test('addresses lose repeats', () => {
 });
 test('units', () => {
   assert.strictEqual(fmtMin(20), '20 min'); assert.strictEqual(fmtMin(65), '1 h 5 min'); assert.strictEqual(fmtMin(120), '2 h');
-  assert.strictEqual(fmtKm(0.42), '420 m'); assert.strictEqual(fmtKm(3.14), '3.1 km'); assert.strictEqual(fmtKm(24.6), '25 km');
+  assert.strictEqual(fmtKm(0.42), '420 m'); assert.strictEqual(fmtKm(3.14), '3.1 km'); assert.strictEqual(fmtKm(24.6), '25 km'); assert.strictEqual(fmtKm(0.998), '1.0 km');
 });
 test('search matches the start of words', () => {
   assert.strictEqual(nameMatches('Sunway Pyramid', 'mid'), false);

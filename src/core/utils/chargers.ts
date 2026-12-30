@@ -61,7 +61,7 @@ export function tidyAddress(address: string): string {
 }
 
 export function fmtKm(km: number): string {
-  return km < 1 ? `${Math.round(km * 1000 / 10) * 10} m` : `${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
+  return km < 0.995 ? `${Math.round(km * 1000 / 10) * 10} m` : `${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
 }
 
 export function fmtMin(min: number): string {
