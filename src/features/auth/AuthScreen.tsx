@@ -155,7 +155,7 @@ export function AuthScreen() {
 
   async function handleLogin() {
     setError('');
-    if (!email.trim() || !password.trim()) { setError('Please fill in all fields'); return; }
+    if (!email.trim() || !password.trim()) { setError('Enter your email and password'); return; }
     if (password.length < 6) { setError('Password must be at least 6 characters'); return; }
     setLoading(true);
     try {
