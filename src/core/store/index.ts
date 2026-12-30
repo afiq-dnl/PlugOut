@@ -286,7 +286,7 @@ export const useStore = create<PlugOutState>((set, get) => ({
 
   signOut: async () => {
     await supabaseSignOut();
-    set({ profile: null, vehicle: null, fleet: [], chargingSessions: [], themePref: 'light', termsAcceptedAt: null, batteryPct: 80, vehicleBatteries: {} });
+    set({ profile: null, vehicle: null, fleet: [], chargingSessions: [], themePref: 'dark', termsAcceptedAt: null, batteryPct: 80, vehicleBatteries: {} });
     AsyncStorage.getAllKeys().then(allKeys => {
       const sessionKeys = allKeys.filter(k => k.startsWith(SESSIONS_KEY_PREFIX));
       const keysToRemove = [VEHICLE_KEY, FLEET_KEY, THEME_PREF_KEY, BATTERY_PCT_KEY, VEHICLE_BATTERIES_KEY, ...sessionKeys];
@@ -296,7 +296,7 @@ export const useStore = create<PlugOutState>((set, get) => ({
 
   deleteAccount: async () => {
     await supabaseDeleteAccount();
-    set({ profile: null, vehicle: null, fleet: [], chargingSessions: [], profileLoaded: true, themePref: 'light', termsAcceptedAt: null, batteryPct: 80, vehicleBatteries: {} });
+    set({ profile: null, vehicle: null, fleet: [], chargingSessions: [], profileLoaded: true, themePref: 'dark', termsAcceptedAt: null, batteryPct: 80, vehicleBatteries: {} });
     AsyncStorage.getAllKeys().then(allKeys => {
       const sessionKeys = allKeys.filter(k => k.startsWith(SESSIONS_KEY_PREFIX));
       const keysToRemove = [VEHICLE_KEY, FLEET_KEY, THEME_PREF_KEY, BATTERY_PCT_KEY, VEHICLE_BATTERIES_KEY, ...sessionKeys];
@@ -319,7 +319,7 @@ export const useStore = create<PlugOutState>((set, get) => ({
       ...sessionKeys,
     ];
     await AsyncStorage.multiRemove(keysToRemove);
-    set({ batteryPct: 80, vehicleBatteries: {}, themePref: 'light' });
+    set({ batteryPct: 80, vehicleBatteries: {}, themePref: 'dark' });
   },
 
   // ── Vehicle ─────────────────────────────────────────────────────────────────
@@ -518,7 +518,7 @@ export const useStore = create<PlugOutState>((set, get) => ({
   endChargerSession: () => set({ activeChargerSession: null }),
 
   // ── Theme ────────────────────────────────────────────────────────────────────
-  themePref: 'light',
+  themePref: 'dark',
   setThemePref: (themePref) => {
     set({ themePref });
     AsyncStorage.setItem(THEME_PREF_KEY, themePref).catch(() => {});

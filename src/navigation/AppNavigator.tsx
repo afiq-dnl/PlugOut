@@ -1,8 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, PanResponder, Image, Modal, ScrollView } from 'react-native';
-import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Image } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Linking from 'expo-linking';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { NavigationScreen } from '../features/navigation/NavigationScreen';
 import { ForumScreen } from '../features/forum/ForumScreen';
 import { DashboardScreen } from '../features/profile/DashboardScreen';
@@ -13,20 +12,26 @@ import { useStore } from '../core/store';
 import { useLocation } from '../core/hooks/useLocation';
 import { useNearbyChargers } from '../core/hooks/useNearbyChargers';
 import { useThemeColors } from '../core/hooks/useThemeColors';
+import { Btn, H1, H3, Icon, Note, Page, Sub, TextLink, TopBar, type IconName } from '../components/ui/kit';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { useNetworkStatus } from '../core/hooks/useNetworkStatus';
 import { T, FontFamily } from '../theme/typography';
-import { S, R } from '../theme/spacing';
 import type { ColorSet } from '../theme/themes';
 import { TERMS_AND_CONDITIONS } from '../core/constants/termsAndConditions';
 import { acceptTerms } from '../core/services/authService';
 
 export type AppTab = 'Navigation' | 'Community' | 'Profile';
 
-const TABS: { key: AppTab; icon: React.ComponentProps<typeof MaterialCommunityIcons>['name']; label: string }[] = [
-  { key: 'Navigation', icon: 'navigation-variant', label: 'Navigate'   },
-  { key: 'Community',  icon: 'account-group',      label: 'Community'  },
-  { key: 'Profile',    icon: 'account',            label: 'Profile'    },
+const TABS: { key: AppTab; icon: IconName; label: string }[] = [
+  { key: 'Navigation', icon: 'map-marker', label: 'Map'       },
+  { key: 'Community',  icon: 'forum',      label: 'Community' },
+  { key: 'Profile',    icon: 'car-side',   label: 'My car'    },
+];
+
+const TERMS_POINTS: { icon: IconName; title: string; body: string }[] = [
+  { icon: 'lock-outline',         title: 'Your data stays yours',         body: "We don't sell your personal data." },
+  { icon: 'ev-station',           title: 'Charger details can be wrong',  body: 'They come from other sources, so a charger may be busy, broken or gone.' },
+  { icon: 'steering',             title: 'Set your route before you drive', body: 'Follow the road and the signs first, then the app.' },
 ];
 
 export function AppNavigator() {
@@ -35,51 +40,14 @@ export function AppNavigator() {
   const insets = useSafeAreaInsets();
 
   const [activeTab,      setActiveTab]   = useState<AppTab>('Navigation');
-  const [tabHistory,     setTabHistory]  = useState<AppTab[]>([]);
+  const [driving,        setDriving]     = useState(false);
+  const [readTerms,      setReadTerms]   = useState(false);
   const [showReset,      setShowReset]   = useState(false);
   const [tcAccepting,    setTcAccepting] = useState(false);
   const [tcDeclineMsg,   setTcDeclineMsg] = useState('');
 
-  const canGoBack = tabHistory.length > 0;
+  const switchTab = setActiveTab;
 
-  function navigateTo(tab: AppTab) {
-    setTabHistory(prev => [...prev, activeTab]);
-    setActiveTab(tab);
-  }
-
-  function switchTab(tab: AppTab) {
-    setTabHistory([]);
-    setActiveTab(tab);
-  }
-
-  function goBack() {
-    if (tabHistory.length === 0) return;
-    const prev = tabHistory[tabHistory.length - 1];
-    setTabHistory(h => h.slice(0, -1));
-    setActiveTab(prev);
-  }
-
-  const tabHistoryRef = useRef(tabHistory);
-  useEffect(() => { tabHistoryRef.current = tabHistory; }, [tabHistory]);
-
-  const goBackRef = useRef<() => void>(() => {});
-  useEffect(() => { goBackRef.current = goBack; }, [tabHistory]);
-
-  const swipeStartX = useRef(0);
-  const edgePanRef = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: (evt) => {
-        swipeStartX.current = evt.nativeEvent.pageX;
-        return evt.nativeEvent.pageX < 30 && tabHistoryRef.current.length > 0;
-      },
-      onMoveShouldSetPanResponder: (_, { dx, dy }) =>
-        swipeStartX.current < 30 && dx > 10 && Math.abs(dx) > Math.abs(dy) && tabHistoryRef.current.length > 0,
-      onPanResponderRelease: (_, { dx }) => {
-        if (dx > 60) goBackRef.current();
-      },
-    })
-  );
-  const edgePan = edgePanRef.current;
   const { isConnected } = useNetworkStatus();
 
   const profile           = useStore(s => s.profile);
@@ -92,7 +60,7 @@ export function AppNavigator() {
   const loadThemePref            = useStore(s => s.loadThemePref);
   const loadDriverProfileFromStorage = useStore(s => s.loadDriverProfileFromStorage);
 
-  useLocation();
+  const { access: locationAccess, ask: askLocation } = useLocation();
   useNearbyChargers();
 
   useEffect(() => {
@@ -151,13 +119,8 @@ export function AppNavigator() {
   if (!profileLoaded) {
     return (
       <View style={s.splash}>
-        <Image
-          source={require('../../assets/plugout-logo.png')}
-          style={s.splashIcon}
-          resizeMode="cover"
-        />
-        <Text style={s.splashTitle}>PlugOut</Text>
-        <ActivityIndicator color={C.accentFg} style={{ marginTop: 32 }} />
+        <Image source={require('../../assets/plugout-logo.png')} style={s.splashIcon} />
+        <ActivityIndicator color={C.accentFg} accessibilityLabel="Loading" />
       </View>
     );
   }
@@ -183,44 +146,62 @@ export function AppNavigator() {
   }
 
   if (termsAcceptedAt === null) {
+    if (readTerms) return (
+      <Page key="full" onBack={() => setReadTerms(false)}>
+        <TopBar onBack={() => setReadTerms(false)} />
+        <Text style={[T.bodyMd, { color: C.textSub }]}>{TERMS_AND_CONDITIONS}</Text>
+      </Page>
+    );
     return (
-      <View style={s.root}>
-        <View style={[s.tcRoot, { paddingTop: Math.max(insets.top + 16, 48), paddingBottom: Math.max(insets.bottom + 16, 40) }]}>
-          <Text style={s.tcTitle}>Terms & Conditions</Text>
-          <Text style={s.tcSub}>Please read and accept before using PlugOut</Text>
-          <ScrollView style={s.tcScroll} contentContainerStyle={{ paddingBottom: 24 }}>
-            <Text style={s.tcBody}>{TERMS_AND_CONDITIONS}</Text>
-          </ScrollView>
-          {tcDeclineMsg ? <Text style={s.tcDeclineMsg}>{tcDeclineMsg}</Text> : null}
-          <TouchableOpacity style={[s.tcAcceptBtn, tcAccepting && { opacity: 0.6 }]} onPress={handleAcceptTerms} activeOpacity={0.85} disabled={tcAccepting}>
-            {tcAccepting
-              ? <ActivityIndicator color={C.onAccent} size="small" />
-              : <Text style={s.tcAcceptTxt}>I Accept</Text>
-            }
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => setTcDeclineMsg('You must accept the Terms & Conditions to use PlugOut.')} style={s.tcDeclineBtn} activeOpacity={0.7}>
-            <Text style={s.tcDeclineTxt}>Decline</Text>
-          </TouchableOpacity>
+      <Page key="terms" footer={<>
+        {tcDeclineMsg ? <Note text={tcDeclineMsg} style={{ marginTop: 0 }} /> : null}
+        <Btn label="Agree and continue" loading={tcAccepting} onPress={handleAcceptTerms} />
+        <Btn label="Not now" kind="quiet" onPress={() => setTcDeclineMsg('You need to agree to the terms to use PlugOut.')} />
+      </>}>
+        <H1 style={{ marginTop: 40, marginBottom: 26 }}>Before you start</H1>
+        <View style={{ gap: 24 }}>
+          {TERMS_POINTS.map(p => (
+            <View key={p.title} style={{ flexDirection: 'row', gap: 16 }}>
+              <Icon name={p.icon} size={28} />
+              <View style={{ flex: 1 }}>
+                <H3>{p.title}</H3>
+                <Sub>{p.body}</Sub>
+              </View>
+            </View>
+          ))}
         </View>
-      </View>
+        <TextLink label="Read the full terms" style={{ marginTop: 26, alignSelf: 'flex-start' }} onPress={() => setReadTerms(true)} />
+      </Page>
     );
   }
 
+  // Say why before the system asks. "Continue" always leads to the system's own question.
+  if (locationAccess === 'ask') return (
+    <Page key="location" footer={<Btn label="Continue" onPress={askLocation} />}>
+      <Icon name="map-marker-radius" size={64} color={C.accentFg} style={{ marginTop: 90, marginBottom: 24 }} />
+      <H1>See chargers near you</H1>
+      <Sub lead style={{ marginTop: 8 }}>PlugOut uses your location to show how far each charger is and to guide you there.</Sub>
+    </Page>
+  );
+
+  const mapActive = activeTab === 'Navigation';
+  const hideTabs = driving && mapActive;
+
   return (
-    <View style={s.root} {...edgePan.panHandlers}>
+    <View style={s.root}>
       <View style={s.content}>
-        {/* All screens stay mounted so state survives tab switches */}
-        {/* Keep NavigationScreen always rendered so Mapbox never reinitializes tiles */}
+        {/* All screens stay mounted so state survives tab switches, and Mapbox never reloads its
+            tiles. The map is hidden from VoiceOver while another tab covers it. */}
         <View
           style={StyleSheet.absoluteFill}
-          pointerEvents={activeTab === 'Navigation' ? 'box-none' : 'none'}
+          pointerEvents={mapActive ? 'box-none' : 'none'}
+          accessibilityElementsHidden={!mapActive}
+          importantForAccessibility={mapActive ? 'auto' : 'no-hide-descendants'}
         >
-          <NavigationScreen switchTab={switchTab} activeTab={activeTab} />
+          <NavigationScreen switchTab={switchTab} activeTab={activeTab} onDrivingChange={setDriving} locationOff={locationAccess === 'denied'} />
         </View>
         <View style={{ flex: 1, display: activeTab === 'Community' ? 'flex' : 'none' }}>
-          <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top']}>
-            <ForumScreen />
-          </SafeAreaView>
+          <ForumScreen />
         </View>
         <View style={{ flex: 1, display: activeTab === 'Profile' ? 'flex' : 'none' }}>
           <DashboardScreen switchTab={switchTab} />
@@ -229,82 +210,32 @@ export function AppNavigator() {
 
       {isConnected === false && <OfflineBanner />}
 
-      <View style={[s.tabBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-        {canGoBack && (
-          <TouchableOpacity
-            style={s.tabBackBtn}
-            onPress={goBack}
-            activeOpacity={0.7}
-          >
-            <View style={s.tabBackIconWrap}>
-              <MaterialCommunityIcons name="arrow-left" size={22} color={C.text} />
-            </View>
-            <Text style={s.tabBackLabel}>Back</Text>
-          </TouchableOpacity>
-        )}
-        {TABS.map(tab => {
-          const active = activeTab === tab.key;
-          return (
-            <TouchableOpacity
-              key={tab.key}
-              style={s.tabItem}
-              onPress={() => switchTab(tab.key)}
-              activeOpacity={0.7}
-            >
-              <View style={[s.tabIconWrap, active && s.tabIconWrapActive]}>
-                <MaterialCommunityIcons
-                  name={tab.icon}
-                  size={22}
-                  color={active ? C.accentFg : C.textMuted}
-                />
-              </View>
-              <Text style={[s.tabLabel, active && s.tabLabelActive]}>
-                {tab.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      {!hideTabs && (
+        <View style={[s.tabBar, { paddingBottom: Math.max(insets.bottom - 6, 10) }]} accessibilityRole="tablist">
+          {TABS.map(tab => {
+            const active = activeTab === tab.key;
+            const color = active ? C.accentFg : C.textMuted;
+            return (
+              <TouchableOpacity key={tab.key} style={s.tabItem} onPress={() => switchTab(tab.key)} activeOpacity={0.7}
+                accessibilityRole="tab" accessibilityLabel={tab.label} accessibilityState={{ selected: active }}>
+                <Icon name={tab.icon} size={27} color={color} />
+                <Text style={[T.caption, { color, fontFamily: active ? FontFamily.interSemiBold : FontFamily.interRegular }]}>{tab.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
     </View>
   );
 }
 
 function makeStyles(C: ColorSet) {
   return StyleSheet.create({
-    root:    { flex: 1, backgroundColor: C.bg },
-    content: { flex: 1 },
-
-    splash:      { flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', gap: S.md },
-    splashIcon:  { width: 90, height: 90, borderRadius: R.xl, overflow: 'hidden' },
-    splashTitle: { ...T.displayMd, color: C.text },
-
-    tabBar: {
-      flexDirection: 'row',
-      backgroundColor: C.card,
-      borderTopWidth: 1,
-      borderTopColor: C.border,
-      paddingTop: S.sm,
-    },
-    tabBackBtn:      { alignItems: 'center', gap: S.xs, paddingHorizontal: S.sm },
-    tabBackIconWrap: { width: 36, height: 36, borderRadius: R.md, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
-    tabBackLabel:    { ...T.caption, color: C.textSub },
-
-    tabItem:           { flex: 1, alignItems: 'center', gap: S.xs, paddingVertical: 4 },
-    tabIconWrap:       { width: 40, height: 32, borderRadius: R.md, alignItems: 'center', justifyContent: 'center' },
-    tabIconWrapActive: { backgroundColor: C.accent + '22' },
-    tabLabel:          { ...T.caption, color: C.textMuted },
-    tabLabelActive:    { color: C.accentFg, fontWeight: '700' },
-
-    // T&C screen
-    tcRoot:       { flex: 1, backgroundColor: C.bg, paddingHorizontal: S.lg },
-    tcTitle:      { ...T.displaySm, color: C.text, marginBottom: S.xs },
-    tcSub:        { ...T.bodyMd, color: C.textSub, marginBottom: S.md },
-    tcScroll:     { flex: 1, backgroundColor: C.surface, borderRadius: R.lg, borderWidth: 1, borderColor: C.border, padding: S.md, marginBottom: S.md },
-    tcBody:       { ...T.bodySm, color: C.textSub, lineHeight: 20 },
-    tcDeclineMsg: { ...T.bodySm, color: C.red, textAlign: 'center', marginBottom: S.sm },
-    tcAcceptBtn:  { backgroundColor: C.accent, borderRadius: R.lg, paddingVertical: S.md, alignItems: 'center', marginBottom: S.sm },
-    tcAcceptTxt:  { ...T.labelLg, color: C.onAccent },
-    tcDeclineBtn: { alignItems: 'center', paddingVertical: S.sm },
-    tcDeclineTxt: { ...T.bodyMd, color: C.textMuted },
+    root:       { flex: 1, backgroundColor: C.bg },
+    content:    { flex: 1 },
+    splash:     { flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', gap: 28 },
+    splashIcon: { width: 96, height: 96, borderRadius: 24 },
+    tabBar:     { flexDirection: 'row', backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.border, paddingTop: 9 },
+    tabItem:    { flex: 1, alignItems: 'center', gap: 2, minHeight: 48 },
   });
 }

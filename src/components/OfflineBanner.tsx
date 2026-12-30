@@ -1,34 +1,15 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Text, View } from 'react-native';
 import { useThemeColors } from '../core/hooks/useThemeColors';
-import type { ColorSet } from '../theme/themes';
+import { Icon, cardBg } from './ui/kit';
+import { T } from '../theme/typography';
 
 export function OfflineBanner() {
   const C = useThemeColors();
-  const s = React.useMemo(() => makeStyles(C), [C]);
   return (
-    <View style={s.banner}>
-      <MaterialCommunityIcons name="wifi-off" size={13} color={C.text} />
-      <Text style={s.text}>No internet connection</Text>
+    <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: cardBg(C), paddingVertical: 9 }}>
+      <Icon name="wifi-off" size={18} />
+      <Text style={[T.label, { color: C.text }]}>No internet. Some things won't load.</Text>
     </View>
   );
-}
-
-function makeStyles(C: ColorSet) {
-  return StyleSheet.create({
-    banner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      backgroundColor: C.yellow,
-      paddingVertical: 7,
-    },
-    text: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: C.text,
-    },
-  });
 }

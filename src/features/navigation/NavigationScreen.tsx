@@ -1,19 +1,13 @@
 import React, { useRef, useState, useEffect } from 'react';
 import type { AppTab } from '../../navigation/AppNavigator';
-
-const TAB_BAR_HEIGHT = 96;
-
 import {
-  View, Text, StyleSheet, TouchableOpacity, TextInput,
-  ActivityIndicator, ScrollView, Keyboard, Platform, Alert,
-  Modal, KeyboardAvoidingView, useColorScheme,
+  View, Text, StyleSheet, TouchableOpacity, Keyboard, Alert, ActivityIndicator, Animated,
+  BackHandler, FlatList, Linking, PanResponder, ScrollView,
 } from 'react-native';
-import { uuidv4 } from '../../core/utils';
+import { haversineKm, uuidv4 } from '../../core/utils';
 import { useKeepAwake } from 'expo-keep-awake';
 import Mapbox, { Camera, UserTrackingMode } from '@rnmapbox/maps';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { StatusBar } from 'expo-status-bar';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../core/store';
 import {
   startTrip, endTrip, updateDriverProfile, recordSpeed, calcSmartETA,
@@ -22,7 +16,7 @@ import { searchPlaces, GeoResult } from '../../core/services/geocodingService';
 import { analyzeRoute, SmartRouteAnalysis } from '../../core/services/smartRouteService';
 import { getRoute, RouteStep } from '../../core/services/routeService';
 import { Coordinates, EVCharger, ConnectorType, EVWorkshop, TyreShop } from '../../core/types';
-import { DEFAULT_REGION, STATUS_COLORS } from '../../core/constants';
+import { CHARGER_SEARCH_RADIUS_KM, CONNECTOR_LABELS, DEFAULT_REGION } from '../../core/constants';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
 import { useVoiceNavigation } from '../../core/hooks/useVoiceNavigation';
 import { useNearbyWorkshops } from '../../core/hooks/useNearbyWorkshops';
@@ -33,23 +27,17 @@ import {
 } from '../../core/services/recentDestinations';
 import { kwhToPct } from '../../core/utils/evBatteryCapacity';
 import { confirmDistance } from '../../core/utils/confirmDistance';
+import { fitsCar, fmtKm, fmtMin, minutesTo80, tidyAddress, topPowerKw } from '../../core/utils/chargers';
+import {
+  Btn, Chip, CircleBtn, Field, Grabber, H1, H3, Icon, List, Note, Page, Row, Sheet, Stats, Sub, TextLink,
+  ToggleRow, TopBar, cardBg, sheetBg, type IconName,
+} from '../../components/ui/kit';
 import { DARK } from '../../theme/themes';
 import type { ColorSet } from '../../theme/themes';
+import { FontFamily, T } from '../../theme/typography';
 
-// Brand: black / white / lime only. Depth comes from tone + a soft lift over the map, not
-// borders. Dark: cards are C.card; light: the page/map is white so cards drop to C.surface and
-// anything nested goes back to white. (Same system as Analytics and Community.)
-const cardBg  = (C: ColorSet) => (C === DARK ? C.card : C.surface);
-const innerBg = (C: ColorSet) => (C === DARK ? C.surface : C.card);
-
-// Map pin colours are semantic (charger type / status), shared by the pins, the nearby
-// cards and the filter sheet so they always match.
-const PIN_DC       = '#C1FF72';
-const PIN_AC       = '#FFFFFF';
-const PIN_REGIONAL = '#FBBF24';
-const PIN_OFFLINE  = '#6B7280';
-const PIN_SERVICE  = '#1A1A1A';   // workshops + tyre shops: dark rounded squares, not charger circles
-const PIN_INK      = '#111111';
+const LIME = '#C1FF72';
+const INK  = '#0D0E0D';
 const CHARGER_CLUSTER_RADIUS = 80;   // px; larger = fewer, bigger clusters
 const CLUSTER_DISC_RADIUS = 20;      // px; every cluster marker is the same size, the number carries the count
 const SERVICE_CLUSTER_RADIUS = 50;   // px; workshops / tyre shops cluster tighter than chargers
@@ -58,49 +46,36 @@ const ARRIVAL_PROMPT_RADIUS_KM = 0.15; // ending navigation within this distance
 
 const DAY_STYLE    = 'mapbox://styles/mapbox/light-v11';
 const NIGHT_STYLE  = 'mapbox://styles/mapbox/dark-v11';
-// Day: 6 am – 7 pm
-function isDay(): boolean {
-  const h = new Date().getHours();
-  return h >= 6 && h < 19;
-}
 
-// ms until the next style transition (6:00 or 19:00)
-function msUntilNextTransition(): number {
-  const now  = new Date();
-  const next = new Date(now);
-  const h    = now.getHours();
-  if (h < 6)       { next.setHours(6,  0, 0, 0); }
-  else if (h < 19) { next.setHours(19, 0, 0, 0); }
-  else             { next.setDate(now.getDate() + 1); next.setHours(6, 0, 0, 0); }
-  return next.getTime() - now.getTime();
-}
+const LIST_PEEK = 262;   // height of the nearby list when it is folded down
+const MAX_LISTED = 40;
 
-const FILTERS = [
-  { key: 'dcfast',     label: 'DC Fast',   divider: false },
-  { key: 'ac',         label: 'AC',         divider: false },
-  { key: 'regional',   label: 'Regional',   divider: false },
-  { key: 'workshops',  label: 'Workshops',  divider: true  },
-  { key: 'tyre_shops', label: 'Tyre Shops',    divider: false },
-] as const;
+interface Filters { chargers: boolean; fits: boolean; minKw: number; workshops: boolean; tyres: boolean }
+const DEFAULT_FILTERS: Filters = { chargers: true, fits: true, minKw: 0, workshops: false, tyres: false };
+const SPEEDS = [
+  { kw: 0, label: 'Any' }, { kw: 22, label: '22 kW+' }, { kw: 50, label: '50 kW+' }, { kw: 150, label: '150 kW+' },
+];
 
-type FilterKey = typeof FILTERS[number]['key'];
+type Place =
+  | { kind: 'charger';   item: EVCharger;  km: number | null }
+  | { kind: 'workshop';  item: EVWorkshop; km: number | null }
+  | { kind: 'tyre_shop'; item: TyreShop;   km: number | null };
 
-function fmtMin(min: number): string {
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  if (h === 0) return `${m}m`;
-  return `${h}h ${m}m`;
-}
+const STATUS_TEXT: Record<EVCharger['status'], string> = {
+  // The sources only say whether a site is in service, never whether a plug is free right now.
+  available: 'Listed as working', occupied: 'Listed as in use', offline: 'Listed as out of service', unknown: 'No status listed',
+};
 
 function fmtManeuverDist(km: number): string {
   if (km < 0.03) return 'Now';
-  if (km < 1)    return `${Math.round(km * 1000)} m`;
-  return `${km.toFixed(1)} km`;
+  return fmtKm(km);
 }
 
-type MCIName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+function clockIn(min: number): string {
+  return new Date(Date.now() + min * 60_000).toLocaleTimeString('en-MY', { hour: 'numeric', minute: '2-digit' });
+}
 
-function getManeuverIcon(step: RouteStep): MCIName {
+function getManeuverIcon(step: RouteStep): IconName {
   const t = step.maneuverType;
   const m = step.maneuverModifier ?? '';
   if (t === 'arrive')                          return 'map-marker';
@@ -113,37 +88,16 @@ function getManeuverIcon(step: RouteStep): MCIName {
   return 'arrow-up';
 }
 
-const bi = StyleSheet.create({
-  wrap: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  body: { width: 28, height: 13, borderRadius: 3, borderWidth: 1.5, borderColor: '#7AB5C540', overflow: 'hidden', padding: 1.5 },
-  fill: { height: '100%', borderRadius: 1.5 },
-  nub:  { width: 3, height: 6, borderRadius: 1, backgroundColor: '#7AB5C540', marginLeft: -1 },
-  txt:  { fontSize: 11, fontWeight: '700' },
-});
-
-function BatteryIndicator({ pct }: { pct: number }) {
-  const C = useThemeColors();
-  const color = pct > 50 ? C.accentFg : pct > 20 ? C.yellow : C.red;
-  return (
-    <View style={bi.wrap}>
-      <View style={bi.body}>
-        <View style={[bi.fill, { width: `${Math.min(pct, 100)}%` as any, backgroundColor: color }]} />
-      </View>
-      <View style={bi.nub} />
-      <Text style={[bi.txt, { color }]}>{Math.round(pct)}%</Text>
-    </View>
-  );
-}
-
-export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: AppTab) => void; activeTab: AppTab }) {
+export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locationOff }: {
+  switchTab: (tab: AppTab) => void; activeTab: AppTab; onDrivingChange: (driving: boolean) => void; locationOff: boolean;
+}) {
   const C = useThemeColors();
   const insets = useSafeAreaInsets();
-  const s = React.useMemo(() => makeStyles(C, insets), [C, insets]);
+  const s = React.useMemo(() => makeStyles(C), [C]);
 
   const cameraRef   = useRef<Camera>(null);
   const chargerSourceRef  = useRef<Mapbox.ShapeSource>(null);
   const serviceSourceRef  = useRef<Mapbox.ShapeSource>(null);
-  const inputRef    = useRef<TextInput>(null);
 
   const userLocation       = useStore(st => st.userLocation);
   const vehicle            = useStore(st => st.vehicle);
@@ -170,13 +124,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const endChargerSession     = useStore(st => st.endChargerSession);
   const addChargingSession    = useStore(st => st.addChargingSession);
 
-  const colorScheme = useColorScheme();
-  const [mapStyle, setMapStyle] = useState(colorScheme === 'dark' ? NIGHT_STYLE : isDay() ? DAY_STYLE : NIGHT_STYLE);
-
-  useEffect(() => {
-    setMapStyle(colorScheme === 'dark' ? NIGHT_STYLE : isDay() ? DAY_STYLE : NIGHT_STYLE);
-  }, [colorScheme]);
-
+  const profileName = useStore(st => st.profile?.name);
+  const mapStyle = C === DARK ? NIGHT_STYLE : DAY_STYLE;
 
   const [destText,    setDestText]    = useState('');
   const [destResults, setDestResults] = useState<GeoResult[]>([]);
@@ -185,8 +134,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
 
   const [customOrigin, setCustomOrigin] = useState<GeoResult | null>(null);
 
-  const [activeFilters,       setActiveFilters]       = useState<Set<FilterKey>>(new Set<FilterKey>());
-  const [layersVisible,       setLayersVisible]       = useState(false);
+  const [filters,             setFilters]             = useState<Filters>(DEFAULT_FILTERS);
+  const [filterOpen,          setFilterOpen]          = useState(false);
   const [analysis,            setAnalysis]            = useState<SmartRouteAnalysis | null>(null);
   const [routeLine,           setRouteLine]           = useState<Coordinates[]>([]);
   const [loading,             setLoading]             = useState(false);
@@ -224,9 +173,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const [selectedServicePOI, setSelectedServicePOI] = useState<{ kind: 'workshop' | 'tyre_shop'; item: EVWorkshop | TyreShop } | null>(null);
   // Priority 4: recent destinations
   const [recentDests,     setRecentDests]     = useState<GeoResult[]>([]);
-  const [searchFocused,   setSearchFocused]   = useState(false);
+  const [searchOpen,      setSearchOpen]      = useState(false);
   const searchTimeout      = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const blurTimeoutRef     = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchAbortRef     = useRef<AbortController | null>(null);
   const routeAbortRef      = useRef<{ aborted: boolean } | null>(null);
   const prevLocRef         = useRef<{ loc: typeof userLocation; ts: number } | null>(null);
@@ -246,8 +194,6 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   const activeChargerSessionRef  = useRef(activeChargerSession);
   const routeStepsRef            = useRef(routeSteps);
   const currentStepIdxRef        = useRef(currentStepIdx);
-
-  const [keyboardOffset, setKeyboardOffset] = useState(0);
 
   const origin: Coordinates = customOrigin?.coordinates ?? userLocation ?? {
     latitude:  DEFAULT_REGION.latitude,
@@ -278,17 +224,23 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     return peninsular || eastMY;
   }
 
+  // Centre a point in the part of the map that the bottom panel leaves visible.
+  function flyTo([lng, lat]: [number, number], zoom: number, coveredPx: number) {
+    const degPerPx = (360 / (512 * 2 ** zoom)) * Math.cos(lat * Math.PI / 180);
+    cameraRef.current?.setCamera({
+      centerCoordinate: [lng, lat - (coveredPx / 2) * degPerPx],
+      zoomLevel: zoom,
+      animationDuration: 600,
+    });
+  }
+
   function centerOnUserOnce(loc: Coordinates) {
     if (initialCenteredRef.current || !mapLoadedRef.current) return;
     initialCenteredRef.current = true;
     const coord: [number, number] = isInMalaysia(loc)
       ? [loc.longitude, loc.latitude]
       : [DEFAULT_REGION.longitude, DEFAULT_REGION.latitude];
-    cameraRef.current?.setCamera({
-      centerCoordinate: coord,
-      zoomLevel: 11,
-      animationDuration: 600,
-    });
+    flyTo(coord, 12, LIST_PEEK);
   }
 
   // Sync refs so stale-closure effects always read the latest values
@@ -297,19 +249,6 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   useEffect(() => { activeChargerSessionRef.current = activeChargerSession; }, [activeChargerSession]);
   useEffect(() => { routeStepsRef.current = routeSteps; }, [routeSteps]);
   useEffect(() => { currentStepIdxRef.current = currentStepIdx; }, [currentStepIdx]);
-
-  // Auto day/night map style switching
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    function scheduleNext() {
-      timer = setTimeout(() => {
-        setMapStyle(isDay() ? DAY_STYLE : NIGHT_STYLE);
-        scheduleNext();
-      }, msUntilNextTransition());
-    }
-    scheduleNext();
-    return () => clearTimeout(timer);
-  }, []);
 
   // Load recent destinations on mount (priority 4)
   useEffect(() => {
@@ -349,22 +288,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   useEffect(() => {
     if (!pendingNavFocus) return;
     setPendingNavFocus(false);
-    // Small delay lets the tab switch animation settle before the keyboard appears
-    const t = setTimeout(() => inputRef.current?.focus(), 350);
-    return () => clearTimeout(t);
+    clearRoute();
+    setSearchOpen(true);
   }, [pendingNavFocus]);
-
-  useEffect(() => {
-    const show = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-      e => setKeyboardOffset(e.endCoordinates.height),
-    );
-    const hide = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-      () => setKeyboardOffset(0),
-    );
-    return () => { show.remove(); hide.remove(); };
-  }, []);
 
   useEffect(() => {
     if (userLocation) centerOnUserOnce(userLocation);
@@ -444,8 +370,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     return () => { token.aborted = true; };
   }, [destination, customOrigin, vehicle, batteryPct]);
 
-  const showWorkshops  = activeFilters.has('workshops');
-  const showTyreShops  = activeFilters.has('tyre_shops');
+  const showWorkshops = filters.workshops;
+  const showTyreShops = filters.tyres;
   // Only query OpenStreetMap while the matching filter is on.
   const { workshops }        = useNearbyWorkshops(showWorkshops);
   const { shops: tyreShops } = useNearbyTyreShops(showTyreShops);
@@ -472,7 +398,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     setDestLoading(false);
     const prevDest = destination;
     const prevOrigin: GeoResult = customOrigin ?? {
-      label: 'My Location',
+      label: 'My location',
       coordinates: userLocation ?? { latitude: DEFAULT_REGION.latitude, longitude: DEFAULT_REGION.longitude },
     };
     setCustomOrigin({ label: prevDest.label, coordinates: prevDest.coordinates });
@@ -511,70 +437,59 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     setDestination(r);
     setDestText(r.label);
     setDestResults([]);
-    setSearchFocused(false);
-    if (blurTimeoutRef.current) clearTimeout(blurTimeoutRef.current);
+    setSearchOpen(false);
     Keyboard.dismiss();
     // Priority 4: save to recent history
     saveRecentDest(r).then(() => getRecentDestinations().then(setRecentDests)).catch(() => {});
   }
 
-  function toggleFilter(key: FilterKey) {
-    setActiveFilters(prev => {
-      const next = new Set(prev);
-      next.has(key) ? next.delete(key) : next.add(key);
-      return next;
-    });
+  function clearRoute() {
+    if (searchTimeout.current) clearTimeout(searchTimeout.current);
+    searchAbortRef.current?.abort();
+    setDestination(null);
+    setCustomOrigin(null);
+    setDestText('');
+    setDestResults([]);
+    setDestLoading(false);
+    setAnalysis(null);
+    setRouteLine([]);
+    setLoading(false);
+    setDestinationCharger(null);
+    setRoutePanelH(0);
   }
 
+  function driveTo(label: string, coordinates: Coordinates, charger?: EVCharger) {
+    setSelectedCharger(null);
+    setSelectedServicePOI(null);
+    setDestinationCharger(charger ?? null);
+    handleSelect({ label, coordinates });
+  }
+
+  const arrivalPct = analysis
+    ? (chargeStopIncluded && analysis.suggestion ? analysis.suggestion.arrivalBatteryAfterStop : analysis.arrivalBatteryPct)
+    : null;
   const totalMin = analysis
-    ? analysis.durationMin + (analysis.suggestion?.chargingMin ?? 0)
+    ? analysis.durationMin + (chargeStopIncluded ? analysis.suggestion?.chargingMin ?? 0 : 0)
     : 0;
 
-  const visibleChargers = nearbyChargers.filter(c => {
-    const hasConnectorFilter = activeFilters.has('dcfast') || activeFilters.has('ac') || activeFilters.has('regional');
-    if (activeFilters.size > 0 && !hasConnectorFilter) return false;
-    if (!hasConnectorFilter) return true;
-    if (c.connectors.length === 0) return true;
-    return c.connectors.some(con => {
-      if (activeFilters.has('dcfast')   && (con.type === 'CCS' || con.type === 'CHAdeMO' || con.type === 'Tesla')) return true;
-      if (activeFilters.has('ac')       && (con.type === 'Type2' || con.type === 'Type1'))                         return true;
-      if (activeFilters.has('regional') && (con.type === 'GBT' || con.type === 'Other'))                           return true;
-      return false;
-    });
-  });
+  // A charger with no plugs listed stays visible: hiding it would claim we know it doesn't fit.
+  const visibleChargers = React.useMemo(() => !filters.chargers ? [] : nearbyChargers.filter(c =>
+    (!filters.fits || fitsCar(c, vehicle) !== false) &&
+    (filters.minKw === 0 || topPowerKw(c, filters.fits ? vehicle : null) >= filters.minKw),
+  ), [nearbyChargers, filters, vehicle]);
 
-  const chargersGeoJSON = React.useMemo(() => {
-    // When only one connector filter is active, use the matching connector type for display
-    // so a CCS+Type2 station shows as Type2 when filtered by Type2 (and vice versa).
-    const onlyAC     = activeFilters.has('ac')     && !activeFilters.has('dcfast');
-    const onlyDCFast = activeFilters.has('dcfast') && !activeFilters.has('ac');
-    const isDCFast   = (t: string) => t === 'CCS' || t === 'CHAdeMO' || t === 'Tesla';
-    const isAC       = (t: string) => t === 'Type2' || t === 'Type1';
-    const getDisplayType = (c: EVCharger): string => {
-      if (onlyAC     && c.connectors.some(con => isAC(con.type)))     return 'AC';
-      if (onlyDCFast && c.connectors.some(con => isDCFast(con.type))) return 'DCFast';
-      if (c.connectors.some(con => isDCFast(con.type))) return 'DCFast';
-      if (c.connectors.some(con => isAC(con.type)))     return 'AC';
-      return 'Regional';
-    };
-    return {
-      type: 'FeatureCollection' as const,
-      features: visibleChargers.map(c => ({
+  const chargersGeoJSON = React.useMemo(() => ({
+    type: 'FeatureCollection' as const,
+    features: visibleChargers.map(c => {
+      const kw = topPowerKw(c, vehicle);
+      return {
         type: 'Feature' as const,
         id: c.id,
-        properties: {
-          id: c.id,
-          name: c.name,
-          status: c.status,
-          connectorType: getDisplayType(c),
-        },
-        geometry: {
-          type: 'Point' as const,
-          coordinates: [c.coordinates.longitude, c.coordinates.latitude],
-        },
-      })),
-    };
-  }, [visibleChargers, activeFilters]);
+        properties: { id: c.id, kw: kw > 0 ? String(Math.round(kw)) : '', off: c.status === 'offline' },
+        geometry: { type: 'Point' as const, coordinates: [c.coordinates.longitude, c.coordinates.latitude] },
+      };
+    }),
+  }), [visibleChargers, vehicle]);
 
   // Tap on the clustered charger layer: a cluster zooms in to where it breaks apart; a single pin opens the sheet.
   async function handleChargerSourcePress(e: MapSourcePress) {
@@ -592,9 +507,9 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       } catch { /* tap raced with a source update; ignore */ }
       return;
     }
-    if (analysis) return;
+    if (loading || analysis || routeLine.length > 1) return;
     const charger = nearbyChargers.find(c => c.id === feature.properties?.id);
-    if (charger) setSelectedCharger(charger);
+    if (charger) openCharger(charger);
   }
 
   // Workshops and tyre shops share ONE clustered source, so the two kinds cluster together instead of
@@ -632,22 +547,38 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     const id = feature.properties?.id;
     if (feature.properties?.kind === 'workshop') {
       const w = workshops.find(x => x.id === id);
-      if (w) setSelectedServicePOI({ kind: 'workshop', item: w });
+      if (w) openService('workshop', w);
     } else {
       const t = tyreShops.find(x => x.id === id);
-      if (t) setSelectedServicePOI({ kind: 'tyre_shop', item: t });
+      if (t) openService('tyre_shop', t);
     }
   }
 
-  function haversineKm(a: Coordinates, b: Coordinates): number {
-    const R = 6371;
-    const dLat = (b.latitude  - a.latitude)  * Math.PI / 180;
-    const dLon = (b.longitude - a.longitude) * Math.PI / 180;
-    const x = Math.sin(dLat / 2) ** 2 +
-      Math.cos(a.latitude * Math.PI / 180) * Math.cos(b.latitude * Math.PI / 180) *
-      Math.sin(dLon / 2) ** 2;
-    return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+  function openCharger(c: EVCharger) {
+    setSelectedServicePOI(null);
+    setSelectedCharger(c);
+    flyTo([c.coordinates.longitude, c.coordinates.latitude], 14.5, 420);
   }
+
+  function openService(kind: 'workshop' | 'tyre_shop', item: EVWorkshop | TyreShop) {
+    setSelectedCharger(null);
+    setSelectedServicePOI({ kind, item });
+    flyTo([item.coordinates.longitude, item.coordinates.latitude], 14.5, 300);
+  }
+
+  // Everything on the map that is close enough to matter, nearest first. When nothing is within
+  // reach, the nearest few in the country, so the list is never a dead end.
+  const { places, placesWithin } = React.useMemo(() => {
+    const km = (c: Coordinates) => (userLocation ? haversineKm(userLocation, c) : null);
+    const all: Place[] = [
+      ...visibleChargers.map(c => ({ kind: 'charger' as const, item: c, km: km(c.coordinates) })),
+      ...(showWorkshops ? workshops.map(w => ({ kind: 'workshop' as const, item: w, km: km(w.coordinates) })) : []),
+      ...(showTyreShops ? tyreShops.map(x => ({ kind: 'tyre_shop' as const, item: x, km: km(x.coordinates) })) : []),
+    ];
+    if (userLocation) all.sort((a, b) => a.km! - b.km!);
+    const within = userLocation ? all.filter(p => p.km! <= CHARGER_SEARCH_RADIUS_KM).length : 0;
+    return { places: all.slice(0, within > 0 ? Math.min(within, MAX_LISTED) : 10), placesWithin: within };
+  }, [visibleChargers, workshops, tyreShops, showWorkshops, showTyreShops, userLocation]);
 
   const distToDestKm = React.useMemo(() => {
     if (!userLocation || !destination) return null;
@@ -702,7 +633,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   }, [isNavigating, routeSteps, currentStepIdx, trafficFactor, currentSpeedKmh, userLocation, analysis]);
   const etaMin = rawEtaMin !== null ? calcSmartETA(rawEtaMin, driverProfile) : null;
 
-  const routeLineColor = trafficFactor < 1.1 ? '#C1FF72'
+  const routeLineColor = trafficFactor < 1.1 ? LIME
     : trafficFactor < 1.3 ? '#F59E0B'
     : '#EF4444';
 
@@ -713,11 +644,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       setIsNavigating(false);
       const summary = endTrip();
       if (summary) updateDriverProfile(summary).then(setDriverProfile).catch(() => {});
-      if (arrivalChargerRef.current && !activeChargerSessionRef.current) {
-        setArrivalModalVisible(true);
-      } else {
-        Alert.alert('Arrived!', `You have arrived at ${destination?.label ?? 'your destination'}.`);
-      }
+      setArrivalModalVisible(true);
     }
   }, [distToDestKm, isNavigating]);
 
@@ -877,19 +804,31 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
   }
 
   function fmtElapsed(sec: number): string {
+    const pad = (v: number) => String(v).padStart(2, '0');
     const h = Math.floor(sec / 3600);
-    const m = Math.floor((sec % 3600) / 60);
-    const s = sec % 60;
-    if (h > 0) return `${h}h ${m}m`;
-    if (m > 0) return `${m}m ${s}s`;
-    return `${s}s`;
+    return `${h > 0 ? `${h}:` : ''}${pad(Math.floor((sec % 3600) / 60))}:${pad(sec % 60)}`;
+  }
+
+  function openFinish() {
+    const charger = nearbyChargers.find(c => c.id === activeChargerSession?.chargerId);
+    const listed = charger?.connectors.map(c => c.type) ?? [];
+    const plug = (['CCS', 'Type2', 'CHAdeMO'] as const).find(p => listed.includes(p) && fitsCar({ connectors: [{ type: p } as EVCharger['connectors'][number]] }, vehicle));
+    if (plug) setSessionConnector(plug);
+    setEndSessionVisible(true);
+  }
+
+  function discardSession() {
+    Alert.alert('Delete this charge?', "It won't be saved to your history.", [
+      { text: 'Keep it', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => { endChargerSession(); setEndSessionVisible(false); } },
+    ]);
   }
 
   function handleSaveSession() {
     if (!activeChargerSession) return;
     const kwh = parseFloat(sessionKwhText);
     if (isNaN(kwh) || kwh <= 0) {
-      Alert.alert('Missing info', 'Please enter the kWh added.');
+      Alert.alert('How much did you add?', 'Enter the energy in kWh. The charger or its app shows it when you finish.');
       return;
     }
     const cost = parseFloat(sessionCostText);
@@ -925,7 +864,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     setSessionCostText('');
     setSessionDistText('');
     setSessionConnector('CCS');
-    Alert.alert('Session saved!', 'Your charging session has been logged.');
+    Alert.alert('Charge saved', 'You can see it in My car.');
   }
 
   const routeGeoJSON = React.useMemo(() => {
@@ -944,30 +883,62 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
     };
   }, [routeLine, remainingRoute, isNavigating]);
 
-  // Show recents when input is focused, empty, and no destination selected yet
-  const showRecents = searchFocused && !destText.trim() && !destination && recentDests.length > 0;
-
-  // The map runs full-bleed under the status bar, so the clock/battery colour must follow the MAP
-  // (day/night style follows the phone's appearance and the clock), not the app theme toggle.
-  // While navigating, the near-black maneuver banner sits at the top, so text is always light.
-  const statusBarStyle = isNavigating || mapStyle === NIGHT_STYLE ? 'light' : 'dark';
-  // While a route is being planned, previewed or driven, cluster discs step back so they don't compete with it.
+  // While a route is being planned, previewed or driven, chargers step back so they don't compete with it.
   const routeActive = isNavigating || loading || !!analysis || routeLine.length > 1;
   const clusterFade = routeActive ? 0.3 : 1;
+  const picked = !!selectedCharger || !!selectedServicePOI;
+  const charging = !!activeChargerSession && !routeActive && !picked;
+  const idle = !routeActive && !picked && !charging;
+  const attributionBottom = isNavigating ? navHudHeight + 8 : routeActive ? routePanelH + 8 : LIST_PEEK + 8;
+  const filterCount = (filters.minKw > 0 ? 1 : 0) + (filters.workshops ? 1 : 0) + (filters.tyres ? 1 : 0)
+    + (filters.chargers ? 0 : 1) + (vehicle && !filters.fits ? 1 : 0);
+  const setFilter = (f: Partial<Filters>) => setFilters(prev => ({ ...prev, ...f }));
+  const carName = vehicle ? `${vehicle.make} ${vehicle.model}` : null;
+  // Driving instructions only make sense from where the phone is.
+  const startsElsewhere = !!customOrigin && (!userLocation || haversineKm(customOrigin.coordinates, userLocation) > 1);
 
+  useEffect(() => { onDrivingChange(isNavigating); }, [isNavigating]);
+
+  // Android back button: step out of whatever is open on the map.
+  useEffect(() => {
+    if (activeTab !== 'Navigation') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (isNavigating) { handleEndNavigation(); return true; }
+      if (picked) { setSelectedCharger(null); setSelectedServicePOI(null); return true; }
+      if (routeActive) { clearRoute(); return true; }
+      return false;
+    });
+    return () => sub.remove();
+  }, [activeTab, isNavigating, picked, routeActive]);
+
+  const chargerMatches = React.useMemo(() => {
+    const q = destText.trim().toLowerCase();
+    if (!searchOpen || q.length < 2) return [];
+    const hits = nearbyChargers.filter(c => c.name.toLowerCase().includes(q));
+    if (userLocation) hits.sort((a, b) => haversineKm(userLocation, a.coordinates) - haversineKm(userLocation, b.coordinates));
+    return hits.slice(0, 4);
+  }, [destText, searchOpen, nearbyChargers, userLocation]);
+
+  function closeSearch() {
+    Keyboard.dismiss();
+    clearRoute();
+    setSearchOpen(false);
+  }
+
+  const step = routeSteps[currentStepIdx];
+  const nextStep = routeSteps[currentStepIdx + 1];
 
   return (
     <View style={s.root}>
-      {/* Mounted only while this tab is visible; expo-status-bar merges in mount order, so this wins over the
-          app-level StatusBar in App.tsx here and hands control back when the user leaves the tab. */}
-      {activeTab === 'Navigation' && <StatusBar style={statusBarStyle} animated />}
-      <View style={s.mapContainer}>
       <View style={StyleSheet.absoluteFill}>
       <Mapbox.MapView
         style={{ flex: 1 }}
         styleURL={mapStyle}
         compassEnabled={false}
         scaleBarEnabled={false}
+        logoPosition={{ bottom: attributionBottom, left: 12 }}
+        attributionPosition={{ bottom: attributionBottom, left: 100 }}
+        onPress={() => { setSelectedCharger(null); setSelectedServicePOI(null); }}
         onDidFinishLoadingMap={() => {
           mapLoadedRef.current = true;
           if (userLocation) centerOnUserOnce(userLocation);
@@ -1017,8 +988,8 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             coordinate={[userLocation.longitude, userLocation.latitude]}
           >
             <View style={{ width: 52, height: 52, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: `${userHeading ?? 0}deg` }] }}>
-              <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: PIN_INK, borderWidth: 3, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.35, shadowRadius: 4 }}>
-                <MaterialCommunityIcons name="navigation" size={22} color={PIN_DC} />
+              <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: INK, borderWidth: 3, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.35, shadowRadius: 4 }}>
+                <Icon name="navigation" size={22} color={LIME} />
               </View>
             </View>
             <Mapbox.Callout title="" />
@@ -1026,13 +997,14 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
         )}
 
         {/* Charger pins: ONE clustered GeoJSON source instead of ~1,000 native PointAnnotations.
-            Clusters are dark discs with a lime ring and a count; single chargers keep the semantic pin
-            colours (PIN_*) with a bolt / plug glyph. Tapping a cluster zooms in; tapping a pin opens the sheet. */}
+            Clusters are dark discs with a lime ring and a count; a single charger is a lime pill with its
+            speed in kW (grey = listed as out of service), drawn larger while it is selected. Tapping a cluster zooms in; tapping a pin opens the sheet. */}
         <Mapbox.Images
           images={{
-            'pin-bolt':         { image: require('../../../assets/map/pin-bolt.png'),         scale: 3 },
-            'pin-plug':         { image: require('../../../assets/map/pin-plug.png'),         scale: 3 },
-            'pin-bolt-outline': { image: require('../../../assets/map/pin-bolt-outline.png'), scale: 3 },
+            'pill-lime': { image: require('../../../assets/map/pill-lime.png'), scale: 3 },
+            'pill-grey': { image: require('../../../assets/map/pill-grey.png'), scale: 3 },
+            'dot-lime': { image: require('../../../assets/map/dot-lime.png'), scale: 3 },
+            'dot-grey': { image: require('../../../assets/map/dot-grey.png'), scale: 3 },
             'pin-workshop':     { image: require('../../../assets/map/pin-workshop.png'),     scale: 3 },
             'pin-tyre':         { image: require('../../../assets/map/pin-tyre.png'),         scale: 3 },
             'cluster-service':  { image: require('../../../assets/map/cluster-service.png'),  scale: 3 },
@@ -1053,10 +1025,10 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             id="chargerClusters"
             filter={['has', 'point_count']}
             style={{
-              circleColor: PIN_SERVICE,
+              circleColor: INK,
               circleRadius: CLUSTER_DISC_RADIUS,
               circleStrokeWidth: 2.5,
-              circleStrokeColor: PIN_DC,
+              circleStrokeColor: LIME,
               circleOpacity: clusterFade,
               circleStrokeOpacity: clusterFade,
               circleOpacityTransition: { duration: 300, delay: 0 },
@@ -1076,27 +1048,24 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
               textOpacityTransition: { duration: 300, delay: 0 },
             }}
           />
-          <Mapbox.CircleLayer
+          <Mapbox.SymbolLayer
             id="chargerPins"
             filter={['!', ['has', 'point_count']]}
             style={{
-              circleRadius: 11,
-              circleColor: ['case', ['==', ['get', 'status'], 'offline'], PIN_OFFLINE,
-                ['match', ['get', 'connectorType'], 'DCFast', PIN_DC, 'AC', PIN_AC, PIN_REGIONAL]],
-              circleOpacity: ['case', ['==', ['get', 'status'], 'offline'], 0.45, 1],
-              circleStrokeWidth: 1.5,
-              circleStrokeColor: 'rgba(0,0,0,0.6)',
-            }}
-          />
-          <Mapbox.SymbolLayer
-            id="chargerPinIcons"
-            filter={['!', ['has', 'point_count']]}
-            style={{
-              iconImage: ['match', ['get', 'connectorType'], 'DCFast', 'pin-bolt', 'AC', 'pin-plug', 'pin-bolt-outline'],
-              iconSize: 0.9,
+              iconImage: ['concat', ['case', ['==', ['get', 'kw'], ''], 'dot-', 'pill-'], ['case', ['get', 'off'], 'grey', 'lime']],
+              iconSize: ['case', ['==', ['get', 'id'], selectedCharger?.id ?? ''], 1.3, 1],
               iconAllowOverlap: true,
               iconIgnorePlacement: true,
-              iconOpacity: ['case', ['==', ['get', 'status'], 'offline'], 0.45, 1],
+              iconOpacity: clusterFade,
+              textField: ['get', 'kw'],
+              textFont: ['DIN Pro Bold', 'Arial Unicode MS Bold'],
+              textSize: ['case', ['==', ['get', 'id'], selectedCharger?.id ?? ''], 19.5, 15],
+              textColor: INK,
+              textOffset: [0.68, 0],
+              textAllowOverlap: true,
+              textIgnorePlacement: true,
+              textOpacity: clusterFade,
+              symbolSortKey: ['case', ['==', ['get', 'id'], selectedCharger?.id ?? ''], 1, 0],
             }}
           />
         </Mapbox.ShapeSource>
@@ -1154,7 +1123,7 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
             ]}
           >
             <View style={s.stopMarker}>
-              <MaterialCommunityIcons name="lightning-bolt" size={12} color="#fff" />
+              <Icon name="lightning-bolt" size={16} color={INK} />
             </View>
             <Mapbox.Callout title="" />
           </Mapbox.PointAnnotation>
@@ -1179,993 +1148,411 @@ export function NavigationScreen({ switchTab, activeTab }: { switchTab: (tab: Ap
       </Mapbox.MapView>
       </View>
 
+      {/* ── Search and quick filters ─────────────────────────────────────────── */}
+      {!routeActive && (
+        <View style={[s.top, { top: insets.top + 8 }]} pointerEvents="box-none">
+          <View style={[s.searchPill, s.lift]}>
+            <TouchableOpacity style={s.searchTap} onPress={() => setSearchOpen(true)} activeOpacity={0.7} accessibilityRole="search" accessibilityLabel="Where to?">
+              <Icon name="magnify" size={25} />
+              <Text style={[T.bodyLg, { color: C.textSub }]}>Where to?</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => switchTab('Profile')} activeOpacity={0.7} hitSlop={6} accessibilityRole="button" accessibilityLabel="My car" style={s.avatar}>
+              <Text style={[T.titleSm, { color: C.onAccent }]}>{(profileName?.trim()[0] ?? 'P').toUpperCase()}</Text>
+            </TouchableOpacity>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={s.chips}>
+            <Chip icon="tune-variant" label={filterCount ? `Filters (${filterCount})` : 'Filters'} style={s.lift} onPress={() => setFilterOpen(true)} />
+            {vehicle && <Chip label="Fits my car" on={filters.fits} style={s.lift} onPress={() => setFilter({ fits: !filters.fits, chargers: true })} />}
+            <Chip label="Fast, 50 kW+" on={filters.minKw >= 50} style={s.lift} onPress={() => setFilter({ minKw: filters.minKw >= 50 ? 0 : 50, chargers: true })} />
+            <Chip label="Workshops" on={filters.workshops} style={s.lift} onPress={() => setFilter({ workshops: !filters.workshops })} />
+          </ScrollView>
+        </View>
+      )}
 
-      {/* ── Priority 2: Recenter button (top-right) ───────────────────────── */}
-      {!isNavigating && (
-        <TouchableOpacity
-          style={[s.recenterBtn, { top: insets.top + 12 }]}
+      {idle && (
+        <CircleBtn
+          icon="crosshairs-gps" label="Show where I am" size={50} bg={sheetBg(C)} style={[s.locate, s.lift, { bottom: LIST_PEEK + 14 }]}
           onPress={() => {
-            if (!userLocation) return;
-            cameraRef.current?.setCamera({
-              centerCoordinate: [userLocation.longitude, userLocation.latitude],
-              zoomLevel: 15,
-              animationDuration: 600,
-            });
+            if (!userLocation) { if (locationOff) Linking.openSettings(); return; }
+            flyTo([userLocation.longitude, userLocation.latitude], 14, LIST_PEEK);
           }}
-        >
-          <MaterialCommunityIcons name="crosshairs-gps" size={20} color={C.text} />
-        </TouchableOpacity>
+        />
       )}
 
-      {/* ── Maneuver banner (navigation only) ───────────────────────────────── */}
-      {isNavigating && (
-        <SafeAreaView style={s.maneuverBanner} edges={['top']}>
-          {isRerouting ? (
-            <View style={s.maneuverInner}>
-              <View style={[s.maneuverIconWrap, { backgroundColor: '#F59E0B' }]}>
-                <MaterialCommunityIcons name="navigation" size={28} color="#000" />
-              </View>
-              <View style={s.maneuverInfo}>
-                <Text style={s.maneuverDist}>Rerouting…</Text>
-                <Text style={s.maneuverStreet}>Calculating a new route</Text>
-              </View>
-              <ActivityIndicator color="#F59E0B" />
-            </View>
-          ) : routeSteps.length > 0 && userLocation && (() => {
-            const step = routeSteps[currentStepIdx];
-            if (!step) return null;
-            const dist = haversineKm(userLocation, step.maneuverLocation);
-            return (
-              <View style={s.maneuverInner}>
-                <View style={s.maneuverIconWrap}>
-                  <MaterialCommunityIcons name={getManeuverIcon(step)} size={34} color="#000" />
-                </View>
-                <View style={s.maneuverInfo}>
-                  <Text style={s.maneuverDist}>{fmtManeuverDist(dist)}</Text>
-                  <Text style={s.maneuverStreet} numberOfLines={2}>{step.instruction}</Text>
-                </View>
-                {routeSteps[currentStepIdx + 1] && (
-                  <View style={s.maneuverNext}>
-                    <Text style={s.maneuverNextLabel}>Then</Text>
-                    <MaterialCommunityIcons name={getManeuverIcon(routeSteps[currentStepIdx + 1])} size={18} color="#9A9A9A" />
-                  </View>
-                )}
-              </View>
+      {/* ── Nearby list ──────────────────────────────────────────────────────── */}
+      {idle && (
+        <NearbySheet
+          topGap={insets.top + 118}
+          title={places.length > 0 && placesWithin === 0 && userLocation ? 'Nearest to you' : vehicle && filters.fits && filters.chargers ? 'Good for your car' : 'Near you'}
+          sub={locationOff ? undefined
+            : !userLocation ? 'Finding where you are'
+            : placesWithin > 0 ? `${placesWithin} within ${CHARGER_SEARCH_RADIUS_KM} km` : undefined}
+          places={places}
+          header={locationOff
+            ? <Row icon="map-marker-off" title="Location is off" sub="Turn it on to see how far each charger is." chevron onPress={() => Linking.openSettings()} />
+            : null}
+          empty={nearbyChargers.length === 0
+            ? <Sub style={{ paddingVertical: 14 }}>Loading chargers. This needs internet the first time.</Sub>
+            : <View><Sub style={{ paddingVertical: 14 }}>Nothing matches your filters.</Sub><Btn kind="quiet" onSheet label="Clear filters" onPress={() => setFilters(DEFAULT_FILTERS)} /></View>}
+          renderPlace={p => {
+            if (p.kind !== 'charger') return (
+              <Row icon={p.kind === 'workshop' ? 'wrench' : 'car-tire-alert'} title={p.item.name} titleLines={1}
+                sub={[p.km != null ? fmtKm(p.km) : null, p.kind === 'workshop' ? 'Workshop' : 'Tyre shop'].filter(Boolean).join(', ')}
+                onPress={() => openService(p.kind, p.item)} />
             );
-          })()}
-        </SafeAreaView>
+            const kw = topPowerKw(p.item, vehicle);
+            const min = minutesTo80(p.item, vehicle, batteryPct);
+            return (
+              <Row title={p.item.name} titleLines={1}
+                sub={[p.km != null ? fmtKm(p.km) : null, p.item.status === 'offline' ? 'out of service' : min ? `about ${fmtMin(min)} to 80%` : null].filter(Boolean).join(', ') || undefined}
+                right={kw > 0 ? <Text style={[T.titleSm, { color: p.item.status === 'offline' ? C.textMuted : C.accentFg }]}>{Math.round(kw)} kW</Text> : undefined}
+                onPress={() => openCharger(p.item)} />
+            );
+          }}
+        />
       )}
 
-
-      {/* ── Recenter button (navigation only, shown after the user pans the map) ── */}
-      {isNavigating && mapPannedAway && (
-        <TouchableOpacity
-          style={[s.navRecenterBtn, { bottom: navHudHeight + 16 }]}
-          onPress={handleRecenterNav}
-          activeOpacity={0.85}
-        >
-          <MaterialCommunityIcons name="crosshairs-gps" size={16} color={C.onAccent} />
-          <Text style={s.navRecenterTxt}>Recentre</Text>
-        </TouchableOpacity>
-      )}
-
-      {/* ── Navigation HUD ───────────────────────────────────────────────────── */}
-      {isNavigating && (
-        <View style={s.navHUD} onLayout={(e) => setNavHudHeight(e.nativeEvent.layout.height)}>
-          <SafeAreaView edges={['bottom']}>
-            <View style={s.navStats}>
-              <View style={s.navStat}>
-                <Text style={s.navVal}>
-                  {remainingDistKm !== null
-                    ? remainingDistKm < 1
-                      ? `${Math.round(remainingDistKm * 1000)} m`
-                      : `${remainingDistKm.toFixed(1)} km`
-                    : '—'}
-                </Text>
-                <Text style={s.navLabel}>Remaining</Text>
-              </View>
-              <View style={s.navDivider} />
-              <View style={s.navStat}>
-                <Text style={s.navVal}>{etaMin !== null ? fmtMin(etaMin) : '—'}</Text>
-                <Text style={s.navLabel}>{driverProfile.tripsRecorded > 0 ? 'Smart ETA' : 'ETA'}</Text>
-              </View>
-              <View style={s.navDivider} />
-              <View style={[s.navStat, { flex: 2 }]}>
-                <Text style={s.navDest} numberOfLines={1}>{destination?.label ?? ''}</Text>
-                <Text style={s.navLabel}>Destination</Text>
-              </View>
-            </View>
-            {/* Active charging session row */}
-            {activeChargerSession && (
-              <View style={[s.chargingRow, { backgroundColor: C.accent + '15', borderColor: C.accentFg + '33', marginBottom: 10 }]}>
-                <MaterialCommunityIcons name="lightning-bolt" size={16} color={C.accentFg} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[s.chargingRowTxt, { color: C.accentFg }]} numberOfLines={1}>{activeChargerSession.chargerName}</Text>
-                  <Text style={[s.chargingRowSub, { color: C.accentFg }]}>Charging · {fmtElapsed(elapsedSec)}</Text>
-                </View>
-                <TouchableOpacity
-                  style={[s.stopChargingBtn, { backgroundColor: C.red }]}
-                  onPress={() => setEndSessionVisible(true)}
-                  activeOpacity={0.8}
-                >
-                  <MaterialCommunityIcons name="stop" size={13} color="#fff" />
-                  <Text style={s.stopChargingTxt}>Stop</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-            {/* Priority 1: mute button alongside end navigation */}
-            <View style={s.navBtnRow}>
-              <TouchableOpacity style={[s.endNavBtn, { flex: 1 }]} onPress={handleEndNavigation}>
-                <Text style={s.endNavTxt}>End Navigation</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={s.muteBtn} onPress={() => setIsMuted(v => !v)}>
-                <MaterialCommunityIcons
-                  name={isMuted ? 'volume-off' : 'volume-high'}
-                  size={20}
-                  color={isMuted ? C.textSub : C.text}
-                />
-              </TouchableOpacity>
-            </View>
-          </SafeAreaView>
-        </View>
-      )}
-
-      {/* ── Search panel: hidden when route is active (route summary takes over) ── */}
-      {!isNavigating && !loading && !analysis && routeLine.length < 2 && (
-        <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-            <SafeAreaView
-              style={[s.searchPanel, { bottom: keyboardOffset > 0 ? keyboardOffset : 0 }]}
-              edges={[]}
-            >
-              {/* column-reverse: first child = visual bottom (closest to thumb) */}
-
-              {/* 1st — search input card */}
-              <View style={s.inputCard}>
-                <View style={s.inputRow}>
-                  <View style={s.dot} />
-                  <Text style={s.originText} numberOfLines={1}>{customOrigin?.label ?? 'My Location'}</Text>
-                  <TouchableOpacity style={s.swapBtn} onPress={handleSwap} disabled={!destination}>
-                    <MaterialCommunityIcons name="refresh" size={18} color={destination ? C.accentFg : C.textSub} />
-                  </TouchableOpacity>
-                </View>
-                <View style={s.inputDivider} />
-                <TouchableOpacity style={s.inputRow} activeOpacity={1} onPress={() => inputRef.current?.focus()}>
-                  <View style={[s.dot, { backgroundColor: C.red }]} />
-                  <TextInput
-                    ref={inputRef}
-                    style={s.destInput}
-                    placeholder="Where to?"
-                    placeholderTextColor={C.textSub}
-                    value={destText}
-                    onChangeText={handleSearch}
-                    onFocus={() => {
-                      if (blurTimeoutRef.current) clearTimeout(blurTimeoutRef.current);
-                      setSearchFocused(true);
-                    }}
-                    onBlur={() => {
-                      blurTimeoutRef.current = setTimeout(() => setSearchFocused(false), 200);
-                    }}
-                  />
-                  {destLoading && <ActivityIndicator size="small" color={C.accentFg} />}
-                  {destText.length > 0 && !destLoading && (
-                    <TouchableOpacity onPress={() => { setDestText(''); setDestination(null); setCustomOrigin(null); setDestResults([]); }}>
-                      <MaterialCommunityIcons name="close" size={18} color={C.textSub} />
-                    </TouchableOpacity>
-                  )}
-                </TouchableOpacity>
-              </View>
-
-              {/* 2nd — search results (grow upward above filter) */}
-              {destResults.length > 0 && (
-                <View style={s.dropdown}>
-                  {destResults.map((r, i) => (
-                    <TouchableOpacity
-                      key={i}
-                      style={[s.dropItem, i < destResults.length - 1 && s.dropDivider]}
-                      onPress={() => handleSelect(r)}
-                    >
-                      <MaterialCommunityIcons name="map-marker" size={17} color={C.accentFg} />
-                      <Text style={s.dropText} numberOfLines={1}>{r.label}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              )}
-
-              {/* 2nd (alt) — recent destinations */}
-              {showRecents && (
-                <View style={s.dropdown}>
-                  <Text style={s.recentHeader}>Recent</Text>
-                  {recentDests.map((r, i) => (
-                    <TouchableOpacity
-                      key={i}
-                      style={[s.dropItem, i < recentDests.length - 1 && s.dropDivider]}
-                      onPress={() => handleSelect(r)}
-                    >
-                      <MaterialCommunityIcons name="clock-outline" size={17} color={C.textSub} />
-                      <Text style={s.dropText} numberOfLines={1}>{r.label}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              )}
-
-              {/* 3rd — nearby POIs (filtered by active layers), idle state only */}
-              {!searchFocused && !destText.trim() && !destination && (() => {
-                type NearbyItem =
-                  | { kind: 'charger';   data: EVCharger   }
-                  | { kind: 'workshop';  data: EVWorkshop  }
-                  | { kind: 'tyre_shop'; data: TyreShop    };
-                const allItems: NearbyItem[] = [
-                  ...visibleChargers.map(c => ({ kind: 'charger'  as const, data: c })),
-                  ...(showWorkshops  ? workshops.map(w  => ({ kind: 'workshop'  as const, data: w })) : []),
-                  ...(showTyreShops  ? tyreShops.map(s  => ({ kind: 'tyre_shop' as const, data: s })) : []),
-                ];
-                if (allItems.length === 0) return null;
-                const sorted = userLocation
-                  ? [...allItems].sort((a, b) => haversineKm(userLocation, a.data.coordinates) - haversineKm(userLocation, b.data.coordinates))
-                  : allItems;
-                const topItems = sorted.slice(0, 8);
-                return (
-                  <View style={s.nearbyWrapper}>
-                    <View style={s.nearbyHeader}>
-                      <TouchableOpacity style={[s.layersBtn, activeFilters.size > 0 && s.layersBtnActive]} onPress={() => setLayersVisible(true)}>
-                        <MaterialCommunityIcons name="tune-variant" size={15} color={activeFilters.size > 0 ? C.onAccent : C.textSub} />
-                        <Text style={[s.layersBtnTxt, activeFilters.size > 0 && s.layersBtnTxtActive]}>Filter</Text>
-                        {activeFilters.size > 0 && (
-                          <View style={s.layersBadge}><Text style={s.layersBadgeTxt}>{activeFilters.size}</Text></View>
-                        )}
-                      </TouchableOpacity>
-                      <Text style={s.nearbyHeaderCount}>{allItems.length} nearby</Text>
-                    </View>
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      style={s.nearbyScroll}
-                      contentContainerStyle={s.nearbyScrollContent}
-                      decelerationRate="fast"
-                    >
-                      {topItems.map((item) => {
-                        const distKm = userLocation ? haversineKm(userLocation, item.data.coordinates) : null;
-                        const distLabel = distKm != null
-                          ? (distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(1)} km`)
-                          : null;
-
-                        let iconBg: string;
-                        let iconFg: string;
-                        let iconName: string;
-                        let itemName: string;
-                        let onPress: () => void;
-
-                        if (item.kind === 'charger') {
-                          const c = item.data;
-                          const isDCFast = c.connectors.some(con => con.type === 'CCS' || con.type === 'CHAdeMO' || con.type === 'Tesla');
-                          const isAC     = c.connectors.some(con => con.type === 'Type2' || con.type === 'Type1');
-                          iconBg   = isDCFast ? PIN_DC : isAC ? PIN_AC : PIN_REGIONAL;
-                          iconFg   = PIN_INK;
-                          iconName  = isDCFast ? 'lightning-bolt' : isAC ? 'power-plug' : 'lightning-bolt-outline';
-                          itemName  = c.name;
-                          onPress   = () => { setSelectedCharger(c); cameraRef.current?.setCamera({ centerCoordinate: [c.coordinates.longitude, c.coordinates.latitude], zoomLevel: 15, animationDuration: 600 }); };
-                        } else if (item.kind === 'workshop') {
-                          const w = item.data as EVWorkshop;
-                          iconBg   = PIN_SERVICE;
-                          iconFg   = '#FFFFFF';
-                          iconName  = 'wrench';
-                          itemName  = w.name;
-                          onPress   = () => { setSelectedServicePOI({ kind: 'workshop', item: w }); cameraRef.current?.setCamera({ centerCoordinate: [w.coordinates.longitude, w.coordinates.latitude], zoomLevel: 15, animationDuration: 600 }); };
-                        } else {
-                          const shop = item.data as TyreShop;
-                          iconBg   = PIN_SERVICE;
-                          iconFg   = '#FFFFFF';
-                          iconName  = 'car-tire-alert';
-                          itemName  = shop.name;
-                          onPress   = () => { setSelectedServicePOI({ kind: 'tyre_shop', item: shop }); cameraRef.current?.setCamera({ centerCoordinate: [shop.coordinates.longitude, shop.coordinates.latitude], zoomLevel: 15, animationDuration: 600 }); };
-                        }
-
-                        return (
-                          <TouchableOpacity
-                            key={`${item.kind}-${item.data.id}`}
-                            style={s.nearbyCard}
-                            onPress={onPress}
-                            activeOpacity={0.75}
-                          >
-                            <View style={[s.nearbyCardIconTile, { backgroundColor: iconBg }, iconBg === PIN_SERVICE && { borderRadius: 12, borderWidth: 2, borderColor: '#fff' }]}>
-                              <MaterialCommunityIcons name={iconName as any} size={18} color={iconFg} />
-                            </View>
-                            <View style={s.nearbyCardInfo}>
-                              <Text style={s.nearbyCardName} numberOfLines={1}>{itemName}</Text>
-                              {distLabel && <Text style={s.nearbyCardDist}>{distLabel}</Text>}
-                            </View>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </ScrollView>
-                  </View>
-                );
-              })()}
-
-              {/* Filter moved into nearbyHeader */}
-            </SafeAreaView>
-
-        </View>
-      )}
-
-      {/* ── Route summary panel ─────────────────────────────────────────────── */}
-      {!isNavigating && (loading || analysis || routeLine.length > 1) && (
-        <View style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end' }]} pointerEvents="box-none">
-          <View style={s.bottomPanel} onLayout={(e) => setRoutePanelH(Math.round(e.nativeEvent.layout.height))}>
-            <View style={s.routeHeader}>
-              <Text style={s.routeDestLabel} numberOfLines={1}>{destination?.label ?? 'Route'}</Text>
-              <TouchableOpacity onPress={() => { setDestination(null); setDestText(''); setAnalysis(null); setRouteLine([]); setDestinationCharger(null); }} hitSlop={8}>
-                <MaterialCommunityIcons name="close" size={18} color={C.textSub} />
-              </TouchableOpacity>
-            </View>
-          {loading ? (
-            <View style={s.loadingRow}>
-              <ActivityIndicator color={C.accentFg} />
-              <Text style={s.loadingTxt}>Calculating route…</Text>
-            </View>
-          ) : analysis ? (
-            <>
-              <View style={s.statsRow}>
-                <View style={s.stat}>
-                  <Text style={s.statVal}>{Math.round(analysis.distanceKm)} km</Text>
-                  <Text style={s.statLabel}>Total Distance</Text>
-                </View>
-                <View style={s.statDiv} />
-                <View style={s.stat}>
-                  <BatteryIndicator pct={analysis.suggestion?.arrivalBatteryAfterStop ?? analysis.arrivalBatteryPct} />
-                  <Text style={s.statLabel}>Est. Arrival Battery</Text>
-                </View>
-                <View style={s.statDiv} />
-                <View style={s.stat}>
-                  <Text style={s.statVal}>{fmtMin(totalMin)}</Text>
-                  <Text style={s.statLabel}>Est. Travel Time</Text>
-                </View>
-              </View>
-
-              <View style={s.stepsWrap}>
-                <View style={s.step}>
-                  <View style={s.stepLeft}>
-                    <View style={[s.stepDot, { backgroundColor: C.accent }]} />
-                    <View style={s.stepLine} />
-                  </View>
-                  <View style={s.stepBody}>
-                    <Text style={s.stepTitle}>Depart</Text>
-                    <Text style={s.stepSub} numberOfLines={1}>My Location</Text>
-                  </View>
-                  <BatteryIndicator pct={batteryPct} />
-                </View>
-
-                {analysis.suggestion && (
-                  <View style={s.step}>
-                    <View style={s.stepLeft}>
-                      <View style={[s.stepDot, { backgroundColor: C.yellow }]} />
-                      <View style={s.stepLine} />
-                    </View>
-                    <View style={s.stepBody}>
-                      <Text style={s.stepTitle}>Charge Stop (recommended)</Text>
-                      <Text style={s.stepSub} numberOfLines={1}>{analysis.suggestion.charger.name}</Text>
-                      {analysis.suggestion.charger.pricing ? (
-                        <Text style={s.stopPrice}>{analysis.suggestion.charger.pricing}</Text>
-                      ) : null}
-                    </View>
-                    <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                      <Text style={s.chargeTime}>{analysis.suggestion.chargingMin} min</Text>
-                      <Text style={s.chargeAdded}>+{analysis.suggestion.chargeToPct - analysis.suggestion.chargeFromPct}%</Text>
-                      <TouchableOpacity
-                        style={[s.addStopBtn, chargeStopIncluded && s.addStopBtnActive]}
-                        onPress={handleToggleChargeStop}
-                        disabled={stopRouteLoading}
-                      >
-                        {stopRouteLoading ? (
-                          <ActivityIndicator size="small" color={chargeStopIncluded ? C.onAccent : C.text} />
-                        ) : (
-                          <Text style={[s.addStopTxt, chargeStopIncluded && s.addStopTxtActive]}>
-                            {chargeStopIncluded ? '✓ In Route' : '+ Add Stop'}
-                          </Text>
-                        )}
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                )}
-
-                <View style={[s.step, { marginBottom: 0 }]}>
-                  <View style={s.stepLeft}>
-                    <View style={[s.stepDot, { backgroundColor: C.red }]} />
-                  </View>
-                  <View style={s.stepBody}>
-                    <Text style={s.stepTitle}>Arrival</Text>
-                    <Text style={s.stepSub} numberOfLines={1}>{destination?.label}</Text>
-                  </View>
-                  <BatteryIndicator pct={analysis.suggestion?.arrivalBatteryAfterStop ?? analysis.arrivalBatteryPct} />
-                </View>
-              </View>
-
-              <TouchableOpacity style={s.startBtn} onPress={handleStartNavigation}>
-                <Text style={s.startBtnTxt}>Start Navigation</Text>
-              </TouchableOpacity>
-            </>
-          ) : routeLine.length > 1 ? (
-            <>
-              <TouchableOpacity style={s.startBtn} onPress={handleStartNavigation}>
-                <Text style={s.startBtnTxt}>Start Navigation</Text>
-              </TouchableOpacity>
-            </>
-          ) : null}
+      {/* ── Charging now ─────────────────────────────────────────────────────── */}
+      {charging && activeChargerSession && (
+        <View style={s.panel}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Icon name="lightning-bolt" size={26} color={C.accentFg} />
+            <H3 lines={1} style={{ flex: 1 }}>{activeChargerSession.chargerName}</H3>
           </View>
+          <Text style={s.timer} accessibilityLabel={`Charging for ${fmtMin(elapsedSec / 60)}`}>{fmtElapsed(elapsedSec)}</Text>
+          <Sub style={{ marginBottom: 16 }}>
+            Plugged in since {new Date(activeChargerSession.startTime).toLocaleTimeString('en-MY', { hour: 'numeric', minute: '2-digit' })}. Check your car or the charger for the battery level.
+          </Sub>
+          <Btn label="I've finished" onPress={openFinish} />
         </View>
       )}
 
-      </View>{/* ── end mapContainer ─────────────────────────────────────────────── */}
-
-      {/* ── Floating session banner (active charge, not navigating) ─────────── */}
-      {activeChargerSession && !isNavigating && (
-        <View style={[s.sessionBanner, { backgroundColor: cardBg(C) }]}>
-          <View style={[s.sessionBannerIcon, { backgroundColor: C.accent + '22' }]}>
-            <MaterialCommunityIcons name="lightning-bolt" size={18} color={C.accentFg} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[s.sessionBannerName, { color: C.accentFg }]} numberOfLines={1}>
-              {activeChargerSession.chargerName}
-            </Text>
-            <Text style={[s.sessionBannerSub, { color: C.textSub }]}>Charging · {fmtElapsed(elapsedSec)}</Text>
-          </View>
-          <TouchableOpacity
-            style={[s.stopChargingBtn, { backgroundColor: C.red }]}
-            onPress={() => setEndSessionVisible(true)}
-            activeOpacity={0.8}
-          >
-            <MaterialCommunityIcons name="stop" size={13} color="#fff" />
-            <Text style={s.stopChargingTxt}>Stop</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* ── Arrival prompt modal ──────────────────────────────────────────────── */}
-      <Modal
-        visible={arrivalModalVisible}
-        animationType="fade"
-        transparent
-        presentationStyle="overFullScreen"
-        onRequestClose={() => setArrivalModalVisible(false)}
-      >
-        <View style={s.arrivalOverlay}>
-          <View style={[s.arrivalCard, { backgroundColor: cardBg(C) }]}>
-            <View style={[s.arrivalIconWrap, { backgroundColor: C.accent + '22' }]}>
-              <MaterialCommunityIcons name="map-marker-check" size={32} color={C.accentFg} />
-            </View>
-            <Text style={[s.arrivalTitle, { color: C.text }]}>You've arrived!</Text>
-            <Text style={[s.arrivalCharger, { color: C.accentFg }]} numberOfLines={2}>
-              {arrivalCharger?.name ?? destination?.label ?? 'Your destination'}
-            </Text>
-            <Text style={[s.arrivalHint, { color: C.textSub }]}>
-              Would you like to start a charging session?
-            </Text>
-            <TouchableOpacity
-              style={[s.arrivalStartBtn, { backgroundColor: C.accent }]}
-              onPress={() => {
-                setArrivalModalVisible(false);
-                if (arrivalCharger) {
-                  startChargerSession(arrivalCharger.id, arrivalCharger.name);
-                }
-              }}
-              activeOpacity={0.85}
-            >
-              <MaterialCommunityIcons name="lightning-bolt" size={16} color={C.onAccent} />
-              <Text style={[s.arrivalStartTxt, { color: C.onAccent }]}>Start Charging</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={s.arrivalDismissBtn}
-              onPress={() => setArrivalModalVisible(false)}
-              activeOpacity={0.7}
-            >
-              <Text style={[s.arrivalDismissTxt, { color: C.textSub }]}>Not Now</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
-      {/* ── End session modal ─────────────────────────────────────────────────── */}
-      <Modal visible={endSessionVisible} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={() => setEndSessionVisible(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-          <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setEndSessionVisible(false)} />
-          <View style={[s.endModal, { backgroundColor: cardBg(C) }]}>
-            <View style={[s.endModalHandle, { backgroundColor: C.border }]} />
-            <Text style={[s.endModalTitle, { color: C.text }]}>End charging session</Text>
-
-            {/* Charger (read-only) */}
-            <View style={[s.endModalRow, { backgroundColor: innerBg(C) }]}>
-              <MaterialCommunityIcons name="map-marker" size={15} color={C.accentFg} />
-              <Text style={[s.endModalFixed, { color: C.text }]} numberOfLines={1}>
-                {activeChargerSession?.chargerName ?? ''}
-              </Text>
-            </View>
-
-            {/* Duration hint */}
-            {activeChargerSession && (
-              <Text style={[s.endModalHint, { color: C.textSub }]}>
-                Duration: {fmtElapsed(elapsedSec)}  ·  Started {new Date(activeChargerSession.startTime).toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit' })}
-              </Text>
-            )}
-
-            {/* Connector chips */}
-            <Text style={[s.endModalLabel, { color: C.textSub }]}>Connector type</Text>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {(['CCS', 'Type2', 'CHAdeMO'] as const).map(ct => (
-                <TouchableOpacity
-                  key={ct}
-                  style={[s.connChip, { backgroundColor: sessionConnector === ct ? C.accent : innerBg(C), flex: 1 }]}
-                  onPress={() => setSessionConnector(ct)}
-                >
-                  <Text style={[s.connChipTxt, { color: sessionConnector === ct ? C.onAccent : C.textSub }]}>{ct}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            {/* kWh + Cost */}
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={[s.endModalLabel, { color: C.textSub }]}>kWh added *</Text>
-                <View style={[s.endModalRow, { backgroundColor: innerBg(C) }]}>
-                  <TextInput
-                    style={[s.endModalInput, { color: C.text }]}
-                    placeholder="e.g. 25.5"
-                    placeholderTextColor={C.textSub}
-                    keyboardType="decimal-pad"
-                    value={sessionKwhText}
-                    onChangeText={setSessionKwhText}
-                  />
-                  <Text style={[s.endModalUnit, { color: C.textSub }]}>kWh</Text>
-                </View>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[s.endModalLabel, { color: C.textSub }]}>Cost (optional)</Text>
-                <View style={[s.endModalRow, { backgroundColor: innerBg(C) }]}>
-                  <Text style={[s.endModalUnit, { color: C.textSub }]}>RM</Text>
-                  <TextInput
-                    style={[s.endModalInput, { color: C.text }]}
-                    placeholder="0.00"
-                    placeholderTextColor={C.textSub}
-                    keyboardType="decimal-pad"
-                    value={sessionCostText}
-                    onChangeText={setSessionCostText}
-                  />
-                </View>
-              </View>
-            </View>
-
-            {/* Distance */}
-            <Text style={[s.endModalLabel, { color: C.textSub }]}>
-              km since last charge <Text style={{ opacity: 0.5, fontWeight: '400' }}>(optional)</Text>
-            </Text>
-            <View style={[s.endModalRow, { backgroundColor: innerBg(C) }]}>
-              <MaterialCommunityIcons name="road-variant" size={15} color={C.textSub} />
-              <TextInput
-                style={[s.endModalInput, { color: C.text }]}
-                placeholder="e.g. 150"
-                placeholderTextColor={C.textSub}
-                keyboardType="decimal-pad"
-                value={sessionDistText}
-                onChangeText={setSessionDistText}
-              />
-              <Text style={[s.endModalUnit, { color: C.textSub }]}>km</Text>
-            </View>
-
-            <TouchableOpacity style={[s.endModalSaveBtn, { backgroundColor: C.accent }]} onPress={handleSaveSession}>
-              <MaterialCommunityIcons name="check" size={16} color={C.onAccent} />
-              <Text style={[s.endModalSaveTxt, { color: C.onAccent }]}>Save session</Text>
-            </TouchableOpacity>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
-
-      {/* ── Layers bottom sheet ──────────────────────────────────────────────── */}
-      <Modal visible={layersVisible} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={() => setLayersVisible(false)}>
-        <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setLayersVisible(false)} />
-        <View style={[s.layersSheet, { backgroundColor: cardBg(C) }]}>
-          <View style={[s.layersHandle, { backgroundColor: C.border }]} />
-          <Text style={[s.layersTitle, { color: C.text }]}>Map filter</Text>
-
-          {/* Charger Types */}
-          <Text style={[s.layersSectionLabel, { color: C.textSub }]}>Charger type</Text>
-          {([
-            { key: 'dcfast',   label: 'DC Fast',  sub: 'CCS · CHAdeMO · Tesla', color: PIN_DC, icon: 'lightning-bolt' },
-            { key: 'ac',       label: 'AC',        sub: 'Type 2 · Type 1',       color: PIN_AC, icon: 'power-plug' },
-            { key: 'regional', label: 'Regional',  sub: 'GB/T · Other',          color: PIN_REGIONAL, icon: 'lightning-bolt-outline' },
-          ] as const).map(item => (
-            <TouchableOpacity key={item.key} style={s.layersRow2} onPress={() => toggleFilter(item.key as FilterKey)} activeOpacity={0.7}>
-              <View style={[s.layersDot, { backgroundColor: item.color }]}>
-                <MaterialCommunityIcons name={item.icon} size={16} color={PIN_INK} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[s.layersItemLabel, { color: C.text }]}>{item.label}</Text>
-                <Text style={[s.layersItemSub, { color: C.textSub }]}>{item.sub}</Text>
-              </View>
-              <View style={[s.layersToggle, activeFilters.has(item.key as FilterKey) && { backgroundColor: C.accent, borderColor: C.accent }]}>
-                {activeFilters.has(item.key as FilterKey) && <MaterialCommunityIcons name="check" size={13} color={C.onAccent} />}
-              </View>
-            </TouchableOpacity>
-          ))}
-
-          {/* Services */}
-          <View style={[s.layersDividerH, { backgroundColor: C.border }]} />
-          <Text style={[s.layersSectionLabel, { color: C.textSub }]}>Services</Text>
-          {([
-            { key: 'workshops',  label: 'EV Workshops',  sub: 'Certified EV service centres', color: PIN_SERVICE, icon: 'wrench' },
-            { key: 'tyre_shops', label: 'Tyre Shops',    sub: 'EV-specialist tyre services',  color: PIN_SERVICE, icon: 'car-tire-alert' },
-          ] as const).map(item => (
-            <TouchableOpacity key={item.key} style={s.layersRow2} onPress={() => toggleFilter(item.key as FilterKey)} activeOpacity={0.7}>
-              <View style={[s.layersDot, { backgroundColor: item.color }, item.color === PIN_SERVICE && { borderRadius: 11, borderWidth: 2, borderColor: '#fff' }]}>
-                <MaterialCommunityIcons name={item.icon} size={16} color="#FFFFFF" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[s.layersItemLabel, { color: C.text }]}>{item.label}</Text>
-                <Text style={[s.layersItemSub, { color: C.textSub }]}>{item.sub}</Text>
-              </View>
-              <View style={[s.layersToggle, activeFilters.has(item.key as FilterKey) && { backgroundColor: C.accent, borderColor: C.accent }]}>
-                {activeFilters.has(item.key as FilterKey) && <MaterialCommunityIcons name="check" size={13} color={C.onAccent} />}
-              </View>
-            </TouchableOpacity>
-          ))}
-
-          {activeFilters.size > 0 && (
-            <TouchableOpacity style={s.layersClearBtn} onPress={() => { setActiveFilters(new Set()); setLayersVisible(false); }}>
-              <Text style={[s.layersClearTxt, { color: C.textSub }]}>Clear all filters</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      </Modal>
-
-      {/* ── Priority 3: Charger info sheet ───────────────────────────────────── */}
-      {selectedCharger && (
-        <View style={s.overlay}>
-          {/* Backdrop tap to dismiss */}
-          <TouchableOpacity
-            style={StyleSheet.absoluteFill}
-            activeOpacity={1}
-            onPress={() => setSelectedCharger(null)}
-          />
-          <View style={s.chargerSheet}>
-            <View style={s.sheetHandle} />
-
-            <View style={s.sheetHeaderRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={s.sheetName} numberOfLines={2}>{selectedCharger.name}</Text>
-                {!!selectedCharger.address && (
-                  <Text style={s.sheetAddr} numberOfLines={2}>{selectedCharger.address}</Text>
-                )}
-              </View>
-              <View style={s.statusBadge}>
-                <View style={[s.statusDot, { backgroundColor: STATUS_COLORS[selectedCharger.status] }]} />
-                <Text style={s.statusTxt}>
-                  {selectedCharger.status === 'available' ? 'Available'
-                   : selectedCharger.status === 'occupied' ? 'Occupied'
-                   : selectedCharger.status === 'offline'  ? 'Offline'
-                   : 'Unknown'}
-                </Text>
-              </View>
-            </View>
-
-            {selectedCharger.connectors.length > 0 && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.connectorScroll}>
-                <View style={{ flexDirection: 'row', gap: 8, paddingRight: 4 }}>
-                  {selectedCharger.connectors.map((con, i) => (
-                    <View key={i} style={s.connectorPill}>
-                      <Text style={s.connectorPillType}>{con.type}</Text>
-                      {con.powerKw > 0 && (
-                        <Text style={s.connectorPillPower}>{con.powerKw} kW</Text>
-                      )}
-                    </View>
-                  ))}
-                </View>
-              </ScrollView>
-            )}
-
-            {!!selectedCharger.operator && (
-              <View style={s.sheetInfoRow}>
-                <MaterialCommunityIcons name="lightning-bolt-circle" size={17} color={C.textSub} />
-                <Text style={s.sheetInfoTxt}>{selectedCharger.operator}</Text>
-              </View>
-            )}
-            {!!selectedCharger.pricing && (
-              <View style={s.sheetInfoRow}>
-                <MaterialCommunityIcons name="cash" size={17} color={C.textSub} />
-                <Text style={s.sheetInfoTxt}>{selectedCharger.pricing}</Text>
-              </View>
-            )}
-
-            <View style={s.sheetBtnRow}>
-              <TouchableOpacity style={s.sheetCloseBtn} onPress={() => setSelectedCharger(null)}>
-                <Text style={s.sheetCloseTxt}>Close</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={s.sheetNavBtn}
-                onPress={() => {
-                  setDestination({ label: selectedCharger.name, coordinates: selectedCharger.coordinates });
-                  setDestText(selectedCharger.name);
-                  setDestinationCharger(selectedCharger);
-                  setSelectedCharger(null);
-                }}
-              >
-                <MaterialCommunityIcons name="navigation" size={17} color="#000" />
-                <Text style={s.sheetNavTxt}>Navigate Here</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      )}
-
-      {/* ── Service POI sheet (workshop / tyre shop) ─────────────────────────── */}
-      {selectedServicePOI && (() => {
-        const poi = selectedServicePOI.item;
-        const isWorkshop = selectedServicePOI.kind === 'workshop';
-        const color      = C.text;
-        const icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'] = isWorkshop ? 'wrench' : 'car-tire-alert';
-        const distKm  = userLocation ? haversineKm(userLocation, poi.coordinates) : null;
-        const distLabel = distKm != null
-          ? (distKm < 1 ? `${Math.round(distKm * 1000)} m away` : `${distKm.toFixed(1)} km away`)
-          : null;
-        const workshopPOI = isWorkshop ? (poi as EVWorkshop) : null;
+      {/* ── Charger ──────────────────────────────────────────────────────────── */}
+      {selectedCharger && !routeActive && (() => {
+        const c = selectedCharger;
+        const km = userLocation ? haversineKm(userLocation, c.coordinates) : null;
+        const min = minutesTo80(c, vehicle, batteryPct);
+        const kw = topPowerKw(c, vehicle);
+        const fit = fitsCar(c, vehicle);
+        const facts = [
+          km != null ? { value: fmtKm(km), label: 'away' } : null,
+          min != null ? { value: min === 0 ? 'Now' : fmtMin(min), label: 'to 80%' } : null,
+          kw > 0 ? { value: `${Math.round(kw)} kW`, label: 'top speed' } : null,
+        ].filter(f => f !== null);
+        const address = tidyAddress(c.address);
         return (
-          <View style={s.overlay}>
-            <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setSelectedServicePOI(null)} />
-            <View style={s.chargerSheet}>
-              <View style={s.sheetHandle} />
-              <View style={s.sheetHeaderRow}>
-                <View style={[s.sheetIconCircle, { backgroundColor: innerBg(C) }]}>
-                  <MaterialCommunityIcons name={icon} size={22} color={color} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.sheetName} numberOfLines={2}>{poi.name}</Text>
-                  {!!poi.address && <Text style={s.sheetAddr} numberOfLines={2}>{poi.address}</Text>}
-                </View>
-                {workshopPOI?.isEvCertified && (
-                  <View style={s.statusBadge}>
-                    <View style={[s.statusDot, { backgroundColor: C.accent }]} />
-                    <Text style={s.statusTxt}>EV Certified</Text>
-                  </View>
-                )}
+          <View style={[s.panel, s.tallPanel]}>
+            <View style={s.panelHead}>
+              <View style={{ flex: 1 }}>
+                <Text accessibilityRole="header" numberOfLines={2} style={[T.displaySm, { color: C.text }]}>{c.name}</Text>
+                {address ? <Sub lines={2}>{address}</Sub> : null}
               </View>
-              {(distLabel || poi.phone) && (
-                <View style={s.sheetInfoRow}>
-                  {distLabel && (
-                    <View style={s.sheetInfoChip}>
-                      <MaterialCommunityIcons name="map-marker" size={16} color={C.textSub} />
-                      <Text style={s.sheetInfoTxt}>{distLabel}</Text>
-                    </View>
-                  )}
-                  {poi.phone && (
-                    <View style={s.sheetInfoChip}>
-                      <MaterialCommunityIcons name="phone" size={16} color={C.textSub} />
-                      <Text style={s.sheetInfoTxt}>{poi.phone}</Text>
-                    </View>
-                  )}
-                </View>
-              )}
-              <View style={s.sheetBtnRow}>
-                <TouchableOpacity style={s.sheetCloseBtn} onPress={() => setSelectedServicePOI(null)}>
-                  <Text style={s.sheetCloseTxt}>Close</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={s.sheetNavBtn}
-                  onPress={() => {
-                    setDestination({ label: poi.name, coordinates: poi.coordinates });
-                    setDestText(poi.name);
-                    setSelectedServicePOI(null);
-                  }}
-                >
-                  <MaterialCommunityIcons name="navigation" size={17} color="#000" />
-                  <Text style={s.sheetNavTxt}>Navigate Here</Text>
-                </TouchableOpacity>
-              </View>
+              <CircleBtn icon="close" label="Close" onPress={() => setSelectedCharger(null)} />
             </View>
+            <ScrollView style={{ flexGrow: 0 }} showsVerticalScrollIndicator={false}>
+              {facts.length > 0 && <Stats items={facts} />}
+              {fit === false && <Note text={`None of the plugs listed here fit your ${carName}.`} />}
+              <List style={{ marginTop: 6 }}>
+                {c.connectors.map((con, i) => {
+                  const ok = fitsCar({ connectors: [con] }, vehicle);
+                  return (
+                    <Row key={i} icon="ev-plug-type2" title={CONNECTOR_LABELS[con.type] ?? con.type}
+                      sub={[con.powerKw > 0 ? `${con.powerKw} kW` : 'Speed not listed', con.count > 1 ? `${con.count} plugs` : null].filter(Boolean).join(', ')}
+                      right={ok ? <Text style={[T.label, { color: C.accentFg }]}>Fits your car</Text> : ok === false ? "Doesn't fit" : undefined} />
+                  );
+                })}
+                {c.connectors.length === 0 && <Row icon="ev-plug-type2" title="Plugs not listed" />}
+                {c.pricing ? <Row icon="cash" title={c.pricing} titleLines={3} /> : null}
+                {c.operator ? <Row icon="domain" title={c.operator} /> : null}
+                <Row icon="information-outline" title={STATUS_TEXT[c.status]} sub="We can't see if someone is using it right now." />
+              </List>
+            </ScrollView>
+            <Btn label="Drive here" style={{ marginTop: 10 }} onPress={() => driveTo(c.name, c.coordinates, c)} />
           </View>
         );
       })()}
+
+      {/* ── Workshop or tyre shop ────────────────────────────────────────────── */}
+      {selectedServicePOI && !routeActive && (() => {
+        const poi = selectedServicePOI.item;
+        const workshop = selectedServicePOI.kind === 'workshop';
+        const special = workshop ? (poi as EVWorkshop).isEvCertified : (poi as TyreShop).isEvSpecialist;
+        const km = userLocation ? haversineKm(userLocation, poi.coordinates) : null;
+        const address = tidyAddress(poi.address ?? '');
+        return (
+          <View style={s.panel}>
+            <View style={s.panelHead}>
+              <View style={{ flex: 1 }}>
+                <Text accessibilityRole="header" numberOfLines={2} style={[T.displaySm, { color: C.text }]}>{poi.name}</Text>
+                <Sub lines={2}>{[workshop ? 'Workshop' : 'Tyre shop', km != null ? `${fmtKm(km)} away` : null].filter(Boolean).join(', ')}</Sub>
+              </View>
+              <CircleBtn icon="close" label="Close" onPress={() => setSelectedServicePOI(null)} />
+            </View>
+            <List>
+              {special ? <Row icon="check-decagram" title={workshop ? 'Listed as an EV workshop' : 'Listed as an EV tyre specialist'} /> : null}
+              {address ? <Row icon="map-marker" title={address} titleLines={3} /> : null}
+              {poi.openingHours ? <Row icon="clock-outline" title={poi.openingHours} titleLines={3} /> : null}
+              {poi.phone ? <Row icon="phone" title={poi.phone} chevron onPress={() => { Linking.openURL(`tel:${poi.phone!.replace(/[^+\d]/g, '')}`).catch(() => {}); }} /> : null}
+            </List>
+            <Btn label="Drive here" style={{ marginTop: 12 }} onPress={() => driveTo(poi.name, poi.coordinates)} />
+          </View>
+        );
+      })()}
+
+      {/* ── Route preview ────────────────────────────────────────────────────── */}
+      {routeActive && !isNavigating && (
+        <>
+          <CircleBtn icon="chevron-left" label="Back to the map" size={48} bg={sheetBg(C)} style={[s.routeBack, s.lift, { top: insets.top + 8 }]} onPress={clearRoute} />
+          <View style={s.panel} onLayout={(e) => setRoutePanelH(Math.round(e.nativeEvent.layout.height))}>
+            <View style={s.panelHead}>
+              <View style={{ flex: 1 }}>
+                <Text accessibilityRole="header" numberOfLines={2} style={[T.displaySm, { color: C.text }]}>{destination?.label ?? 'Your route'}</Text>
+                <Sub lead>{loading ? 'Finding the best way' : analysis ? `${fmtKm(analysis.distanceKm)}, ${fmtMin(totalMin)}` : remainingDistKm != null ? fmtKm(remainingDistKm) : ''}</Sub>
+              </View>
+              {!loading && <CircleBtn icon="swap-vertical" label="Swap start and end" onPress={handleSwap} />}
+            </View>
+            {loading ? <ActivityIndicator color={C.accentFg} style={{ marginVertical: 26 }} accessibilityLabel="Loading" /> : (
+              <>
+                {analysis && (
+                  <List style={{ marginBottom: 12 }}>
+                    <Row icon="circle-slice-8" title={customOrigin?.label ?? 'My location'} titleLines={1} right={`${Math.round(batteryPct)}%`} />
+                    {analysis.suggestion && (
+                      <Row icon="lightning-bolt" title={analysis.suggestion.charger.name} titleLines={1}
+                        sub={chargeStopIncluded ? `Charge about ${fmtMin(analysis.suggestion.chargingMin)} to ${analysis.suggestion.chargeToPct}%` : 'Suggested stop to charge'}
+                        right={<Chip label={stopRouteLoading ? 'Wait' : chargeStopIncluded ? 'Remove' : 'Add'} on={!chargeStopIncluded} onSheet onPress={() => { if (!stopRouteLoading) handleToggleChargeStop(); }} />} />
+                    )}
+                    <Row icon="map-marker" title={destination?.label ?? ''} titleLines={1} right={arrivalPct != null ? `about ${arrivalPct}%` : undefined} />
+                  </List>
+                )}
+                {analysis && arrivalPct != null && arrivalPct < 10 && (
+                  <Note style={{ marginTop: 0, marginBottom: 12 }} text={analysis.suggestion ? 'You may run out on the way. Add the stop above.' : "You may run out on the way, and we couldn't find a charger that fits along it. Charge before you go."} />
+                )}
+                {activeChargerSession && (
+                  <Row icon="lightning-bolt" title="Still marked as charging" sub={activeChargerSession.chargerName} chevron onPress={openFinish} />
+                )}
+                {startsElsewhere
+                  ? <Sub style={{ marginBottom: 6 }}>This route starts somewhere else, so it's only a preview.</Sub>
+                  : <Btn label="Start driving" icon="navigation" onPress={handleStartNavigation} />}
+              </>
+            )}
+          </View>
+        </>
+      )}
+
+      {/* ── Driving ──────────────────────────────────────────────────────────── */}
+      {isNavigating && (
+        <>
+          <View style={[s.maneuver, s.lift, { top: insets.top + 6 }]} accessibilityLiveRegion="polite">
+            {isRerouting ? (
+              <>
+                <ActivityIndicator color={C.accentFg} size="large" style={{ width: 58 }} />
+                <Text style={[T.displaySm, { color: C.text, flex: 1 }]}>Finding a new way</Text>
+              </>
+            ) : step && userLocation ? (
+              <>
+                <Icon name={getManeuverIcon(step)} size={58} color={C.accentFg} />
+                <View style={{ flex: 1 }}>
+                  <Text style={s.maneuverDist}>{fmtManeuverDist(haversineKm(userLocation, step.maneuverLocation))}</Text>
+                  <Text numberOfLines={2} style={[T.bodyLg, { color: C.text }]}>{step.instruction}</Text>
+                </View>
+                {nextStep && (
+                  <View style={{ alignItems: 'center' }}>
+                    <Sub>Then</Sub>
+                    <Icon name={getManeuverIcon(nextStep)} size={26} color={C.textSub} />
+                  </View>
+                )}
+              </>
+            ) : <Text style={[T.titleLg, { color: C.text, flex: 1 }]}>Follow the lime line</Text>}
+          </View>
+
+          {mapPannedAway && (
+            <Btn label="Recentre" icon="crosshairs-gps" kind="white" style={[s.recentre, s.lift, { bottom: navHudHeight + 14 }]} onPress={handleRecenterNav} />
+          )}
+
+          <View style={[s.panel, { paddingBottom: Math.max(insets.bottom, 14) }]} onLayout={(e) => setNavHudHeight(e.nativeEvent.layout.height)}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={s.eta} accessibilityLabel={etaMin !== null ? `Arriving at ${clockIn(etaMin)}` : undefined}>{etaMin !== null ? clockIn(etaMin) : 'On the way'}</Text>
+                <Sub lead>{[etaMin !== null ? fmtMin(etaMin) : null, remainingDistKm !== null ? fmtKm(remainingDistKm) : null].filter(Boolean).join(', ')}</Sub>
+              </View>
+              <CircleBtn icon={isMuted ? 'volume-off' : 'volume-high'} label={isMuted ? 'Turn voice on' : 'Turn voice off'} size={54} onPress={() => setIsMuted(v => !v)} />
+              <Btn label="End" kind="danger" style={{ paddingHorizontal: 24 }} onPress={handleEndNavigation} />
+            </View>
+            {arrivalPct != null && <Sub style={{ marginTop: 8 }}>You'll arrive with about {arrivalPct}%</Sub>}
+          </View>
+        </>
+      )}
+
+      {/* ── Search ───────────────────────────────────────────────────────────── */}
+      {searchOpen && (
+        <View style={[StyleSheet.absoluteFill, { zIndex: 30 }]}>
+          <Page onBack={closeSearch} inTabs>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+              <CircleBtn icon="chevron-left" label="Back" onPress={closeSearch} />
+              <View style={{ flex: 1 }}>
+                <Field label="Where to?" value={destText} onChange={handleSearch} autoFocus autoCorrect={false} returnKeyType="search" placeholder="Place, address or charger"
+                  right={destLoading ? <ActivityIndicator color={C.accentFg} /> : destText ? <CircleBtn icon="close" label="Clear" size={32} bg="transparent" onPress={() => handleSearch('')} /> : undefined} />
+              </View>
+            </View>
+            {destText.trim() ? (
+              <List>
+                {chargerMatches.map(c => (
+                  <Row key={c.id} icon="lightning-bolt" title={c.name} titleLines={1} sub={userLocation ? `Charger, ${fmtKm(haversineKm(userLocation, c.coordinates))}` : 'Charger'}
+                    onPress={() => { Keyboard.dismiss(); clearRoute(); setSearchOpen(false); openCharger(c); }} />
+                ))}
+                {destResults.map((r, i) => <Row key={`r${i}`} icon="map-marker" title={r.label} onPress={() => driveTo(r.label, r.coordinates)} />)}
+                {!destLoading && destResults.length === 0 && chargerMatches.length === 0 && destText.trim().length > 2
+                  ? <Sub style={{ paddingVertical: 16 }}>Nothing found yet. Try the street, building or town.</Sub> : null}
+              </List>
+            ) : recentDests.length > 0 ? (
+              <>
+                <H3 style={{ marginTop: 10 }}>Recent</H3>
+                <List>{recentDests.map((r, i) => <Row key={i} icon="history" title={r.label} titleLines={1} onPress={() => driveTo(r.label, r.coordinates)} />)}</List>
+              </>
+            ) : <Sub style={{ marginTop: 14 }}>Places you go to will show up here.</Sub>}
+          </Page>
+        </View>
+      )}
+
+      {/* ── Filters ──────────────────────────────────────────────────────────── */}
+      <Sheet visible={filterOpen} onClose={() => setFilterOpen(false)} title="Filters"
+        right={filterCount > 0 ? <TextLink label="Reset" onPress={() => setFilters(DEFAULT_FILTERS)} /> : undefined}
+        footer={<Btn label={filters.chargers ? `Show ${visibleChargers.length} ${visibleChargers.length === 1 ? 'charger' : 'chargers'}` : 'Done'} onPress={() => setFilterOpen(false)} />}>
+        <List>
+          <ToggleRow icon="ev-station" title="Chargers" value={filters.chargers} onChange={v => setFilter({ chargers: v })} />
+          {vehicle ? <ToggleRow icon="car-side" title="Only ones that fit my car" sub={carName!} value={filters.fits} onChange={v => setFilter({ fits: v })} /> : null}
+        </List>
+        <H3 style={{ marginTop: 16, marginBottom: 10 }}>Charging speed</H3>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+          {SPEEDS.map(x => <Chip key={x.kw} label={x.label} on={filters.minKw === x.kw} onSheet onPress={() => setFilter({ minKw: x.kw })} />)}
+        </View>
+        <H3 style={{ marginTop: 6 }}>Also show</H3>
+        <List>
+          <ToggleRow icon="wrench" title="Workshops" value={filters.workshops} onChange={v => setFilter({ workshops: v })} />
+          <ToggleRow icon="car-tire-alert" title="Tyre shops" value={filters.tyres} onChange={v => setFilter({ tyres: v })} />
+        </List>
+      </Sheet>
+
+      {/* ── Arrived ──────────────────────────────────────────────────────────── */}
+      <Sheet visible={arrivalModalVisible} onClose={() => { setArrivalModalVisible(false); clearRoute(); }}>
+        <H1>You're here</H1>
+        <Sub lead style={{ marginTop: 6, marginBottom: 22 }}>{arrivalCharger?.name ?? destination?.label ?? ''}</Sub>
+        {arrivalCharger && !activeChargerSession ? (
+          <View style={{ gap: 10 }}>
+            <Btn label="I've plugged in" icon="lightning-bolt" onPress={() => { startChargerSession(arrivalCharger.id, arrivalCharger.name); setArrivalModalVisible(false); clearRoute(); }} />
+            <Btn label="Not charging" kind="quiet" onSheet onPress={() => { setArrivalModalVisible(false); clearRoute(); }} />
+          </View>
+        ) : <Btn label="Done" onPress={() => { setArrivalModalVisible(false); clearRoute(); }} />}
+      </Sheet>
+
+      {/* ── Finish charging ──────────────────────────────────────────────────── */}
+      <Sheet visible={endSessionVisible} onClose={() => setEndSessionVisible(false)} title="How did it go?"
+        footer={<Btn label="Save this charge" onPress={handleSaveSession} />}>
+        <Sub style={{ marginBottom: 14 }}>{activeChargerSession?.chargerName}, {fmtMin(elapsedSec / 60)}</Sub>
+        <View style={{ gap: 10 }}>
+          <Field onSheet label="Energy added" value={sessionKwhText} onChange={setSessionKwhText} unit="kWh" keyboardType="decimal-pad" placeholder="25.5" />
+          <Field onSheet label="What you paid (optional)" value={sessionCostText} onChange={setSessionCostText} prefix="RM" keyboardType="decimal-pad" placeholder="0.00" />
+          <Field onSheet label="Distance since your last charge (optional)" value={sessionDistText} onChange={setSessionDistText} unit="km" keyboardType="decimal-pad" placeholder="150" />
+        </View>
+        <H3 style={{ marginTop: 18, marginBottom: 10 }}>Plug</H3>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {(['CCS', 'Type2', 'CHAdeMO'] as const).map(ct => (
+            <Chip key={ct} label={ct === 'Type2' ? 'Type 2' : ct} on={sessionConnector === ct} onSheet onPress={() => setSessionConnector(ct)} />
+          ))}
+        </View>
+        <TextLink label="Delete this charge" style={{ marginTop: 14 }} onPress={discardSession} />
+      </Sheet>
     </View>
   );
 }
 
-function makeStyles(C: ColorSet, insets: { top: number; right: number; bottom: number; left: number }) {
-  const lift = { shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 12, elevation: 6 } as const;
-  // Floating things need an edge: on a dark map a dark card has no contrast, so add a hairline.
-  const floatEdge = { borderWidth: StyleSheet.hairlineWidth, borderColor: C === DARK ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.08)' } as const;
-  return StyleSheet.create({
-    root: { flex: 1, backgroundColor: C.bg },
+/** The list over the map. Folded it shows the first few places; drag or tap the top to open it. */
+function NearbySheet({ topGap, title, sub, places, header, empty, renderPlace }: {
+  topGap: number; title: string; sub?: string; places: Place[]; header: React.ReactElement | null;
+  empty: React.ReactElement; renderPlace: (p: Place) => React.ReactElement;
+}) {
+  const C = useThemeColors();
+  const [boxH, setBoxH] = useState(0);
+  const [open, setOpen] = useState(false);
+  const listRef = useRef<FlatList<Place>>(null);
+  const height = Math.max(LIST_PEEK, boxH - topGap);
+  const folded = height - LIST_PEEK;
+  const y = useRef(new Animated.Value(0)).current;
+  const live = useRef({ folded, open });
+  live.current = { folded, open };
 
-    mapContainer: { flex: 1 },
+  function snap(next: boolean) {
+    setOpen(next);
+    if (!next) listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    Animated.spring(y, { toValue: next ? 0 : live.current.folded, useNativeDriver: true, bounciness: 0, speed: 16 }).start();
+  }
+  const snapRef = useRef(snap);
+  snapRef.current = snap;
 
+  useEffect(() => { y.setValue(live.current.open ? 0 : folded); }, [folded]);
 
-    searchPanel: { position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 10, padding: 12, gap: 8, flexDirection: 'column-reverse' },
-
-    inlineTabBar:     { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', backgroundColor: C.card, borderTopWidth: 1, borderTopColor: C.border, paddingBottom: 24, paddingTop: 8 },
-    tabItem:          { flex: 1, alignItems: 'center', gap: 4 },
-    tabIconWrap:      { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-    tabIconWrapActive:{ backgroundColor: C.accentDim },
-    tabLabel:         { fontSize: 10, fontWeight: '600', color: C.textSub },
-    tabLabelActive:   { color: C.accentFg },
-
-    inputCard: { backgroundColor: cardBg(C), borderRadius: 22, overflow: 'visible', ...lift, ...floatEdge },
-    inputRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 15, gap: 12 },
-    inputDivider: { height: StyleSheet.hairlineWidth, backgroundColor: C.border, marginLeft: 38 },
-    dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: C.accent },
-    originText: { flex: 1, fontSize: 16, color: C.textSub },
-    destInput: { flex: 1, fontSize: 16, color: C.text },
-    swapBtn: { padding: 6 },
-
-    dropdown: { backgroundColor: cardBg(C), borderRadius: 20, overflow: 'hidden', ...lift, ...floatEdge },
-    dropItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
-    dropDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
-    dropText: { flex: 1, fontSize: 15, color: C.text },
-
-    recentHeader: { fontSize: 13, fontWeight: '700', color: C.textSub, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 2 },
-
-    layersRow:        { paddingHorizontal: 16, paddingVertical: 6 },
-    layersBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999, backgroundColor: cardBg(C), ...lift, ...floatEdge },
-    layersBtnActive:  { backgroundColor: C.accent, borderColor: C.accent },
-    layersBtnTxt: { fontSize: 14, fontWeight: '600', color: C.text },
-    layersBtnTxtActive: { color: C.onAccent },
-    layersBadge: { minWidth: 20, height: 20, borderRadius: 10, backgroundColor: C.onAccent, alignItems: 'center', justifyContent: 'center' },
-    layersBadgeTxt: { fontSize: 12, fontWeight: '800', color: C.accent },
-
-    layersSheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: Math.max(insets.bottom + 16, 36), gap: 4 },
-    layersHandle:     { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 8 },
-    layersTitle: { fontSize: 20, fontWeight: '800', marginBottom: 12 },
-    layersSectionLabel: { fontSize: 13, fontWeight: '700', marginTop: 4, marginBottom: 8 },
-    layersDividerH: { height: StyleSheet.hairlineWidth, marginVertical: 12 },
-    layersRow2: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
-    layersDot: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,0,0,0.2)' },
-    layersItemLabel: { fontSize: 15, fontWeight: '600' },
-    layersItemSub: { fontSize: 13, marginTop: 1 },
-    layersToggle: { width: 26, height: 26, borderRadius: 8, borderWidth: 1.5, borderColor: C.mistGrey, alignItems: 'center', justifyContent: 'center' },
-    layersClearBtn: { marginTop: 16, borderRadius: 14, paddingVertical: 13, alignItems: 'center', backgroundColor: innerBg(C) },
-    layersClearTxt: { fontSize: 14, fontWeight: '600' },
-
-    destMarker:  { width: 16, height: 16, borderRadius: 8, backgroundColor: C.red, borderWidth: 2.5, borderColor: '#fff' },
-    stopMarker:  { width: 26, height: 26, borderRadius: 13, backgroundColor: C.yellow, alignItems: 'center', justifyContent: 'center' },
-
-    // Priority 2: recenter button
-    recenterBtn: { position: 'absolute', right: 16, width: 46, height: 46, borderRadius: 23, backgroundColor: cardBg(C), alignItems: 'center', justifyContent: 'center', zIndex: 15, ...lift, ...floatEdge },
-
-    bottomPanel: { backgroundColor: cardBg(C), borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 18, paddingBottom: Math.max(insets.bottom, 18), ...lift, ...floatEdge, shadowOffset: { width: 0, height: -4 } },
-
-    routeHeader:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
-    routeDestLabel: { flex: 1, fontSize: 16, fontWeight: '700', color: C.text, marginRight: 8 },
-    loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16, justifyContent: 'center' },
-    loadingTxt: { fontSize: 15, color: C.textSub },
-
-    statsRow: { flexDirection: 'row', marginBottom: 16 },
-    stat:     { flex: 1, alignItems: 'center' },
-    statVal: { fontSize: 20, fontWeight: '800', color: C.text, marginBottom: 3 },
-    statLabel: { fontSize: 12, color: C.textSub, textAlign: 'center' },
-    statDiv: { width: StyleSheet.hairlineWidth, backgroundColor: C.border },
-
-    stepsWrap: { backgroundColor: innerBg(C), borderRadius: 16, padding: 14, marginBottom: 14 },
-    step:      { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 12 },
-    stepLeft:  { alignItems: 'center', width: 16 },
-    stepDot: { width: 14, height: 14, borderRadius: 7 },
-    stepLine: { width: 2, flex: 1, backgroundColor: C.border, marginTop: 2 },
-    stepBody:  { flex: 1 },
-    stepTitle: { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 2 },
-    stepSub: { fontSize: 12.5, color: C.textSub },
-
-    chargeTime: { fontSize: 13, fontWeight: '700', color: C.text },
-    chargeAdded: { fontSize: 12, fontWeight: '600', color: C.accentFg },
-    stopPrice: { fontSize: 12, color: C.textSub, marginTop: 2 },
-    addStopBtn: { borderWidth: 1.5, borderColor: C.text, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, minWidth: 82, alignItems: 'center' },
-    addStopBtnActive: { backgroundColor: C.accent, borderColor: C.accent },
-    addStopTxt: { fontSize: 12, fontWeight: '700', color: C.text },
-    addStopTxtActive: { color: C.onAccent },
-
-    startBtn: { backgroundColor: C.accent, borderRadius: 18, paddingVertical: 16, alignItems: 'center' },
-    startBtnTxt: { fontSize: 17, fontWeight: '800', color: C.onAccent },
-
-    maneuverBanner: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 20, backgroundColor: 'rgba(10,10,10,0.96)' },
-    maneuverInner:     { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 14 },
-    maneuverIconWrap: { width: 60, height: 60, borderRadius: 18, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
-    maneuverInfo:      { flex: 1 },
-    maneuverDist: { fontSize: 26, fontWeight: '800', color: '#fff', lineHeight: 30 },
-    maneuverStreet: { fontSize: 15, color: '#D6D6D6', marginTop: 2 },
-    maneuverNext:      { alignItems: 'center', gap: 2 },
-    maneuverNextLabel: { fontSize: 12, color: '#9A9A9A', fontWeight: '600' },
-
-    navHUD: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: cardBg(C), borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 18, ...lift, ...floatEdge, shadowOffset: { width: 0, height: -4 } },
-    navStats:   { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
-    navStat:    { flex: 1, alignItems: 'center' },
-    navVal: { fontSize: 22, fontWeight: '800', color: C.text, marginBottom: 3 },
-    navLabel: { fontSize: 12, color: C.textSub },
-    navDivider: { width: StyleSheet.hairlineWidth, height: 36, backgroundColor: C.border },
-    navDest: { fontSize: 15, fontWeight: '700', color: C.text, marginBottom: 3 },
-    // Priority 1: nav button row wraps End + Mute
-    navBtnRow:  { flexDirection: 'row', gap: 10, alignItems: 'center' },
-    endNavBtn: { backgroundColor: C.red, borderRadius: 18, paddingVertical: 15, alignItems: 'center' },
-    endNavTxt: { fontSize: 17, fontWeight: '800', color: '#fff' },
-    muteBtn: { width: 52, height: 52, borderRadius: 18, backgroundColor: innerBg(C), alignItems: 'center', justifyContent: 'center' },
-
-    navRecenterBtn: { position: 'absolute', right: 16, flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 11, paddingHorizontal: 16, borderRadius: 999, backgroundColor: C.accent, zIndex: 16, ...lift },
-    navRecenterTxt: { fontSize: 14, fontWeight: '700', color: C.onAccent },
-
-    // Priority 3: charger info sheet
-    overlay: {
-      position: 'absolute',
-      top: 0, left: 0, right: 0, bottom: 0,
-      backgroundColor: 'rgba(0,0,0,0.45)',
-      zIndex: 30,
-      justifyContent: 'flex-end',
+  const pan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 5 && Math.abs(g.dy) > Math.abs(g.dx),
+    onPanResponderMove: (_, g) => {
+      const from = live.current.open ? 0 : live.current.folded;
+      y.setValue(Math.max(0, Math.min(live.current.folded, from + g.dy)));
     },
-    chargerSheet: { backgroundColor: cardBg(C), borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: Math.max(insets.bottom + 16, 24) },
-    sheetHandle: { width: 36, height: 4, borderRadius: 2, backgroundColor: C.border, alignSelf: 'center', marginBottom: 16 },
-    sheetHeaderRow:  { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 14 },
-    sheetIconCircle: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-    sheetName: { fontSize: 18, fontWeight: '800', color: C.text, marginBottom: 3 },
-    sheetAddr: { fontSize: 13, color: C.textSub, lineHeight: 18 },
-    statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: innerBg(C) },
-    statusDot: { width: 8, height: 8, borderRadius: 4 },
-    statusTxt: { fontSize: 13, fontWeight: '700', color: C.text },
-    connectorScroll:   { marginBottom: 14 },
-    connectorPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: innerBg(C) },
-    connectorPillType: { fontSize: 13, fontWeight: '700', color: C.text },
-    connectorPillPower: { fontSize: 12, color: C.textSub },
-    sheetInfoRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
-    sheetInfoChip:  { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    sheetInfoTxt: { fontSize: 14, color: C.textSub },
-    sheetBtnRow: { flexDirection: 'row', gap: 10, marginTop: 18 },
-    sheetCloseBtn: { flex: 1, paddingVertical: 15, borderRadius: 18, backgroundColor: innerBg(C), alignItems: 'center' },
-    sheetCloseTxt: { fontSize: 16, fontWeight: '700', color: C.text },
-    sheetNavBtn: { flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 15, borderRadius: 18, backgroundColor: C.accent },
-    sheetNavTxt: { fontSize: 16, fontWeight: '800', color: '#000' },
+    onPanResponderRelease: (_, g) => snapRef.current(Math.abs(g.dy) < 24 ? live.current.open : g.dy < 0),
+    onPanResponderTerminate: () => snapRef.current(live.current.open),
+  })).current;
 
-    // Charging inline rows (inside route panel / nav HUD)
-    chargingRow:      { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 12, borderWidth: 1, marginBottom: 10 },
-    chargingRowTxt:   { fontSize: 13, fontWeight: '700' },
-    chargingRowSub: { fontSize: 12, marginTop: 1, opacity: 0.85 },
-    startChargingBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20 },
-    startChargingTxt: { fontSize: 12, fontWeight: '800' },
-    stopChargingBtn:  { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20 },
-    stopChargingTxt:  { fontSize: 12, fontWeight: '800', color: '#fff' },
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none" onLayout={e => setBoxH(e.nativeEvent.layout.height)}>
+      {boxH > 0 && (
+        <Animated.View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height, backgroundColor: sheetBg(C), borderTopLeftRadius: 26, borderTopRightRadius: 26, borderTopWidth: 1, borderColor: C.border, transform: [{ translateY: y }] }}>
+          <View {...pan.panHandlers}>
+            <TouchableOpacity onPress={() => snap(!open)} activeOpacity={1} accessibilityRole="button" accessibilityLabel={open ? 'Show the map' : 'Show the whole list'} style={{ paddingTop: 10, paddingHorizontal: 20, paddingBottom: 4 }}>
+              <Grabber />
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
+                <Text style={[T.titleLg, { color: C.text, flexShrink: 1 }]}>{title}</Text>
+                {sub ? <Sub>{sub}</Sub> : null}
+              </View>
+            </TouchableOpacity>
+          </View>
+          <FlatList
+            ref={listRef}
+            data={places}
+            keyExtractor={p => `${p.kind}-${p.item.id}`}
+            renderItem={({ item, index }) => <View style={index > 0 && { borderTopWidth: 1, borderTopColor: C.border }}>{renderPlace(item)}</View>}
+            ListHeaderComponent={header}
+            ListEmptyComponent={empty}
+            scrollEnabled={open}
+            initialNumToRender={6}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
+          />
+        </Animated.View>
+      )}
+    </View>
+  );
+}
 
-    // Floating session banner
-    sessionBanner: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, paddingBottom: Math.max(insets.bottom, 14), zIndex: 20, borderTopLeftRadius: 24, borderTopRightRadius: 24, ...lift, ...floatEdge, shadowOffset: { width: 0, height: -4 } },
-    sessionBannerIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-    sessionBannerName: { fontSize: 14, fontWeight: '700' },
-    sessionBannerSub: { fontSize: 12, marginTop: 1 },
-
-    // Arrival modal
-    arrivalOverlay:   { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 32 },
-    arrivalCard: { width: '100%', borderRadius: 28, padding: 28, alignItems: 'center', gap: 12 },
-    arrivalIconWrap: { width: 68, height: 68, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-    arrivalTitle:     { fontSize: 22, fontWeight: '800' },
-    arrivalCharger:   { fontSize: 15, fontWeight: '700', textAlign: 'center' },
-    arrivalHint: { fontSize: 14, textAlign: 'center', lineHeight: 20, marginTop: 2 },
-    arrivalStartBtn: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 54, borderRadius: 18, marginTop: 8 },
-    arrivalStartTxt:  { fontSize: 16, fontWeight: '800' },
-    arrivalDismissBtn: { width: '100%', height: 48, borderRadius: 18, backgroundColor: innerBg(C), alignItems: 'center', justifyContent: 'center' },
-    arrivalDismissTxt:{ fontSize: 15, fontWeight: '600' },
-
-    // End session modal
-    endModal: { borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: Math.max(insets.bottom + 16, 36), gap: 12 },
-    endModalHandle:   { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 4 },
-    endModalTitle: { fontSize: 18, fontWeight: '800' },
-    endModalHint: { fontSize: 13, marginTop: -4 },
-    endModalLabel: { fontSize: 13, fontWeight: '600' },
-    endModalRow: { flexDirection: 'row', alignItems: 'center', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, gap: 8 },
-    endModalFixed: { flex: 1, fontSize: 15, fontWeight: '600' },
-    endModalInput: { flex: 1, fontSize: 15 },
-    endModalUnit: { fontSize: 13 },
-    connChip: { alignItems: 'center', paddingVertical: 11, borderRadius: 14 },
-    connChipTxt: { fontSize: 14, fontWeight: '700' },
-    endModalSaveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: 18, marginTop: 4 },
-    endModalSaveTxt:  { fontSize: 15, fontWeight: '800' },
-
-    nearbyWrapper:       { position: 'relative', marginHorizontal: -12 },
-    nearbyHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 10 },
-    nearbyHeaderTxt:     { fontSize: 10, fontWeight: '700', color: C.textSub, textTransform: 'uppercase', letterSpacing: 0.8 },
-    nearbyHeaderCount: { fontSize: 13, color: C.text, fontWeight: '600', backgroundColor: cardBg(C), paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, overflow: 'hidden', ...floatEdge },
-    nearbyScroll:        { flexGrow: 0 },
-    nearbyScrollContent: { paddingLeft: 16, paddingRight: 20, paddingVertical: 6, gap: 10 },
-    nearbyCard: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: cardBg(C), borderRadius: 999, paddingVertical: 8, paddingLeft: 8, paddingRight: 16, ...lift, ...floatEdge },
-    nearbyCardIconTile: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-    nearbyCardInfo: { flexShrink: 1, maxWidth: 150 },
-    nearbyCardName: { fontSize: 14, fontWeight: '600', color: C.text, lineHeight: 18 },
-    nearbyCardDist: { fontSize: 12, color: C.textSub, marginTop: 1 },
+function makeStyles(C: ColorSet) {
+  return StyleSheet.create({
+    root:         { flex: 1, backgroundColor: C.bg },
+    // Floating things need an edge: a dark card on a dark map has no contrast without one.
+    lift:         { borderWidth: 1, borderColor: C.border, shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.22, shadowRadius: 9, elevation: 5 },
+    top:          { position: 'absolute', left: 0, right: 0 },
+    searchPill:   { marginHorizontal: 14, height: 58, borderRadius: 29, backgroundColor: sheetBg(C), flexDirection: 'row', alignItems: 'center', paddingRight: 8 },
+    searchTap:    { flex: 1, height: '100%', flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18 },
+    avatar:       { width: 42, height: 42, borderRadius: 21, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
+    chips:        { paddingHorizontal: 14, paddingVertical: 10, gap: 8 },
+    locate:       { position: 'absolute', right: 14 },
+    panel:        { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: sheetBg(C), borderTopLeftRadius: 26, borderTopRightRadius: 26, borderTopWidth: 1, borderColor: C.border, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16 },
+    tallPanel:    { maxHeight: '68%' },
+    panelHead:    { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 14 },
+    timer:        { fontFamily: FontFamily.poppinsSemiBold, fontSize: 60, lineHeight: 76, letterSpacing: -1, color: C.text, fontVariant: ['tabular-nums'], marginTop: 8 },
+    routeBack:    { position: 'absolute', left: 14 },
+    maneuver:     { position: 'absolute', left: 12, right: 12, minHeight: 110, borderRadius: 24, backgroundColor: sheetBg(C), flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
+    maneuverDist: { fontFamily: FontFamily.poppinsSemiBold, fontSize: 40, lineHeight: 48, letterSpacing: -1, color: C.text, fontVariant: ['tabular-nums'] },
+    recentre:     { position: 'absolute', alignSelf: 'center', height: 48, borderRadius: 24 },
+    eta:          { fontFamily: FontFamily.poppinsSemiBold, fontSize: 36, lineHeight: 44, letterSpacing: -0.8, color: C.text, fontVariant: ['tabular-nums'] },
+    destMarker:   { width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF', borderWidth: 7, borderColor: INK },
+    stopMarker:   { width: 30, height: 30, borderRadius: 15, backgroundColor: LIME, borderWidth: 2, borderColor: INK, alignItems: 'center', justifyContent: 'center' },
   });
 }

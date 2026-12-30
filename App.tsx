@@ -11,7 +11,7 @@ import {
   Poppins_600SemiBold,
   Poppins_700Bold,
 } from '@expo-google-fonts/poppins';
-import { Inter_400Regular } from '@expo-google-fonts/inter';
+import { Inter_400Regular, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { useThemeColors } from './src/core/hooks/useThemeColors';
 import { AppNavigator } from './src/navigation/AppNavigator';
 
@@ -47,6 +47,7 @@ export default Sentry.wrap(function App() {
     Poppins_600SemiBold,
     Poppins_700Bold,
     Inter_400Regular,
+    Inter_600SemiBold,
   });
 
   // Wait for the fonts. Text measured with the system font keeps that width after the swap,
