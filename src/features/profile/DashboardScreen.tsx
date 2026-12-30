@@ -396,9 +396,9 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
         {PLACES.map(p => <Chip key={p} label={p} on={manualName === p} onPress={() => setManualName(p)} />)}
       </ScrollView>
       <View style={{ gap: 10 }}>
-        <Field label="Energy added" value={manualKwh} onChange={setManualKwh} unit="kWh" keyboardType="decimal-pad" placeholder="25.5" />
-        <Field label="Cost (optional)" value={manualCost} onChange={setManualCost} prefix="RM" keyboardType="decimal-pad" placeholder="0.00" />
-        <Field label="Distance since your last charge (optional)" value={manualDist} onChange={setManualDist} unit="km" keyboardType="decimal-pad" placeholder="150" />
+        <Field label="Energy added" value={manualKwh} onChange={setManualKwh} unit="kWh" keyboardType="decimal-pad" placeholder="0" />
+        <Field label="Cost (optional)" value={manualCost} onChange={setManualCost} prefix="RM" keyboardType="decimal-pad" placeholder="0" />
+        <Field label="Distance since your last charge (optional)" value={manualDist} onChange={setManualDist} unit="km" keyboardType="decimal-pad" placeholder="0" />
       </View>
       <H3 style={{ marginTop: 20, marginBottom: 10 }}>Plug</H3>
       <View style={s.chips}>{PLUGS.map(p => <Chip key={p} label={plugName(p)} on={manualConnector === p} onPress={() => setManualConnector(p)} />)}</View>

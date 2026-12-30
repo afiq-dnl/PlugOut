@@ -71,3 +71,11 @@ export function fmtMin(min: number): string {
   if (h === 0) return `${m} min`;
   return m === 0 ? `${h} h` : `${h} h ${m} min`;
 }
+
+/** Every word typed starts a word of the name, so "mid" finds Mid Valley but not Pyramid. */
+export function nameMatches(name: string, typed: string): boolean {
+  const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const have = words(name);
+  const want = words(typed);
+  return want.length > 0 && want.every(w => have.some(h => h.startsWith(w)));
+}

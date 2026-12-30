@@ -119,7 +119,7 @@ export function AnalyticsScreen({ onBack, onLog }: { onBack: () => void; onLog: 
         <View style={{ marginTop: 16, gap: 14 }}>
           {([
             ['Charging', stats.costIsEstimated
-              ? `RM ${stats.loggedCost.toFixed(2)} you logged, plus ${stats.unloggedSessionCount} ${stats.unloggedSessionCount === 1 ? 'charge' : 'charges'} without a cost at RM ${stats.tariffUsed.toFixed(2)} per kWh${stats.avgCostPerKwh != null ? ' (your own average)' : ' (a typical price)'}.`
+              ? `${stats.loggedKwh > 0 ? `RM ${stats.loggedCost.toFixed(2)} you logged, plus ` : ''}${stats.unloggedSessionCount} ${stats.unloggedSessionCount === 1 ? 'charge' : 'charges'} without a cost, counted at RM ${stats.tariffUsed.toFixed(2)} per kWh${stats.avgCostPerKwh != null ? ' (your own average)' : ' (a typical price)'}.`
               : 'The costs you logged, added up.'],
             ['Distance', stats.distanceIsEstimated
               ? "Worked out from the energy you added and the maker's figures for your car. Add your km when you log a charge to make it exact."

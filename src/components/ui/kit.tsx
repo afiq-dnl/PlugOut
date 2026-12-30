@@ -184,6 +184,7 @@ export function Page({ children, footer, onBack, inTabs, style, scrollRef }: {
         style={{ flex: 1 }}
         contentContainerStyle={[{ flexGrow: 1, paddingHorizontal: 20, paddingTop: 10, paddingBottom: footer ? 16 : inTabs ? 28 : Math.max(insets.bottom, 16) + 12 }, style]}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
         {children}
@@ -228,7 +229,8 @@ export function Row({ icon, left, title, sub, right, chevron, onPress, danger, b
   );
   if (!onPress) return <View style={k.row}>{body}</View>;
   return (
-    <TouchableOpacity style={k.row} onPress={onPress} disabled={busy} activeOpacity={0.65} accessibilityRole="button" accessibilityLabel={label}>
+    <TouchableOpacity style={k.row} onPress={onPress} disabled={busy} activeOpacity={0.65} accessibilityRole="button"
+      accessibilityLabel={label ?? [title, sub, right].filter(x => typeof x === 'string').join(', ')}>
       {body}
     </TouchableOpacity>
   );
@@ -339,7 +341,12 @@ export function Sheet({ visible, onClose, title, right, children, footer }: {
   const y = useRef(new Animated.Value(0)).current;
   const close = useRef(onClose);
   close.current = onClose;
-  useEffect(() => { if (visible) y.setValue(0); }, [visible]);
+  // The dimmed background fades with the modal while the sheet itself slides up.
+  useEffect(() => {
+    if (!visible) return;
+    y.setValue(420);
+    Animated.spring(y, { toValue: 0, useNativeDriver: true, bounciness: 0, speed: 18 }).start();
+  }, [visible]);
   const pan = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && g.dy > Math.abs(g.dx),
     onPanResponderMove: (_, g) => y.setValue(Math.max(0, g.dy)),
@@ -350,9 +357,9 @@ export function Sheet({ visible, onClose, title, right, children, footer }: {
     onPanResponderTerminate: () => { Animated.spring(y, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start(); },
   }), []);
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
+        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.6)' }]} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
         <Animated.View accessibilityViewIsModal style={[k.sheet, { backgroundColor: sheetBg(C), borderColor: C.border, maxHeight: '88%', transform: [{ translateY: y }] }]}>
           <View {...pan.panHandlers}>
             <Grabber />

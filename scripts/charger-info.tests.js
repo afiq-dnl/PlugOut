@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Tests for src/core/utils/chargers.ts. No framework.
 const assert = require('assert');
-const { fitsCar, topPowerKw, minutesTo80, tidyAddress, fmtKm, fmtMin } = require(process.argv[2]);
+const { fitsCar, topPowerKw, minutesTo80, tidyAddress, nameMatches, fmtKm, fmtMin } = require(process.argv[2]);
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log('ok  ' + name); };
 const car = { connectorTypes: ['CCS'], batteryCapacityKwh: 60, maxChargeRateKw: 100 };
@@ -35,5 +35,11 @@ test('addresses lose repeats', () => {
 test('units', () => {
   assert.strictEqual(fmtMin(20), '20 min'); assert.strictEqual(fmtMin(65), '1 h 5 min'); assert.strictEqual(fmtMin(120), '2 h');
   assert.strictEqual(fmtKm(0.42), '420 m'); assert.strictEqual(fmtKm(3.14), '3.1 km'); assert.strictEqual(fmtKm(24.6), '25 km');
+});
+test('search matches the start of words', () => {
+  assert.strictEqual(nameMatches('Sunway Pyramid', 'mid'), false);
+  assert.strictEqual(nameMatches('GENTARI @ MID VALLEY', 'mid val'), true);
+  assert.strictEqual(nameMatches('GENTARI @ SURIA KLCC', 'klcc gentari'), true);
+  assert.strictEqual(nameMatches('Suria KLCC', '  '), false);
 });
 console.log(`${n} passed`);

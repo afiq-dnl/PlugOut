@@ -5,6 +5,7 @@ import {
   BackHandler, FlatList, Linking, PanResponder, ScrollView,
 } from 'react-native';
 import { haversineKm, uuidv4 } from '../../core/utils';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useKeepAwake } from 'expo-keep-awake';
 import Mapbox, { Camera, UserTrackingMode } from '@rnmapbox/maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,7 +13,7 @@ import { useStore } from '../../core/store';
 import {
   startTrip, endTrip, updateDriverProfile, recordSpeed, calcSmartETA,
 } from '../../core/services/drivingTelemetry';
-import { searchPlaces, GeoResult } from '../../core/services/geocodingService';
+import type { GeoResult } from '../../core/services/geocodingService';
 import { analyzeRoute, SmartRouteAnalysis } from '../../core/services/smartRouteService';
 import { getRoute, RouteStep } from '../../core/services/routeService';
 import { Coordinates, EVCharger, ConnectorType, EVWorkshop, TyreShop } from '../../core/types';
@@ -23,9 +24,9 @@ import { useNearbyWorkshops } from '../../core/hooks/useNearbyWorkshops';
 import { useNearbyTyreShops } from '../../core/hooks/useNearbyTyreShops';
 import {
   saveDestination as saveRecentDest,
-  getRecentDestinations,
 } from '../../core/services/recentDestinations';
 import { kwhToPct } from '../../core/utils/evBatteryCapacity';
+import SearchPage from './SearchPage';
 import { confirmDistance } from '../../core/utils/confirmDistance';
 import { fitsCar, fmtKm, fmtMin, minutesTo80, tidyAddress, topPowerKw } from '../../core/utils/chargers';
 import {
@@ -127,9 +128,6 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
   const profileName = useStore(st => st.profile?.name);
   const mapStyle = C === DARK ? NIGHT_STYLE : DAY_STYLE;
 
-  const [destText,    setDestText]    = useState('');
-  const [destResults, setDestResults] = useState<GeoResult[]>([]);
-  const [destLoading, setDestLoading] = useState(false);
   const [destination, setDestination] = useState<GeoResult | null>(null);
 
   const [customOrigin, setCustomOrigin] = useState<GeoResult | null>(null);
@@ -171,11 +169,7 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
   // Priority 3: charger info sheet
   const [selectedCharger, setSelectedCharger] = useState<EVCharger | null>(null);
   const [selectedServicePOI, setSelectedServicePOI] = useState<{ kind: 'workshop' | 'tyre_shop'; item: EVWorkshop | TyreShop } | null>(null);
-  // Priority 4: recent destinations
-  const [recentDests,     setRecentDests]     = useState<GeoResult[]>([]);
   const [searchOpen,      setSearchOpen]      = useState(false);
-  const searchTimeout      = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const searchAbortRef     = useRef<AbortController | null>(null);
   const routeAbortRef      = useRef<{ aborted: boolean } | null>(null);
   const prevLocRef         = useRef<{ loc: typeof userLocation; ts: number } | null>(null);
   const offRouteCountRef   = useRef(0);
@@ -224,11 +218,11 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
     return peninsular || eastMY;
   }
 
-  // Centre a point in the part of the map that the bottom panel leaves visible.
+  // Centre a point in the part of the map left visible between the search bar and the bottom panel.
   function flyTo([lng, lat]: [number, number], zoom: number, coveredPx: number) {
     const degPerPx = (360 / (512 * 2 ** zoom)) * Math.cos(lat * Math.PI / 180);
     cameraRef.current?.setCamera({
-      centerCoordinate: [lng, lat - (coveredPx / 2) * degPerPx],
+      centerCoordinate: [lng, lat - ((coveredPx - insets.top - 118) / 2) * degPerPx],
       zoomLevel: zoom,
       animationDuration: 600,
     });
@@ -250,16 +244,10 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
   useEffect(() => { routeStepsRef.current = routeSteps; }, [routeSteps]);
   useEffect(() => { currentStepIdxRef.current = currentStepIdx; }, [currentStepIdx]);
 
-  // Load recent destinations on mount (priority 4)
-  useEffect(() => {
-    getRecentDestinations().then(setRecentDests).catch(() => {});
-  }, []);
-
   // Consume pendingNavTarget set by other screens
   useEffect(() => {
     if (!pendingNavTarget) return;
     setDestination(pendingNavTarget);
-    setDestText(pendingNavTarget.label);
     setPendingNavTarget(null);
   }, [pendingNavTarget]);
 
@@ -389,13 +377,6 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
 
   function handleSwap() {
     if (!destination) return;
-    if (searchTimeout.current) {
-      clearTimeout(searchTimeout.current);
-      searchTimeout.current = null;
-    }
-    searchAbortRef.current?.abort();
-    setDestResults([]);
-    setDestLoading(false);
     const prevDest = destination;
     const prevOrigin: GeoResult = customOrigin ?? {
       label: 'My location',
@@ -403,54 +384,19 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
     };
     setCustomOrigin({ label: prevDest.label, coordinates: prevDest.coordinates });
     setDestination(prevOrigin);
-    setDestText(prevOrigin.label);
-    setDestResults([]);
-  }
-
-  function handleSearch(text: string) {
-    setDestText(text);
-    setDestination(null);
-    setCustomOrigin(null);
-    setAnalysis(null);
-    setRouteLine([]);
-    if (searchTimeout.current) clearTimeout(searchTimeout.current);
-    if (!text.trim()) { setDestResults([]); return; }
-    searchTimeout.current = setTimeout(async () => {
-      // Cancel any previous in-flight request so a slow earlier response
-      // cannot overwrite results from a faster later one (BUG-44).
-      searchAbortRef.current?.abort();
-      const controller = new AbortController();
-      searchAbortRef.current = controller;
-      setDestLoading(true);
-      try {
-        const results = await searchPlaces(text);
-        if (!controller.signal.aborted) setDestResults(results);
-      } catch (err: any) {
-        if (err?.name !== 'AbortError' && !controller.signal.aborted) setDestResults([]);
-      } finally {
-        if (!controller.signal.aborted) setDestLoading(false);
-      }
-    }, 500);
   }
 
   function handleSelect(r: GeoResult) {
     setDestination(r);
-    setDestText(r.label);
-    setDestResults([]);
     setSearchOpen(false);
     Keyboard.dismiss();
     // Priority 4: save to recent history
-    saveRecentDest(r).then(() => getRecentDestinations().then(setRecentDests)).catch(() => {});
+    saveRecentDest(r).catch(() => {});
   }
 
   function clearRoute() {
-    if (searchTimeout.current) clearTimeout(searchTimeout.current);
-    searchAbortRef.current?.abort();
     setDestination(null);
     setCustomOrigin(null);
-    setDestText('');
-    setDestResults([]);
-    setDestLoading(false);
     setAnalysis(null);
     setRouteLine([]);
     setLoading(false);
@@ -554,16 +500,15 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
     }
   }
 
+  // The panel reports its height once drawn, and the map moves the pin clear of it.
   function openCharger(c: EVCharger) {
     setSelectedServicePOI(null);
     setSelectedCharger(c);
-    flyTo([c.coordinates.longitude, c.coordinates.latitude], 14.5, 420);
   }
 
   function openService(kind: 'workshop' | 'tyre_shop', item: EVWorkshop | TyreShop) {
     setSelectedCharger(null);
     setSelectedServicePOI({ kind, item });
-    flyTo([item.coordinates.longitude, item.coordinates.latitude], 14.5, 300);
   }
 
   // Everything on the map that is close enough to matter, nearest first. When nothing is within
@@ -911,14 +856,6 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
     return () => sub.remove();
   }, [activeTab, isNavigating, picked, routeActive]);
 
-  const chargerMatches = React.useMemo(() => {
-    const q = destText.trim().toLowerCase();
-    if (!searchOpen || q.length < 2) return [];
-    const hits = nearbyChargers.filter(c => c.name.toLowerCase().includes(q));
-    if (userLocation) hits.sort((a, b) => haversineKm(userLocation, a.coordinates) - haversineKm(userLocation, b.coordinates));
-    return hits.slice(0, 4);
-  }, [destText, searchOpen, nearbyChargers, userLocation]);
-
   function closeSearch() {
     Keyboard.dismiss();
     clearRoute();
@@ -1148,6 +1085,9 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
       </Mapbox.MapView>
       </View>
 
+      {/* Keeps the clock and battery readable over pins and roads */}
+      <LinearGradient pointerEvents="none" colors={[C.bg + 'F2', C.bg + '00']} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: insets.top + 26 }} />
+
       {/* ── Search and quick filters ─────────────────────────────────────────── */}
       {!routeActive && (
         <View style={[s.top, { top: insets.top + 8 }]} pointerEvents="box-none">
@@ -1204,6 +1144,7 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
             const min = minutesTo80(p.item, vehicle, batteryPct);
             return (
               <Row title={p.item.name} titleLines={1}
+                label={[p.item.name, p.km != null ? fmtKm(p.km) : null, kw > 0 ? `${Math.round(kw)} kilowatts` : null, p.item.status === 'offline' ? 'out of service' : null].filter(Boolean).join(', ')}
                 sub={[p.km != null ? fmtKm(p.km) : null, p.item.status === 'offline' ? 'out of service' : min ? `about ${fmtMin(min)} to 80%` : null].filter(Boolean).join(', ') || undefined}
                 right={kw > 0 ? <Text style={[T.titleSm, { color: p.item.status === 'offline' ? C.textMuted : C.accentFg }]}>{Math.round(kw)} kW</Text> : undefined}
                 onPress={() => openCharger(p.item)} />
@@ -1236,12 +1177,12 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
         const fit = fitsCar(c, vehicle);
         const facts = [
           km != null ? { value: fmtKm(km), label: 'away' } : null,
-          min != null ? { value: min === 0 ? 'Now' : fmtMin(min), label: 'to 80%' } : null,
+          min ? { value: `~${fmtMin(min)}`, label: 'to 80%' } : null,
           kw > 0 ? { value: `${Math.round(kw)} kW`, label: 'top speed' } : null,
         ].filter(f => f !== null);
         const address = tidyAddress(c.address);
         return (
-          <View style={[s.panel, s.tallPanel]}>
+          <View key={c.id} style={[s.panel, s.tallPanel]} onLayout={e => flyTo([c.coordinates.longitude, c.coordinates.latitude], 14.5, e.nativeEvent.layout.height)}>
             <View style={s.panelHead}>
               <View style={{ flex: 1 }}>
                 <Text accessibilityRole="header" numberOfLines={2} style={[T.displaySm, { color: C.text }]}>{c.name}</Text>
@@ -1280,7 +1221,7 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
         const km = userLocation ? haversineKm(userLocation, poi.coordinates) : null;
         const address = tidyAddress(poi.address ?? '');
         return (
-          <View style={s.panel}>
+          <View key={poi.id} style={s.panel} onLayout={e => flyTo([poi.coordinates.longitude, poi.coordinates.latitude], 14.5, e.nativeEvent.layout.height)}>
             <View style={s.panelHead}>
               <View style={{ flex: 1 }}>
                 <Text accessibilityRole="header" numberOfLines={2} style={[T.displaySm, { color: C.text }]}>{poi.name}</Text>
@@ -1385,33 +1326,9 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
 
       {/* ── Search ───────────────────────────────────────────────────────────── */}
       {searchOpen && (
-        <View style={[StyleSheet.absoluteFill, { zIndex: 30 }]}>
-          <Page onBack={closeSearch} inTabs>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-              <CircleBtn icon="chevron-left" label="Back" onPress={closeSearch} />
-              <View style={{ flex: 1 }}>
-                <Field label="Where to?" value={destText} onChange={handleSearch} autoFocus autoCorrect={false} returnKeyType="search" placeholder="Place, address or charger"
-                  right={destLoading ? <ActivityIndicator color={C.accentFg} /> : destText ? <CircleBtn icon="close" label="Clear" size={32} bg="transparent" onPress={() => handleSearch('')} /> : undefined} />
-              </View>
-            </View>
-            {destText.trim() ? (
-              <List>
-                {chargerMatches.map(c => (
-                  <Row key={c.id} icon="lightning-bolt" title={c.name} titleLines={1} sub={userLocation ? `Charger, ${fmtKm(haversineKm(userLocation, c.coordinates))}` : 'Charger'}
-                    onPress={() => { Keyboard.dismiss(); clearRoute(); setSearchOpen(false); openCharger(c); }} />
-                ))}
-                {destResults.map((r, i) => <Row key={`r${i}`} icon="map-marker" title={r.label} onPress={() => driveTo(r.label, r.coordinates)} />)}
-                {!destLoading && destResults.length === 0 && chargerMatches.length === 0 && destText.trim().length > 2
-                  ? <Sub style={{ paddingVertical: 16 }}>Nothing found yet. Try the street, building or town.</Sub> : null}
-              </List>
-            ) : recentDests.length > 0 ? (
-              <>
-                <H3 style={{ marginTop: 10 }}>Recent</H3>
-                <List>{recentDests.map((r, i) => <Row key={i} icon="history" title={r.label} titleLines={1} onPress={() => driveTo(r.label, r.coordinates)} />)}</List>
-              </>
-            ) : <Sub style={{ marginTop: 14 }}>Places you go to will show up here.</Sub>}
-          </Page>
-        </View>
+        <SearchPage chargers={nearbyChargers} from={userLocation} onClose={closeSearch}
+          onPlace={r => driveTo(r.label, r.coordinates)}
+          onCharger={c => { clearRoute(); setSearchOpen(false); openCharger(c); }} />
       )}
 
       {/* ── Filters ──────────────────────────────────────────────────────────── */}
@@ -1450,9 +1367,9 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
         footer={<Btn label="Save this charge" onPress={handleSaveSession} />}>
         <Sub style={{ marginBottom: 14 }}>{activeChargerSession?.chargerName}, {fmtMin(elapsedSec / 60)}</Sub>
         <View style={{ gap: 10 }}>
-          <Field onSheet label="Energy added" value={sessionKwhText} onChange={setSessionKwhText} unit="kWh" keyboardType="decimal-pad" placeholder="25.5" />
-          <Field onSheet label="What you paid (optional)" value={sessionCostText} onChange={setSessionCostText} prefix="RM" keyboardType="decimal-pad" placeholder="0.00" />
-          <Field onSheet label="Distance since your last charge (optional)" value={sessionDistText} onChange={setSessionDistText} unit="km" keyboardType="decimal-pad" placeholder="150" />
+          <Field onSheet label="Energy added" value={sessionKwhText} onChange={setSessionKwhText} unit="kWh" keyboardType="decimal-pad" placeholder="0" />
+          <Field onSheet label="What you paid (optional)" value={sessionCostText} onChange={setSessionCostText} prefix="RM" keyboardType="decimal-pad" placeholder="0" />
+          <Field onSheet label="Distance since your last charge (optional)" value={sessionDistText} onChange={setSessionDistText} unit="km" keyboardType="decimal-pad" placeholder="0" />
         </View>
         <H3 style={{ marginTop: 18, marginBottom: 10 }}>Plug</H3>
         <View style={{ flexDirection: 'row', gap: 8 }}>
