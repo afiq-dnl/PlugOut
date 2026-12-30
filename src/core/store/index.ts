@@ -375,7 +375,7 @@ export const useStore = create<PlugOutState>((set, get) => ({
       if (!wasActive) return { fleet: updated };
       const next = updated.length > 0 ? updated[0] : null;
       const key = next ? `${next.make}:${next.model}` : '';
-      const pct = key ? (state.vehicleBatteries[key] ?? state.batteryPct) : 80;
+      const pct = state.vehicleBatteries[key] ?? 80;
       if (next) AsyncStorage.setItem(VEHICLE_KEY, JSON.stringify(next)).catch(() => {});
       else AsyncStorage.removeItem(VEHICLE_KEY).catch(() => {});
       // Sessions belong to the previous active vehicle — clear them so they aren't shown
@@ -398,9 +398,10 @@ export const useStore = create<PlugOutState>((set, get) => ({
   },
   setVehicle: (vehicle) => {
     // Sync batteryPct to the selected vehicle's stored level when switching
-    const { vehicleBatteries, batteryPct } = get();
+    const { vehicleBatteries, batteryPct, vehicle: before } = get();
     const key = `${vehicle.make}:${vehicle.model}`;
-    const pct = vehicleBatteries[key] ?? batteryPct;
+    // A car whose level was never set starts at the default, not at the other car's level.
+    const pct = vehicleBatteries[key] ?? (before && before.id !== vehicle.id ? 80 : batteryPct);
     set({ vehicle, batteryPct: pct, chargingSessions: [] });
     // Local backup — survives Supabase failures across relaunches
     AsyncStorage.setItem(VEHICLE_KEY, JSON.stringify(vehicle)).catch(() => {});

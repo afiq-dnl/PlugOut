@@ -31,7 +31,7 @@ export function BrandLogo({ make, color, logoUrl, size = 46 }: Props) {
 
   if (logoUrl && !failed) {
     return (
-      <View style={containerStyle}>
+      <View style={[containerStyle, { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }]}>
         <Image
           source={{ uri: logoUrl }}
           style={{ width: size * 0.72, height: size * 0.72 }}

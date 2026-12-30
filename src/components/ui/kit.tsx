@@ -209,9 +209,11 @@ export function List({ children, boxed, style }: { children: React.ReactNode; bo
   );
 }
 
-export function Row({ icon, left, title, sub, right, chevron, onPress, danger, busy, titleLines = 2, label }: {
+export function Row({ icon, left, title, sub, right, chevron, onPress, danger, busy, titleLines = 2, label, selected, actions }: {
   icon?: IconName; left?: React.ReactNode; title: string; sub?: React.ReactNode; right?: React.ReactNode; chevron?: boolean;
-  onPress?: () => void; danger?: boolean; busy?: boolean; titleLines?: number; label?: string;
+  onPress?: () => void; danger?: boolean; busy?: boolean; titleLines?: number; label?: string; selected?: boolean;
+  /** Extra buttons. They sit beside the row, not inside it: screen readers can't reach a button in a button. */
+  actions?: React.ReactNode;
 }) {
   const C = useThemeColors();
   const color = danger ? C.red : C.text;
@@ -228,12 +230,13 @@ export function Row({ icon, left, title, sub, right, chevron, onPress, danger, b
     </>
   );
   if (!onPress) return <View style={k.row}>{body}</View>;
-  return (
-    <TouchableOpacity style={k.row} onPress={onPress} disabled={busy} activeOpacity={0.65} accessibilityRole="button"
+  const main = (
+    <TouchableOpacity style={[k.row, !!actions && { flex: 1 }]} onPress={onPress} disabled={busy} activeOpacity={0.65} accessibilityRole="button" accessibilityState={{ selected, busy }}
       accessibilityLabel={label ?? [title, sub, right].filter(x => typeof x === 'string').join(', ')}>
       {body}
     </TouchableOpacity>
   );
+  return actions ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>{main}{actions}</View> : main;
 }
 
 export function ToggleRow({ icon, title, sub, value, onChange }: { icon?: IconName; title: string; sub?: string; value: boolean; onChange: (v: boolean) => void }) {

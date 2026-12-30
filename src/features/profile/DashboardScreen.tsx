@@ -233,7 +233,7 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
   }
 
   function getBattPct(v: EVVehicle) {
-    return vehicleBatteries[`${v.make}:${v.model}`] ?? batteryPct;
+    return vehicleBatteries[`${v.make}:${v.model}`] ?? (v.id === vehicle?.id ? batteryPct : 80);
   }
 
   function handleSetBattery(v: EVVehicle, pct: number) {
@@ -434,8 +434,9 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
           const on = vehicle?.id === v.id;
           return (
             <Row key={v.id} icon={on ? 'check-circle' : 'circle-outline'} title={`${v.make} ${v.model}`} titleLines={1}
-              sub={`${Math.round(getBattPct(v))}%, about ${Math.round(v.rangeKm * getBattPct(v) / 100)} km`} onPress={() => setVehicle(v)}
-              right={<View style={{ flexDirection: 'row', gap: 8 }}>
+              sub={on || vehicleBatteries[`${v.make}:${v.model}`] != null ? `${Math.round(getBattPct(v))}%, about ${Math.round(v.rangeKm * getBattPct(v) / 100)} km` : 'Battery level not set'}
+              selected={on} onPress={() => setVehicle(v)}
+              actions={<View style={{ flexDirection: 'row', gap: 8 }}>
                 <CircleBtn icon="battery-charging" label={`Battery level of ${v.model}`} size={42} onPress={() => openBattery(v)} />
                 <CircleBtn icon="delete-outline" label={`Remove ${v.model}`} size={42} onPress={() => handleRemoveVehicle(v)} />
               </View>} />
