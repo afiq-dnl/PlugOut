@@ -19,6 +19,13 @@ The approved design is the dark one: https://claude.ai/artifact/PRVY47F6J1HzhkJk
 - `Row`: extra buttons go in `actions`, beside the row. A button inside a button cannot be reached by screen readers.
 - QA tip: the forum is intentionally empty in production. To see it populated, temporarily stub `getThreads` / `getThread` / `getReplies` in `forumService.ts`, then `git checkout` that file. Never seed the live database.
 
+## Community moderation (Apple guideline 1.2)
+- `supabase/02_moderation.sql` holds the rules: reports, blocks, suspensions and the word filter. The server enforces them; the app only shows the result. Run `npm run test:db` after any change to it.
+- Reported posts and blocked people's posts are left out by the database's read rules. `Hidden` in `ForumScreen.tsx` only covers the moment before the next load.
+- The three dots on a post or reply open `PostActions.tsx`. They never show on your own posts. Any new place that shows people's content needs them too.
+- Refusals come back as `words_not_allowed`, `name_not_allowed` or `posting_suspended`; `postProblem()` turns them into words.
+- Reports are handled in plugout-admin under Reports.
+
 ## Map and driving
 - Chargers and services are two clustered `ShapeSource`s, never per-pin annotations. Chargers: lime pill with the top power, round cluster. Workshops and tyre shops: dark rounded squares. Images are in `assets/map/`.
 - The idle `<Camera>` sets `followUserLocation={false}` explicitly, and after a drive the map is flattened and reframed about half a second later. Until the map has stopped following the car it ignores camera moves.
