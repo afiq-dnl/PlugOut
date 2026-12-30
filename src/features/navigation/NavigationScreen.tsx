@@ -263,11 +263,18 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
   useEffect(() => { routeStepsRef.current = routeSteps; }, [routeSteps]);
   useEffect(() => { currentStepIdxRef.current = currentStepIdx; }, [currentStepIdx]);
 
-  // Driving tilts and turns the map; put it flat and north-up again afterwards.
+  // Driving tilts and turns the map; put it flat and north-up again afterwards. The map ignores
+  // camera moves until it has stopped following the car, hence the wait.
   const wasDriving = useRef(false);
+  const frameRouteRef = useRef<() => boolean>(() => false);
   useEffect(() => {
-    if (wasDriving.current && !isNavigating) cameraRef.current?.setCamera({ pitch: 0, heading: 0, animationDuration: 400 });
+    const ended = wasDriving.current && !isNavigating;
     wasDriving.current = isNavigating;
+    if (!ended) return;
+    const t = setTimeout(() => {
+      if (!frameRouteRef.current()) cameraRef.current?.setCamera({ pitch: 0, heading: 0, animationDuration: 400 });
+    }, 500);
+    return () => clearTimeout(t);
   }, [isNavigating]);
 
   // Consume pendingNavTarget set by other screens
@@ -320,17 +327,24 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
     const lats = points.map(p => p.latitude);
     const ne: [number, number] = [Math.max(...lngs), Math.max(...lats)];
     const sw: [number, number] = [Math.min(...lngs), Math.min(...lats)];
-    cameraRef.current?.fitBounds(ne, sw, [insets.top + 72, 36, bottomPx + 28, 36], duration);
+    cameraRef.current?.setCamera({
+      bounds: { ne, sw }, pitch: 0, heading: 0, animationDuration: duration, animationMode: 'easeTo',
+      padding: { paddingTop: insets.top + 72, paddingRight: 36, paddingBottom: bottomPx + 28, paddingLeft: 36 },
+    });
   }
 
   // Route preview: frame the whole route (not just its two ends) above the summary panel.
   // Runs again when the panel's height settles (loading -> loaded, charge stop added) and
   // when navigation ends and the preview comes back.
-  useEffect(() => {
-    if (isNavigating || routeLine.length < 2 || routePanelH === 0) return;
+  frameRouteRef.current = () => {
+    if (isNavigating || routeLine.length < 2 || routePanelH === 0) return false;
     const pts = [...routeLine];
     if (analysis?.suggestion) pts.push(analysis.suggestion.charger.coordinates);
     fitToPoints(pts, routePanelH);
+    return true;
+  };
+  useEffect(() => {
+    frameRouteRef.current();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeLine, analysis, routePanelH, isNavigating]);
 
