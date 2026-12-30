@@ -2,7 +2,7 @@
  * What the map screen says about a charger: does it fit the car, how fast is it, how long would it
  * take, where is it. Pure module: no React Native, tested by `npm run test:chargerinfo`.
  */
-import type { ConnectorType, EVCharger, EVVehicle } from '../types';
+import type { Connector, ConnectorType, EVCharger, EVVehicle } from '../types';
 
 type Car = Pick<EVVehicle, 'connectorTypes' | 'batteryCapacityKwh' | 'maxChargeRateKw'>;
 type Station = Pick<EVCharger, 'connectors'>;
@@ -78,4 +78,25 @@ export function nameMatches(name: string, typed: string): boolean {
   const have = words(name);
   const want = words(typed);
   return want.length > 0 && want.every(w => have.some(h => h.startsWith(w)));
+}
+
+/** The listings mark chargers kept for residents, staff or guests with "[Restricted]" in the name. */
+export function isRestricted(charger: Pick<EVCharger, 'name'>): boolean {
+  return /\[restricted\]/i.test(charger.name);
+}
+
+/** The name without the "[Public]" or "[50kW DC]" tags some listings add; the app shows those itself. */
+export function placeName(charger: Pick<EVCharger, 'name'>): string {
+  return charger.name.replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim() || charger.name;
+}
+
+/** Plugs of the same type and speed as one entry with a count. */
+export function groupPlugs(plugs: Connector[]): Connector[] {
+  const out: Connector[] = [];
+  for (const p of plugs) {
+    const same = out.find(o => o.type === p.type && o.powerKw === p.powerKw);
+    if (same) same.count += Math.max(1, p.count);
+    else out.push({ ...p, count: Math.max(1, p.count) });
+  }
+  return out;
 }

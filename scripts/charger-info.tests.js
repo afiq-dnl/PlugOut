@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Tests for src/core/utils/chargers.ts. No framework.
 const assert = require('assert');
-const { fitsCar, topPowerKw, minutesTo80, tidyAddress, nameMatches, fmtKm, fmtMin } = require(process.argv[2]);
+const { fitsCar, topPowerKw, minutesTo80, tidyAddress, nameMatches, groupPlugs, isRestricted, placeName, fmtKm, fmtMin } = require(process.argv[2]);
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log('ok  ' + name); };
 const car = { connectorTypes: ['CCS'], batteryCapacityKwh: 60, maxChargeRateKw: 100 };
@@ -41,5 +41,17 @@ test('search matches the start of words', () => {
   assert.strictEqual(nameMatches('GENTARI @ MID VALLEY', 'mid val'), true);
   assert.strictEqual(nameMatches('GENTARI @ SURIA KLCC', 'klcc gentari'), true);
   assert.strictEqual(nameMatches('Suria KLCC', '  '), false);
+});
+test('tags in names', () => {
+  assert.strictEqual(placeName({ name: '[Restricted] Q SENTRAL (Commercial)' }), 'Q SENTRAL (Commercial)');
+  assert.strictEqual(placeName({ name: 'QuickCharge | Main Place Mall [50kW DC]' }), 'QuickCharge | Main Place Mall');
+  assert.strictEqual(placeName({ name: '[Public]' }), '[Public]');
+  assert.strictEqual(isRestricted({ name: '[Restricted] Q SENTRAL' }), true);
+  assert.strictEqual(isRestricted({ name: '[Public] SUNWAY PYRAMID' }), false);
+});
+test('same plugs are counted together', () => {
+  const plugs = [{ type: 'Type2', powerKw: 22, count: 1 }, { type: 'Type2', powerKw: 22, count: 2 }, { type: 'CCS', powerKw: 50, count: 1 }];
+  assert.deepStrictEqual(groupPlugs(plugs).map(p => p.count), [3, 1]);
+  assert.strictEqual(plugs[0].count, 1);
 });
 console.log(`${n} passed`);

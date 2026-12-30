@@ -64,6 +64,7 @@ function decodePolyline(encoded: string): Coordinates[] {
 // ── Strip HTML tags from Google's html_instructions ───────────────────────────
 function stripHtml(html: string): string {
   return html
+    .replace(/<div[^>]*>\s*Pass by.*?<\/div>/gi, '')   // landmarks make the turn too long to read while driving
     .replace(/<div[^>]*>/gi, ', ')
     .replace(/<[^>]+>/g, '')
     .replace(/&nbsp;/g, ' ')

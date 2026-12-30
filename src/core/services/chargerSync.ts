@@ -36,13 +36,13 @@ export interface ChargerSyncOptions {
 
 interface CacheEntry { at: number; chargers: EVCharger[] }
 
-/** Cheap change detector: what the map shows (id, status, connector count/status), not timestamps. */
+/** Cheap change detector: what the map shows (id, status, plugs), not timestamps. */
 export function chargerSignature(chargers: EVCharger[]): string {
   let h = 5381;
   const mix = (s: string) => { for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; };
   for (const c of chargers) {
     mix(c.id); mix(c.status); mix(String(c.connectors.length));
-    for (const k of c.connectors) mix(k.status);
+    for (const k of c.connectors) mix(`${k.status}${k.type}${k.powerKw}`);
   }
   return `${chargers.length}:${h}`;
 }

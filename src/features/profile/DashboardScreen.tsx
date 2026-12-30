@@ -16,7 +16,7 @@ import { BrandPicker, ModelPicker } from './CarPicker';
 import { calcSmartRange } from '../../core/services/drivingTelemetry';
 import { getCarImageUrl } from '../../core/utils/carImages';
 import { kwhToPct } from '../../core/utils/evBatteryCapacity';
-import { fitsCar } from '../../core/utils/chargers';
+import { fitsCar, isRestricted, placeName } from '../../core/utils/chargers';
 import { confirmDistance } from '../../core/utils/confirmDistance';
 import { T, FontFamily } from '../../theme/typography';
 import { DARK } from '../../theme/themes';
@@ -175,15 +175,15 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
       : Math.round(vehicle.rangeKm * effectiveBatteryPct / 100)
     : 0;
 
-  // The nearest working charger this car can plug into, as a route on the map.
+  // The nearest working charger open to the public that this car can plug into, as a route on the map.
   function handleFindCharger() {
     if (userLocation) {
       const nearest = nearbyChargers
-        .filter(c => c.status !== 'offline' && fitsCar(c, vehicle) !== false)
+        .filter(c => c.status !== 'offline' && !isRestricted(c) && fitsCar(c, vehicle) !== false)
         .map(c => ({ c, km: haversineKm(userLocation, c.coordinates) }))
         .sort((a, b) => a.km - b.km)[0];
       if (nearest) {
-        setPendingNavTarget({ label: nearest.c.name, coordinates: nearest.c.coordinates });
+        setPendingNavTarget({ label: placeName(nearest.c), coordinates: nearest.c.coordinates });
         setPendingNavCharger(nearest.c);
       }
     }

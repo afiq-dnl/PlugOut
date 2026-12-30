@@ -2,7 +2,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import type { AppTab } from '../../navigation/AppNavigator';
 import {
   View, Text, StyleSheet, TouchableOpacity, Keyboard, Alert, ActivityIndicator, Animated,
-  BackHandler, FlatList, Linking, PanResponder, ScrollView,
+  BackHandler, FlatList, Linking, PanResponder, ScrollView, Platform,
 } from 'react-native';
 import { haversineKm, uuidv4 } from '../../core/utils';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -28,7 +28,7 @@ import {
 import { kwhToPct } from '../../core/utils/evBatteryCapacity';
 import SearchPage from './SearchPage';
 import { confirmDistance } from '../../core/utils/confirmDistance';
-import { fitsCar, fmtKm, fmtMin, minutesTo80, tidyAddress, topPowerKw } from '../../core/utils/chargers';
+import { fitsCar, fmtKm, fmtMin, groupPlugs, isRestricted, minutesTo80, placeName, tidyAddress, topPowerKw } from '../../core/utils/chargers';
 import {
   Btn, Chip, CircleBtn, Field, Grabber, H1, H3, Icon, List, Note, Page, Row, Sheet, Stats, Sub, TextLink,
   ToggleRow, TopBar, cardBg, sheetBg, type IconName,
@@ -84,8 +84,10 @@ function getManeuverIcon(step: RouteStep): IconName {
   if (m === 'uturn' || t === 'uturn')          return 'rotate-left';
   if (m === 'sharp left')                      return 'arrow-bottom-left';
   if (m === 'sharp right')                     return 'arrow-bottom-right';
-  if (m === 'left' || m === 'slight left')     return 'arrow-top-left';
-  if (m === 'right' || m === 'slight right')   return 'arrow-top-right';
+  if (m === 'slight left')                     return 'arrow-top-left';
+  if (m === 'slight right')                    return 'arrow-top-right';
+  if (m === 'left')                            return 'arrow-left-top';
+  if (m === 'right')                           return 'arrow-right-top';
   return 'arrow-up';
 }
 
@@ -244,6 +246,13 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
   useEffect(() => { routeStepsRef.current = routeSteps; }, [routeSteps]);
   useEffect(() => { currentStepIdxRef.current = currentStepIdx; }, [currentStepIdx]);
 
+  // Driving tilts and turns the map; put it flat and north-up again afterwards.
+  const wasDriving = useRef(false);
+  useEffect(() => {
+    if (wasDriving.current && !isNavigating) cameraRef.current?.setCamera({ pitch: 0, heading: 0, animationDuration: 400 });
+    wasDriving.current = isNavigating;
+  }, [isNavigating]);
+
   // Consume pendingNavTarget set by other screens
   useEffect(() => {
     if (!pendingNavTarget) return;
@@ -324,7 +333,7 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
 
     const routePromise = getRoute(origin, destination.coordinates);
     const analysisPromise = vehicle
-      ? analyzeRoute(origin, destination.coordinates, vehicle, batteryPct, nearbyChargersRef.current)
+      ? analyzeRoute(origin, destination.coordinates, vehicle, batteryPct, nearbyChargersRef.current.filter(c => !isRestricted(c)))
       : Promise.resolve(null);
 
     Promise.allSettled([analysisPromise, routePromise]).then(([analysisResult, routeResult]) => {
@@ -520,8 +529,11 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
       ...(showWorkshops ? workshops.map(w => ({ kind: 'workshop' as const, item: w, km: km(w.coordinates) })) : []),
       ...(showTyreShops ? tyreShops.map(x => ({ kind: 'tyre_shop' as const, item: x, km: km(x.coordinates) })) : []),
     ];
-    if (userLocation) all.sort((a, b) => a.km! - b.km!);
-    const within = userLocation ? all.filter(p => p.km! <= CHARGER_SEARCH_RADIUS_KM).length : 0;
+    const inReach = (p: Place) => p.km! <= CHARGER_SEARCH_RADIUS_KM;
+    const closed = (p: Place) => p.kind === 'charger' && isRestricted(p.item) ? 1 : 0;
+    // Chargers kept for residents or staff come after the ones anyone can use.
+    if (userLocation) all.sort((a, b) => Number(inReach(b)) - Number(inReach(a)) || closed(a) - closed(b) || a.km! - b.km!);
+    const within = userLocation ? all.filter(inReach).length : 0;
     return { places: all.slice(0, within > 0 ? Math.min(within, MAX_LISTED) : 10), placesWithin: within };
   }, [visibleChargers, workshops, tyreShops, showWorkshops, showTyreShops, userLocation]);
 
@@ -578,9 +590,8 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
   }, [isNavigating, routeSteps, currentStepIdx, trafficFactor, currentSpeedKmh, userLocation, analysis]);
   const etaMin = rawEtaMin !== null ? calcSmartETA(rawEtaMin, driverProfile) : null;
 
-  const routeLineColor = trafficFactor < 1.1 ? LIME
-    : trafficFactor < 1.3 ? '#F59E0B'
-    : '#EF4444';
+  // One figure covers the whole trip, so it is said in words. A red line would read as a warning.
+  const heavyTraffic = trafficFactor >= 1.3;
 
   // Auto-arrive at 50 m
   useEffect(() => {
@@ -856,6 +867,24 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
     return () => sub.remove();
   }, [activeTab, isNavigating, picked, routeActive]);
 
+  const stopAt = analysis?.suggestion?.charger.coordinates;
+  const tripMarks = React.useMemo(() => {
+    const mark = (icon: string, at: Coordinates, order: number, turn: number) => ({
+      type: 'Feature' as const,
+      geometry: { type: 'Point' as const, coordinates: [at.longitude, at.latitude] },
+      properties: { icon, order, turn },
+    });
+    const north = isNavigating ? userHeading ?? 0 : 0;   // the end and stop marks stay upright
+    return {
+      type: 'FeatureCollection' as const,
+      features: [
+        destination ? mark('trip-end', destination.coordinates, 0, north) : null,
+        stopAt ? mark('dot-lime', stopAt, 1, north) : null,
+        isNavigating && userLocation ? mark('trip-car', userLocation, 2, north) : null,
+      ].filter(f => f !== null),
+    };
+  }, [destination, stopAt, isNavigating, userLocation, userHeading]);
+
   function closeSearch() {
     Keyboard.dismiss();
     clearRoute();
@@ -913,31 +942,19 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
           visible={!isNavigating}
           animated={true}
           onUpdate={(loc) => {
-            const h = loc.coords.heading;
+            // Direction of travel, which is also what turns the map. The compass says how the phone is held.
+            const h = loc.coords.course ?? (Platform.OS === 'android' ? loc.coords.heading : undefined);   // Android reports it as heading
             if (h != null && h >= 0) setUserHeading(h);
           }}
         />
-
-        {/* Custom navigation arrow — rotates with userHeading, only shown while navigating */}
-        {isNavigating && userLocation && (
-          <Mapbox.PointAnnotation
-            id="user-nav-arrow"
-            coordinate={[userLocation.longitude, userLocation.latitude]}
-          >
-            <View style={{ width: 52, height: 52, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: `${userHeading ?? 0}deg` }] }}>
-              <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: INK, borderWidth: 3, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.35, shadowRadius: 4 }}>
-                <Icon name="navigation" size={22} color={LIME} />
-              </View>
-            </View>
-            <Mapbox.Callout title="" />
-          </Mapbox.PointAnnotation>
-        )}
 
         {/* Charger pins: ONE clustered GeoJSON source instead of ~1,000 native PointAnnotations.
             Clusters are dark discs with a lime ring and a count; a single charger is a lime pill with its
             speed in kW (grey = listed as out of service), drawn larger while it is selected. Tapping a cluster zooms in; tapping a pin opens the sheet. */}
         <Mapbox.Images
           images={{
+            'trip-car':  { image: require('../../../assets/map/trip-car.png'),  scale: 3 },
+            'trip-end':  { image: require('../../../assets/map/trip-end.png'),  scale: 3 },
             'pill-lime': { image: require('../../../assets/map/pill-lime.png'), scale: 3 },
             'pill-grey': { image: require('../../../assets/map/pill-grey.png'), scale: 3 },
             'dot-lime': { image: require('../../../assets/map/dot-lime.png'), scale: 3 },
@@ -1041,31 +1058,6 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
           </Mapbox.ShapeSource>
         )}
 
-        {destination && (
-          <Mapbox.PointAnnotation
-            id="destination"
-            coordinate={[destination.coordinates.longitude, destination.coordinates.latitude]}
-          >
-            <View style={s.destMarker} />
-            <Mapbox.Callout title="" />
-          </Mapbox.PointAnnotation>
-        )}
-
-        {analysis?.suggestion && (
-          <Mapbox.PointAnnotation
-            id="chargeStop"
-            coordinate={[
-              analysis.suggestion.charger.coordinates.longitude,
-              analysis.suggestion.charger.coordinates.latitude,
-            ]}
-          >
-            <View style={s.stopMarker}>
-              <Icon name="lightning-bolt" size={16} color={INK} />
-            </View>
-            <Mapbox.Callout title="" />
-          </Mapbox.PointAnnotation>
-        )}
-
         {routeGeoJSON && (
           <Mapbox.ShapeSource
             id="routeSource"
@@ -1078,10 +1070,22 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
             />
             <Mapbox.LineLayer
               id="routeLayer"
-              style={{ lineColor: routeLineColor, lineWidth: 7, lineCap: 'round', lineJoin: 'round' }}
+              style={{ lineColor: LIME, lineWidth: 7, lineCap: 'round', lineJoin: 'round' }}
             />
           </Mapbox.ShapeSource>
         )}
+
+        {/* The car, the charging stop and the end of the trip. Drawn by the map, so the car can turn.
+            The key puts this back on top whenever the route line is added again. */}
+        <Mapbox.ShapeSource id="tripMarks" key={`marks-${isNavigating}-${!!routeGeoJSON}`} shape={tripMarks}>
+          <Mapbox.SymbolLayer
+            id="tripMarkIcons"
+            style={{
+              iconImage: ['get', 'icon'], iconRotate: ['get', 'turn'], iconRotationAlignment: 'map', iconPitchAlignment: 'viewport',
+              iconAllowOverlap: true, iconIgnorePlacement: true, symbolSortKey: ['get', 'order'],
+            }}
+          />
+        </Mapbox.ShapeSource>
       </Mapbox.MapView>
       </View>
 
@@ -1143,9 +1147,9 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
             const kw = topPowerKw(p.item, vehicle);
             const min = minutesTo80(p.item, vehicle, batteryPct);
             return (
-              <Row title={p.item.name} titleLines={1}
-                label={[p.item.name, p.km != null ? fmtKm(p.km) : null, kw > 0 ? `${Math.round(kw)} kilowatts` : null, p.item.status === 'offline' ? 'out of service' : null].filter(Boolean).join(', ')}
-                sub={[p.km != null ? fmtKm(p.km) : null, p.item.status === 'offline' ? 'out of service' : min ? `about ${fmtMin(min)} to 80%` : null].filter(Boolean).join(', ') || undefined}
+              <Row title={placeName(p.item)} titleLines={1}
+                label={[placeName(p.item), isRestricted(p.item) ? 'restricted access' : null, p.km != null ? fmtKm(p.km) : null, kw > 0 ? `${Math.round(kw)} kilowatts` : null, p.item.status === 'offline' ? 'out of service' : null].filter(Boolean).join(', ')}
+                sub={[p.km != null ? fmtKm(p.km) : null, isRestricted(p.item) ? 'restricted access' : p.item.status === 'offline' ? 'out of service' : vehicle && fitsCar(p.item, vehicle) === null ? 'plug type not listed' : min ? `about ${fmtMin(min)} to 80%` : null].filter(Boolean).join(', ') || undefined}
                 right={kw > 0 ? <Text style={[T.titleSm, { color: p.item.status === 'offline' ? C.textMuted : C.accentFg }]}>{Math.round(kw)} kW</Text> : undefined}
                 onPress={() => openCharger(p.item)} />
             );
@@ -1182,10 +1186,10 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
         ].filter(f => f !== null);
         const address = tidyAddress(c.address);
         return (
-          <View key={c.id} style={[s.panel, s.tallPanel]} onLayout={e => flyTo([c.coordinates.longitude, c.coordinates.latitude], 14.5, e.nativeEvent.layout.height)}>
+          <View key={c.id} style={[s.panel, s.tallPanel]} onLayout={e => flyTo([c.coordinates.longitude, c.coordinates.latitude], 16, e.nativeEvent.layout.height)}>
             <View style={s.panelHead}>
               <View style={{ flex: 1 }}>
-                <Text accessibilityRole="header" numberOfLines={2} style={[T.displaySm, { color: C.text }]}>{c.name}</Text>
+                <Text accessibilityRole="header" numberOfLines={2} style={[T.displaySm, { color: C.text }]}>{placeName(c)}</Text>
                 {address ? <Sub lines={2}>{address}</Sub> : null}
               </View>
               <CircleBtn icon="close" label="Close" onPress={() => setSelectedCharger(null)} />
@@ -1193,11 +1197,12 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
             <ScrollView style={{ flexGrow: 0 }} showsVerticalScrollIndicator={false}>
               {facts.length > 0 && <Stats items={facts} />}
               {fit === false && <Note text={`None of the plugs listed here fit your ${carName}.`} />}
+              {isRestricted(c) && <Note text="Restricted access. It may be only for residents, staff or guests, so check before you go." />}
               <List style={{ marginTop: 6 }}>
-                {c.connectors.map((con, i) => {
+                {groupPlugs(c.connectors).map((con, i) => {
                   const ok = fitsCar({ connectors: [con] }, vehicle);
                   return (
-                    <Row key={i} icon="ev-plug-type2" title={CONNECTOR_LABELS[con.type] ?? con.type}
+                    <Row key={i} icon="ev-plug-type2" title={con.type === 'Other' ? 'Plug type not listed' : CONNECTOR_LABELS[con.type] ?? con.type}
                       sub={[con.powerKw > 0 ? `${con.powerKw} kW` : 'Speed not listed', con.count > 1 ? `${con.count} plugs` : null].filter(Boolean).join(', ')}
                       right={ok ? <Text style={[T.label, { color: C.accentFg }]}>Fits your car</Text> : ok === false ? "Doesn't fit" : undefined} />
                   );
@@ -1208,7 +1213,7 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
                 <Row icon="information-outline" title={STATUS_TEXT[c.status]} sub="We can't see if someone is using it right now." />
               </List>
             </ScrollView>
-            <Btn label="Drive here" style={{ marginTop: 10 }} onPress={() => driveTo(c.name, c.coordinates, c)} />
+            <Btn label="Drive here" style={{ marginTop: 10 }} onPress={() => driveTo(placeName(c), c.coordinates, c)} />
           </View>
         );
       })()}
@@ -1221,7 +1226,7 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
         const km = userLocation ? haversineKm(userLocation, poi.coordinates) : null;
         const address = tidyAddress(poi.address ?? '');
         return (
-          <View key={poi.id} style={s.panel} onLayout={e => flyTo([poi.coordinates.longitude, poi.coordinates.latitude], 14.5, e.nativeEvent.layout.height)}>
+          <View key={poi.id} style={s.panel} onLayout={e => flyTo([poi.coordinates.longitude, poi.coordinates.latitude], 16, e.nativeEvent.layout.height)}>
             <View style={s.panelHead}>
               <View style={{ flex: 1 }}>
                 <Text accessibilityRole="header" numberOfLines={2} style={[T.displaySm, { color: C.text }]}>{poi.name}</Text>
@@ -1248,7 +1253,7 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
             <View style={s.panelHead}>
               <View style={{ flex: 1 }}>
                 <Text accessibilityRole="header" numberOfLines={2} style={[T.displaySm, { color: C.text }]}>{destination?.label ?? 'Your route'}</Text>
-                <Sub lead>{loading ? 'Finding the best way' : analysis ? `${fmtKm(analysis.distanceKm)}, ${fmtMin(totalMin)}` : remainingDistKm != null ? fmtKm(remainingDistKm) : ''}</Sub>
+                <Sub lead>{loading ? 'Finding the best way' : analysis ? `${fmtKm(analysis.distanceKm)}, ${fmtMin(totalMin)}${heavyTraffic ? ', heavy traffic' : ''}` : remainingDistKm != null ? fmtKm(remainingDistKm) : ''}</Sub>
               </View>
               {!loading && <CircleBtn icon="swap-vertical" label="Swap start and end" onPress={handleSwap} />}
             </View>
@@ -1258,7 +1263,7 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
                   <List style={{ marginBottom: 12 }}>
                     <Row icon="circle-slice-8" title={customOrigin?.label ?? 'My location'} titleLines={1} right={`${Math.round(batteryPct)}%`} />
                     {analysis.suggestion && (
-                      <Row icon="lightning-bolt" title={analysis.suggestion.charger.name} titleLines={1}
+                      <Row icon="lightning-bolt" title={placeName(analysis.suggestion.charger)} titleLines={1}
                         sub={chargeStopIncluded ? `Charge about ${fmtMin(analysis.suggestion.chargingMin)} to ${analysis.suggestion.chargeToPct}%` : 'Suggested stop to charge'}
                         right={<Chip label={stopRouteLoading ? 'Wait' : chargeStopIncluded ? 'Remove' : 'Add'} on={!chargeStopIncluded} onSheet onPress={() => { if (!stopRouteLoading) handleToggleChargeStop(); }} />} />
                     )}
@@ -1319,7 +1324,7 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
               <CircleBtn icon={isMuted ? 'volume-off' : 'volume-high'} label={isMuted ? 'Turn voice on' : 'Turn voice off'} size={54} onPress={() => setIsMuted(v => !v)} />
               <Btn label="End" kind="danger" style={{ paddingHorizontal: 24 }} onPress={handleEndNavigation} />
             </View>
-            {arrivalPct != null && <Sub style={{ marginTop: 8 }}>You'll arrive with about {arrivalPct}%</Sub>}
+            {arrivalPct != null && <Sub style={{ marginTop: 8 }}>{heavyTraffic ? 'Heavy traffic. ' : ''}You'll arrive with about {arrivalPct}%</Sub>}
           </View>
         </>
       )}
@@ -1353,10 +1358,10 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
       {/* ── Arrived ──────────────────────────────────────────────────────────── */}
       <Sheet visible={arrivalModalVisible} onClose={() => { setArrivalModalVisible(false); clearRoute(); }}>
         <H1>You're here</H1>
-        <Sub lead style={{ marginTop: 6, marginBottom: 22 }}>{arrivalCharger?.name ?? destination?.label ?? ''}</Sub>
+        <Sub lead style={{ marginTop: 6, marginBottom: 22 }}>{arrivalCharger ? placeName(arrivalCharger) : destination?.label ?? ''}</Sub>
         {arrivalCharger && !activeChargerSession ? (
           <View style={{ gap: 10 }}>
-            <Btn label="I've plugged in" icon="lightning-bolt" onPress={() => { startChargerSession(arrivalCharger.id, arrivalCharger.name); setArrivalModalVisible(false); clearRoute(); }} />
+            <Btn label="I've plugged in" icon="lightning-bolt" onPress={() => { startChargerSession(arrivalCharger.id, placeName(arrivalCharger)); setArrivalModalVisible(false); clearRoute(); }} />
             <Btn label="Not charging" kind="quiet" onSheet onPress={() => { setArrivalModalVisible(false); clearRoute(); }} />
           </View>
         ) : <Btn label="Done" onPress={() => { setArrivalModalVisible(false); clearRoute(); }} />}
@@ -1469,7 +1474,5 @@ function makeStyles(C: ColorSet) {
     maneuverDist: { fontFamily: FontFamily.poppinsSemiBold, fontSize: 40, lineHeight: 48, letterSpacing: -1, color: C.text, fontVariant: ['tabular-nums'] },
     recentre:     { position: 'absolute', alignSelf: 'center', height: 48, borderRadius: 24 },
     eta:          { fontFamily: FontFamily.poppinsSemiBold, fontSize: 36, lineHeight: 44, letterSpacing: -0.8, color: C.text, fontVariant: ['tabular-nums'] },
-    destMarker:   { width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF', borderWidth: 7, borderColor: INK },
-    stopMarker:   { width: 30, height: 30, borderRadius: 15, backgroundColor: LIME, borderWidth: 2, borderColor: INK, alignItems: 'center', justifyContent: 'center' },
   });
 }

@@ -7,7 +7,7 @@ import { ActivityIndicator, Keyboard, StyleSheet, View } from 'react-native';
 import { GeoResult, searchPlaces } from '../../core/services/geocodingService';
 import { getRecentDestinations } from '../../core/services/recentDestinations';
 import type { Coordinates, EVCharger } from '../../core/types';
-import { fmtKm, nameMatches } from '../../core/utils/chargers';
+import { fmtKm, isRestricted, nameMatches, placeName } from '../../core/utils/chargers';
 import { haversineKm } from '../../core/utils';
 import { CircleBtn, Field, H3, List, Page, Row, Sub } from '../../components/ui/kit';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
@@ -63,7 +63,8 @@ export default function SearchPage({ chargers, from, onClose, onPlace, onCharger
         {q ? (
           <List>
             {matches.map(c => (
-              <Row key={c.id} icon="lightning-bolt" title={c.name} titleLines={1} sub={from ? `Charger, ${fmtKm(haversineKm(from, c.coordinates))}` : 'Charger'}
+              <Row key={c.id} icon="lightning-bolt" title={placeName(c)} titleLines={1}
+                sub={[isRestricted(c) ? 'Charger, restricted access' : 'Charger', from ? fmtKm(haversineKm(from, c.coordinates)) : null].filter(Boolean).join(', ')}
                 onPress={() => choose(() => onCharger(c))} />
             ))}
             {found.places.map((r, i) => <Row key={`r${i}`} icon="map-marker" title={r.label} onPress={() => choose(() => onPlace(r))} />)}

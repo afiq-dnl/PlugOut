@@ -11,7 +11,8 @@ import { logger } from '../logger';
 
 const OCM_CONNECTION_TYPE_MAP: Record<number, ConnectorType> = {
   2: 'CHAdeMO',
-  25: 'Type2',
+  25: 'Type2',     // socket only: bring your own cable
+  1036: 'Type2',   // tethered: the usual home, mall and hotel charger in Malaysia
   1: 'Type1',
   33: 'CCS',
   30: 'Tesla',
