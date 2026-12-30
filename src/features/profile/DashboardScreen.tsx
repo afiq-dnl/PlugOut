@@ -13,6 +13,7 @@ import {
 } from '../../components/ui/kit';
 import { AnalyticsScreen } from '../analytics/AnalyticsScreen';
 import { BrandPicker, ModelPicker } from './CarPicker';
+import { BlockedPeople } from './BlockedPeople';
 import { calcSmartRange } from '../../core/services/drivingTelemetry';
 import { getCarImageUrl } from '../../core/utils/carImages';
 import { kwhToPct } from '../../core/utils/evBatteryCapacity';
@@ -28,7 +29,7 @@ const PLUGS = ['CCS', 'Type2', 'CHAdeMO'] as const;
 const plugName = (c: ConnectorType) => (c === 'Type2' ? 'Type 2' : c);
 const PLACES = ['Home', 'Office', 'TNB EV Charger', 'Shell Recharge', 'Petron ChargEV'];
 
-type View_ = 'car' | 'cars' | 'addCar' | 'costs' | 'log' | 'history' | 'settings' | 'profile' | 'delete' | 'terms';
+type View_ = 'car' | 'cars' | 'addCar' | 'costs' | 'log' | 'history' | 'settings' | 'profile' | 'delete' | 'terms' | 'blocked';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-MY', { day: 'numeric', month: 'long' });
 
@@ -464,9 +465,10 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
         <List boxed>
           <Row icon="car-side" title="My cars" right={String(fleet.length)} chevron onPress={() => go('cars')} />
           <ToggleRow icon="weather-night" title="Dark mode" value={themePref === 'dark'} onChange={v => setThemePref(v ? 'dark' : 'light')} />
+          <Row icon="account-cancel-outline" title="Blocked people" chevron onPress={() => go('blocked')} />
         </List>
         <List boxed>
-          <Row icon="help-circle-outline" title="Help and contact" chevron onPress={() => Linking.openURL('https://plugout.app')} />
+          <Row icon="help-circle-outline" title="Help and contact" sub="info@plugout.app" chevron onPress={() => Linking.openURL('https://plugout.app/#contact')} />
           <Row icon="file-document-outline" title="Terms" chevron onPress={() => go('terms')} />
           <Row icon="shield-lock-outline" title="Privacy policy" chevron onPress={() => Linking.openURL('https://plugout.app/privacy.html')} />
         </List>
@@ -478,6 +480,8 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
       </View>
     </Page>
   );
+
+  if (view === 'blocked') return <BlockedPeople key="blocked" onBack={back} />;
 
   if (view === 'terms') return (
     <Page key="terms" onBack={back} inTabs>

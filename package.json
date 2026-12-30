@@ -51,6 +51,7 @@
     "web": "expo start --web",
     "check:icons": "node scripts/check-icons.js",
     "test": "node scripts/run-tests.js",
+    "test:db": "sh supabase/tests/run.sh",
     "test:overpass": "node scripts/run-tests.js overpass",
     "test:chargers": "node scripts/run-tests.js chargers",
     "test:chargerinfo": "node scripts/run-tests.js chargerinfo",

@@ -17,10 +17,11 @@ import { ForumThread, ForumReply, ForumCategory } from '../../core/types';
 import {
   getThreads, getThread, createThread, toggleUpvoteThread,
   getReplies, createReply, toggleUpvoteReply, verifyStatusReport,
-  computeReputationTags,
+  computeReputationTags, onUnblock, postProblem, type PostTarget,
 } from '../../core/services/forumService';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
 import { DARK } from '../../theme/themes';
+import { PostActions } from './PostActions';
 
 const TOPICS: { key: ForumCategory; label: string }[] = [
   { key: 'charging_tips', label: 'Charging tips' },
@@ -82,6 +83,9 @@ function Problem({ title, body, action }: { title: string; body: string; action?
   );
 }
 
+/** What this person just reported or blocked: taken off the list at once, before the next load. */
+type Hidden = { posts: string[]; people: string[] };
+
 // ── Posts ────────────────────────────────────────────────────────────────────
 
 const PostRow = React.memo(function PostRow({ thread, voted, onOpen, onUpvote }: {
@@ -107,7 +111,7 @@ const PostRow = React.memo(function PostRow({ thread, voted, onOpen, onUpvote }:
   );
 });
 
-function Posts({ me, header, onOpen }: { me: Me; header: React.ReactElement; onOpen: (id: string) => void }) {
+function Posts({ me, header, onOpen, hidden }: { me: Me; header: React.ReactElement; onOpen: (id: string) => void; hidden: Hidden }) {
   const C = useThemeColors();
   const { userId, authorName, reputationTags, vehicleTag } = me;
   const [threads,        setThreads]        = useState<ForumThread[]>([]);
@@ -143,6 +147,7 @@ function Posts({ me, header, onOpen }: { me: Me; header: React.ReactElement; onO
   }
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => onUnblock(load), [load]);
 
   async function handleUpvote(threadId: string) {
     try {
@@ -156,15 +161,17 @@ function Posts({ me, header, onOpen }: { me: Me; header: React.ReactElement; onO
   async function handleNewThread(title: string, content: string, category: ForumCategory) {
     try {
       await createThread({ title, content, category, authorId: userId, authorName, reputationTags, vehicleTag });
-    } catch {
-      Alert.alert("Your post didn't send", 'Check your connection and try again.');
+    } catch (e) {
+      const why = postProblem(e, 'post');
+      Alert.alert(why.title, why.body);
       return;
     }
     setShowCompose(false);
     load();
   }
 
-  const ordered = [...threads.filter(t => t.isPinned), ...threads.filter(t => !t.isPinned)];
+  const shown = threads.filter(t => !hidden.posts.includes(t.id) && !hidden.people.includes(t.authorId));
+  const ordered = [...shown.filter(t => t.isPinned), ...shown.filter(t => !t.isPinned)];
 
   return (
     <View style={{ flex: 1 }}>
@@ -191,7 +198,7 @@ function Posts({ me, header, onOpen }: { me: Me; header: React.ReactElement; onO
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 100 }}
         showsVerticalScrollIndicator={false}
       />
-      {threads.length > 0 && !loading && (
+      {shown.length > 0 && !loading && (
         <CircleBtn icon="plus" label="Write a post" size={60} bg={C.accent} color={C.onAccent} style={s.fab} onPress={() => setShowCompose(true)} />
       )}
       <Modal visible={showCompose} animationType="slide" onRequestClose={() => setShowCompose(false)}>
@@ -237,14 +244,14 @@ function Compose({ onClose, onSubmit }: { onClose: () => void; onSubmit: (title:
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {TOPICS.map(c => <Chip key={c.key} label={c.label} on={category === c.key} onPress={() => setCategory(c.key)} />)}
       </View>
-      <Sub style={{ marginTop: 18 }}>Everyone using PlugOut can see your post, your name and your car model.</Sub>
+      <Sub style={{ marginTop: 18 }}>Everyone using PlugOut can see your post, your name and your car model. Abuse, spam and adult content are removed.</Sub>
     </Page>
   );
 }
 
 // ── One post and its replies ─────────────────────────────────────────────────
 
-function Reply({ reply, userId, onUpvote, onVerify }: { reply: ForumReply; userId: string; onUpvote: () => void; onVerify: () => void }) {
+function Reply({ reply, userId, onUpvote, onVerify, onMore }: { reply: ForumReply; userId: string; onUpvote: () => void; onVerify: () => void; onMore: () => void }) {
   const C = useThemeColors();
   const status = reply.isStatusReport ? STATUS.find(x => x.key === reply.statusValue) : undefined;
   const confirmed = reply.verifiedBy.includes(userId);
@@ -265,13 +272,21 @@ function Reply({ reply, userId, onUpvote, onVerify }: { reply: ForumReply; userI
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20, marginTop: 8 }}>
           <Helpful count={reply.upvotes} on={reply.upvotedBy.includes(userId)} onPress={onUpvote} />
           {status && reply.authorId !== userId && (confirmed ? <Sub>You agreed</Sub> : <TextLink label="Same for me" onPress={onVerify} />)}
+          <View style={{ flex: 1 }} />
+          {reply.authorId !== userId && (
+            <TouchableOpacity onPress={onMore} hitSlop={12} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`Report or block ${reply.authorName}`}>
+              <Icon name="dots-horizontal" size={22} color={C.textSub} />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
     </View>
   );
 }
 
-function Thread({ threadId, me, onBack }: { threadId: string; me: Me; onBack: () => void }) {
+function Thread({ threadId, me, onBack, onReported, onBlocked }: {
+  threadId: string; me: Me; onBack: () => void; onReported: (postId: string) => void; onBlocked: (authorId: string) => void;
+}) {
   const C = useThemeColors();
   const insets = useSafeAreaInsets();
   const { userId, authorName, reputationTags, vehicleTag } = me;
@@ -282,6 +297,7 @@ function Thread({ threadId, me, onBack }: { threadId: string; me: Me; onBack: ()
   const [text,      setText]      = useState('');
   const [status,    setStatus]    = useState<Status | null>(null);
   const [sending,   setSending]   = useState(false);
+  const [actionsFor, setActionsFor] = useState<PostTarget | null>(null);
   const scrollRef = useRef<ScrollView>(null);
 
   useEffect(() => {
@@ -348,8 +364,9 @@ function Thread({ threadId, me, onBack }: { threadId: string; me: Me; onBack: ()
       if (thread) setThread({ ...thread, replyCount: thread.replyCount + 1 });
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
       return true;
-    } catch {
-      Alert.alert("Your reply didn't send", 'Check your connection and try again.');
+    } catch (e) {
+      const why = postProblem(e, 'reply');
+      Alert.alert(why.title, why.body);
       return false;
     }
   }
@@ -363,12 +380,25 @@ function Thread({ threadId, me, onBack }: { threadId: string; me: Me; onBack: ()
     if (ok) { setText(''); setStatus(null); }
   }
 
+  function handleReported(post: PostTarget) {
+    if (post.kind === 'thread') { onReported(post.id); onBack(); }
+    else setReplies(prev => prev.filter(r => r.id !== post.id));
+  }
+
+  function handleBlocked(authorId: string) {
+    onBlocked(authorId);
+    if (thread?.authorId === authorId) onBack();
+    else setReplies(prev => prev.filter(r => r.authorId !== authorId));
+  }
+
   const aboutCharger = !!thread && (!!thread.chargerId || thread.category === 'local_updates');
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0} style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
       <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 20 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <TopBar onBack={onBack} />
+        <TopBar onBack={onBack} right={thread && !loading && !loadError && thread.authorId !== userId
+          ? <CircleBtn icon="dots-horizontal" label={`Report or block ${thread.authorName}`} onPress={() => setActionsFor({ kind: 'thread', id: thread.id, authorId: thread.authorId, authorName: thread.authorName })} />
+          : undefined} />
         {loading ? <ActivityIndicator color={C.accentFg} style={{ marginTop: 60 }} accessibilityLabel="Loading" />
           : loadError ? <Problem title="Couldn't load this post" body="Check your connection and try again." action={<Btn kind="quiet" label="Try again" onPress={load} />} />
           : !thread ? <Problem title="This post is gone" body="It may have been removed." />
@@ -383,7 +413,8 @@ function Thread({ threadId, me, onBack }: { threadId: string; me: Me; onBack: ()
               {thread.chargerName ? <View style={[s.meta, { marginTop: 12 }]}><Icon name="ev-station" size={20} color={C.textSub} /><Sub>{thread.chargerName}</Sub></View> : null}
               <View style={{ marginTop: 16 }}><Helpful count={thread.upvotes} on={thread.upvotedBy.includes(userId)} onPress={handleUpvoteThread} /></View>
               <H3 style={{ marginTop: 26 }}>{replies.length === 0 ? 'No replies yet' : `${replies.length} ${replies.length === 1 ? 'reply' : 'replies'}`}</H3>
-              <List>{replies.map(r => <Reply key={r.id} reply={r} userId={userId} onUpvote={() => handleUpvoteReply(r.id)} onVerify={() => handleVerify(r.id)} />)}</List>
+              <List>{replies.map(r => <Reply key={r.id} reply={r} userId={userId} onUpvote={() => handleUpvoteReply(r.id)} onVerify={() => handleVerify(r.id)}
+                onMore={() => setActionsFor({ kind: 'reply', id: r.id, authorId: r.authorId, authorName: r.authorName })} />)}</List>
             </>
           )}
       </ScrollView>
@@ -401,6 +432,7 @@ function Thread({ threadId, me, onBack }: { threadId: string; me: Me; onBack: ()
           </View>
         </View>
       )}
+      <PostActions target={actionsFor} onClose={() => setActionsFor(null)} onReported={handleReported} onBlocked={handleBlocked} />
     </KeyboardAvoidingView>
   );
 }
@@ -508,6 +540,8 @@ export function ForumScreen() {
   const [tab, setTab]       = useState<'posts' | 'news'>('posts');
   const [openId, setOpenId] = useState<string | null>(null);
   const closeThread = useCallback(() => setOpenId(null), []);
+  const [hidden, setHidden] = useState<Hidden>({ posts: [], people: [] });
+  useEffect(() => onUnblock(() => setHidden(h => ({ ...h, people: [] }))), []);
 
   const me: Me = {
     userId:         profile?.id ?? '',
@@ -525,8 +559,9 @@ export function ForumScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      {tab === 'posts' ? <Posts me={me} header={header} onOpen={setOpenId} /> : <News header={header} />}
-      {openId && <View style={StyleSheet.absoluteFill} accessibilityViewIsModal><Thread threadId={openId} me={me} onBack={closeThread} /></View>}
+      {tab === 'posts' ? <Posts me={me} header={header} onOpen={setOpenId} hidden={hidden} /> : <News header={header} />}
+      {openId && <View style={StyleSheet.absoluteFill} accessibilityViewIsModal><Thread threadId={openId} me={me} onBack={closeThread}
+        onReported={id => setHidden(h => ({ ...h, posts: [...h.posts, id] }))} onBlocked={id => setHidden(h => ({ ...h, people: [...h.people, id] }))} /></View>}
     </View>
   );
 }

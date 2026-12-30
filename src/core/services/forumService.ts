@@ -219,3 +219,57 @@ export async function verifyStatusReport(
   if (error) throw error;
   return data ? mapReply(data) : null;
 }
+
+// ─── Report and block (supabase/02_moderation.sql) ────────────────────────────
+// Reported posts and blocked people's posts are left out by the database, not here.
+
+export type PostTarget = { kind: 'thread' | 'reply'; id: string; authorId: string; authorName: string };
+export type ReportReason = 'abuse' | 'hate' | 'sexual' | 'violence' | 'spam' | 'false' | 'other';
+export type BlockedPerson = { id: string; name: string };
+
+const ALREADY_DONE = '23505'; // unique violation: this person already reported or blocked it
+
+export async function reportPost(post: PostTarget, reason: ReportReason, note: string): Promise<void> {
+  const { error } = await supabase.from('forum_reports').insert({
+    [post.kind === 'thread' ? 'thread_id' : 'reply_id']: post.id,
+    reason,
+    note: note.trim() || null,
+  });
+  if (error && error.code !== ALREADY_DONE) throw error;
+}
+
+export async function blockPerson(id: string, name: string): Promise<void> {
+  const { error } = await supabase.from('forum_blocks').insert({ blocked_id: id, blocked_name: name });
+  if (error && error.code !== ALREADY_DONE) throw error;
+}
+
+export async function getBlockedPeople(): Promise<BlockedPerson[]> {
+  const { data, error } = await supabase
+    .from('forum_blocks')
+    .select('blocked_id, blocked_name')
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map(r => ({ id: r.blocked_id, name: r.blocked_name || 'Someone' }));
+}
+
+export async function unblockPerson(id: string): Promise<void> {
+  const { error } = await supabase.from('forum_blocks').delete().eq('blocked_id', id);
+  if (error) throw error;
+  unblockListeners.forEach(fn => fn());
+}
+
+// The post list stays loaded behind other tabs, so it has to hear about an unblock in Settings.
+const unblockListeners = new Set<() => void>();
+export function onUnblock(fn: () => void): () => void {
+  unblockListeners.add(fn);
+  return () => { unblockListeners.delete(fn); };
+}
+
+/** Why a post or reply was turned down, in words for the person who wrote it. */
+export function postProblem(e: unknown, what: 'post' | 'reply'): { title: string; body: string } {
+  const code = (e as { message?: string } | null)?.message ?? '';
+  if (code.includes('words_not_allowed')) return { title: "That can't be posted", body: 'It has a word we don\'t allow in the community. Change it and try again.' };
+  if (code.includes('name_not_allowed')) return { title: "Your name can't be shown", body: 'It has a word we don\'t allow. Change your name in Settings, then try again.' };
+  if (code.includes('posting_suspended')) return { title: "You can't post right now", body: 'Your posting has been suspended for breaking the community rules. Email info@plugout.app if you think this is a mistake.' };
+  return { title: `Your ${what} didn't send`, body: 'Check your connection and try again.' };
+}
