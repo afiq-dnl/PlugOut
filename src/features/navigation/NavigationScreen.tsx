@@ -195,6 +195,9 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
     longitude: DEFAULT_REGION.longitude,
   };
 
+  // Without the phone's position a route can only be a preview from the city centre. Say so.
+  const originLabel = userLocation ? 'My location' : 'Central Kuala Lumpur';
+
   const directRouteRef = useRef<RouteResult | null>(null);
   const stopReachedRef = useRef(false);   // once there, a new route must not lead back to the stop
 
@@ -368,7 +371,7 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
     })();
 
     return () => { token.aborted = true; };
-  }, [destination, customOrigin, vehicle, batteryPct]);
+  }, [destination, customOrigin, vehicle, batteryPct, !userLocation]);
 
   const showWorkshops = filters.workshops;
   const showTyreShops = filters.tyres;
@@ -391,7 +394,7 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
     if (!destination) return;
     const prevDest = destination;
     const prevOrigin: GeoResult = customOrigin ?? {
-      label: 'My location',
+      label: originLabel,
       coordinates: userLocation ?? { latitude: DEFAULT_REGION.latitude, longitude: DEFAULT_REGION.longitude },
     };
     setCustomOrigin({ label: prevDest.label, coordinates: prevDest.coordinates });
@@ -535,7 +538,9 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
     const inReach = (p: Place) => p.km! <= CHARGER_SEARCH_RADIUS_KM;
     const closed = (p: Place) => p.kind === 'charger' && isRestricted(p.item) ? 1 : 0;
     // Chargers kept for residents or staff come after the ones anyone can use.
-    if (userLocation) all.sort((a, b) => Number(inReach(b)) - Number(inReach(a)) || closed(a) - closed(b) || a.km! - b.km!);
+    all.sort((a, b) => userLocation
+      ? Number(inReach(b)) - Number(inReach(a)) || closed(a) - closed(b) || a.km! - b.km!
+      : closed(a) - closed(b));
     const within = userLocation ? all.filter(inReach).length : 0;
     return { places: all.slice(0, within > 0 ? Math.min(within, MAX_LISTED) : 10), placesWithin: within };
   }, [visibleChargers, workshops, tyreShops, showWorkshops, showTyreShops, userLocation]);
@@ -1252,7 +1257,7 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
               <>
                 {analysis && (
                   <List style={{ marginBottom: 12 }}>
-                    <Row icon="circle-slice-8" title={customOrigin?.label ?? 'My location'} titleLines={1} right={`${Math.round(batteryPct)}%`} />
+                    <Row icon="circle-slice-8" title={customOrigin?.label ?? originLabel} titleLines={1} right={`${Math.round(batteryPct)}%`} />
                     {analysis.suggestion && (
                       <Row icon="lightning-bolt" title={placeName(analysis.suggestion.charger)} titleLines={1}
                         sub={chargeStopIncluded ? `Charge about ${fmtMin(analysis.suggestion.chargingMin)} to ${analysis.suggestion.chargeToPct}%` : `Stop to charge, ${fmtKm(analysis.suggestion.kmToStop)} from here`}
@@ -1267,7 +1272,12 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
                 {activeChargerSession && (
                   <Row icon="lightning-bolt" title="Still marked as charging" sub={activeChargerSession.chargerName} chevron onPress={openFinish} />
                 )}
-                {startsElsewhere
+                {!userLocation ? (
+                  <>
+                    <Sub style={{ marginBottom: 12 }}>{locationOff ? 'This is only a preview. Turn on location to get directions from where you are.' : 'Finding where you are.'}</Sub>
+                    {locationOff && <Btn label="Turn on location" icon="map-marker" onPress={() => Linking.openSettings()} />}
+                  </>
+                ) : startsElsewhere
                   ? <Sub style={{ marginBottom: 6 }}>This route starts somewhere else, so it's only a preview.</Sub>
                   : <Btn label="Start driving" icon="navigation" onPress={handleStartNavigation} />}
               </>
