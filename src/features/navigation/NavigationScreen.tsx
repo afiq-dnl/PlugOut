@@ -40,7 +40,9 @@ import { FontFamily, T } from '../../theme/typography';
 const LIME = '#C1FF72';
 const INK  = '#0D0E0D';
 const CHARGER_CLUSTER_RADIUS = 80;   // px; larger = fewer, bigger clusters
-const CLUSTER_DISC_RADIUS = 20;      // px; every cluster marker is the same size, the number carries the count
+const PIN_OFFSET: [number, number] = [0, 8];          // the pin images have 8 pt of shadow room under the pointer
+const PIN_TEXT_OFFSET: [number, number] = [0.6, -1.6]; // em; right of the icon, up in the bubble
+const PIN_FONT = ['Poppins SemiBold', 'Arial Unicode MS Bold'];
 const SERVICE_CLUSTER_RADIUS = 50;   // px; workshops / tyre shops cluster tighter than chargers
 type MapSourcePress = { features: Array<{ properties?: Record<string, unknown> | null; geometry: { type: string; coordinates?: unknown } }> };
 const ARRIVAL_PROMPT_RADIUS_KM = 0.15; // ending navigation within this distance counts as arriving
@@ -960,14 +962,19 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
         />
 
         {/* Charger pins: ONE clustered GeoJSON source instead of ~1,000 native PointAnnotations.
-            Clusters are dark discs with a lime ring and a count; a single charger is a lime pill with its
-            speed in kW (grey = listed as out of service), drawn larger while it is selected. Tapping a cluster zooms in; tapping a pin opens the sheet. */}
+            A single charger is a lime bubble with its speed in kW (grey = listed as out of service), drawn
+            larger while it is selected. A group is the same bubble with a charging-station icon, the number of
+            chargers and a second bubble behind it. Tapping a cluster zooms in; tapping a pin opens the sheet. */}
         <Mapbox.Images
           images={{
             'trip-car':  { image: require('../../../assets/map/trip-car.png'),  scale: 3 },
             'trip-end':  { image: require('../../../assets/map/trip-end.png'),  scale: 3 },
             'pill-lime': { image: require('../../../assets/map/pill-lime.png'), scale: 3 },
             'pill-grey': { image: require('../../../assets/map/pill-grey.png'), scale: 3 },
+            'pill-lime-wide': { image: require('../../../assets/map/pill-lime-wide.png'), scale: 3 },
+            'pill-grey-wide': { image: require('../../../assets/map/pill-grey-wide.png'), scale: 3 },
+            'group': { image: require('../../../assets/map/group.png'), scale: 3 },
+            'group-wide': { image: require('../../../assets/map/group-wide.png'), scale: 3 },
             'dot-lime': { image: require('../../../assets/map/dot-lime.png'), scale: 3 },
             'dot-grey': { image: require('../../../assets/map/dot-grey.png'), scale: 3 },
             'pin-workshop':     { image: require('../../../assets/map/pin-workshop.png'),     scale: 3 },
@@ -986,47 +993,45 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
           hitbox={{ width: 36, height: 36 }}
           onPress={handleChargerSourcePress}
         >
-          <Mapbox.CircleLayer
+          <Mapbox.SymbolLayer
             id="chargerClusters"
             filter={['has', 'point_count']}
             style={{
-              circleColor: INK,
-              circleRadius: CLUSTER_DISC_RADIUS,
-              circleStrokeWidth: 2.5,
-              circleStrokeColor: LIME,
-              circleOpacity: clusterFade,
-              circleStrokeOpacity: clusterFade,
-              circleOpacityTransition: { duration: 300, delay: 0 },
-              circleStrokeOpacityTransition: { duration: 300, delay: 0 },
-            }}
-          />
-          <Mapbox.SymbolLayer
-            id="chargerClusterCount"
-            filter={['has', 'point_count']}
-            style={{
+              iconImage: ['case', ['<', ['get', 'point_count'], 100], 'group', 'group-wide'],
+              iconAnchor: 'bottom',
+              iconOffset: PIN_OFFSET,
+              iconAllowOverlap: true,
+              iconIgnorePlacement: true,
+              iconOpacity: clusterFade,
+              iconOpacityTransition: { duration: 300, delay: 0 },
               textField: ['get', 'point_count_abbreviated'],
-              textSize: 13,
-              textColor: '#FFFFFF',
+              textFont: PIN_FONT,
+              textSize: 15,
+              textColor: INK,
+              textOffset: PIN_TEXT_OFFSET,
               textAllowOverlap: true,
               textIgnorePlacement: true,
               textOpacity: clusterFade,
               textOpacityTransition: { duration: 300, delay: 0 },
+              symbolZOrder: 'viewport-y',
             }}
           />
           <Mapbox.SymbolLayer
             id="chargerPins"
             filter={['!', ['has', 'point_count']]}
             style={{
-              iconImage: ['concat', ['case', ['==', ['get', 'kw'], ''], 'dot-', 'pill-'], ['case', ['get', 'off'], 'grey', 'lime']],
+              iconImage: ['concat', ['case', ['==', ['get', 'kw'], ''], 'dot-', 'pill-'], ['case', ['get', 'off'], 'grey', 'lime'], ['case', ['>', ['length', ['get', 'kw']], 2], '-wide', '']],
+              iconAnchor: 'bottom',
+              iconOffset: PIN_OFFSET,
               iconSize: ['case', ['==', ['get', 'id'], selectedCharger?.id ?? ''], 1.3, 1],
               iconAllowOverlap: true,
               iconIgnorePlacement: true,
               iconOpacity: clusterFade,
               textField: ['get', 'kw'],
-              textFont: ['DIN Pro Bold', 'Arial Unicode MS Bold'],
+              textFont: PIN_FONT,
               textSize: ['case', ['==', ['get', 'id'], selectedCharger?.id ?? ''], 19.5, 15],
-              textColor: INK,
-              textOffset: [0.68, 0],
+              textColor: ['case', ['get', 'off'], '#FFFFFF', INK],
+              textOffset: PIN_TEXT_OFFSET,
               textAllowOverlap: true,
               textIgnorePlacement: true,
               textOpacity: clusterFade,
@@ -1093,6 +1098,8 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
             id="tripMarkIcons"
             style={{
               iconImage: ['get', 'icon'], iconRotate: ['get', 'turn'], iconRotationAlignment: 'map', iconPitchAlignment: 'viewport',
+              iconAnchor: ['case', ['==', ['get', 'icon'], 'dot-lime'], 'bottom', 'center'],
+              iconOffset: ['case', ['==', ['get', 'icon'], 'dot-lime'], ['literal', PIN_OFFSET], ['literal', [0, 0]]],
               iconAllowOverlap: true, iconIgnorePlacement: true, symbolSortKey: ['get', 'order'],
             }}
           />

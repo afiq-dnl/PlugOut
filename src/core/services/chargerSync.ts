@@ -7,6 +7,7 @@
 //     back to the foreground, and never while the app is in the background;
 //   - the store is only updated when the data actually changed;
 //   - an empty or failed download never replaces good data; failures retry with backoff;
+//   - Google alone (at most 20 results) is only a stand-in: shown when there is nothing better, never saved;
 //   - one download at a time.
 //
 // No React Native imports on purpose (storage, timers, clock and foreground state are injected), so it
@@ -47,6 +48,11 @@ export function chargerSignature(chargers: EVCharger[]): string {
   return `${chargers.length}:${h}`;
 }
 
+/** OpenChargeMap failed and only Google answered. */
+function isStandIn(chargers: EVCharger[]): boolean {
+  return chargers.every(c => c.source === 'google');
+}
+
 export function createChargerSync(opts: ChargerSyncOptions) {
   const {
     fetchChargers, onChargers, storage,
@@ -66,6 +72,7 @@ export function createChargerSync(opts: ChargerSyncOptions) {
   let lastSuccessAt = 0;
   let lastSignature = '';
   let failures = 0;
+  let hasFullList = false;
 
   function schedule(ms: number) {
     if (stopped) return;
@@ -86,6 +93,7 @@ export function createChargerSync(opts: ChargerSyncOptions) {
       if (!raw) return null;
       const entry = JSON.parse(raw) as CacheEntry;
       if (!entry || typeof entry.at !== 'number' || !Array.isArray(entry.chargers) || entry.chargers.length === 0) return null;
+      if (isStandIn(entry.chargers)) return null;   // saved by an older version: download again now
       return entry;
     } catch { return null; }
   }
@@ -102,6 +110,11 @@ export function createChargerSync(opts: ChargerSyncOptions) {
         const chargers = await fetchChargers();
         if (stopped) return;
         if (!chargers.length) throw new Error('empty charger list');   // both sources failed: keep what we have
+        if (isStandIn(chargers)) {
+          if (!hasFullList) onChargers(chargers);
+          throw new Error('only the stand-in list arrived');
+        }
+        hasFullList = true;
         lastSuccessAt = now();
         failures = 0;
         const sig = chargerSignature(chargers);
@@ -128,6 +141,7 @@ export function createChargerSync(opts: ChargerSyncOptions) {
     const cached = await readCache();
     if (stopped) return;
     if (cached) {
+      hasFullList = true;
       lastSuccessAt = cached.at;
       lastSignature = chargerSignature(cached.chargers);
       onChargers(cached.chargers);

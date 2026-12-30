@@ -139,6 +139,33 @@ async function test(name, fn) { try { await fn(); results.push(['PASS', name]); 
     assert.strictEqual(h.calls.fetch, 2);
   });
 
+  const google = [{ ...charger('g'), source: 'google' }];
+
+  await test('Google alone never replaces the full list, on the map or on disk', async () => {
+    const h = harness({ cache: { at: 10_000_000 - 20 * MIN, chargers: LIST }, fetches: [google, LIST] });
+    await h.sync.start(); await h.flush();
+    assert.strictEqual(h.calls.onChargers.length, 1);
+    assert.strictEqual(JSON.parse(h.store.get('@plugout_chargers_v1')).chargers.length, 2);
+    assert.strictEqual(h.nextTimerIn(), 2 * MIN);
+  });
+
+  await test('Google alone is shown when there is nothing else, then replaced by the full list', async () => {
+    const h = harness({ fetches: [google, LIST] });
+    await h.sync.start(); await h.flush();
+    assert.strictEqual(h.calls.onChargers[0].length, 1);
+    assert.strictEqual(h.store.has('@plugout_chargers_v1'), false);
+    await h.advance(2 * MIN);
+    assert.strictEqual(h.calls.onChargers[1].length, 2);
+    assert.strictEqual(JSON.parse(h.store.get('@plugout_chargers_v1')).chargers.length, 2);
+  });
+
+  await test('a saved Google-only list from an older version is downloaded again at once', async () => {
+    const h = harness({ cache: { at: 10_000_000 - MIN, chargers: google }, fetches: [LIST] });
+    await h.sync.start(); await h.flush();
+    assert.strictEqual(h.calls.fetch, 1);
+    assert.strictEqual(h.calls.onChargers[0].length, 2);
+  });
+
   await test('a corrupt cache is ignored', async () => {
     const h = harness({ cache: '{not json', fetches: [LIST] });
     await h.sync.start(); await h.flush();
