@@ -1,169 +1,26 @@
-import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, Platform } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useStore } from '../../core/store';
-import { useThemeColors } from '../../core/hooks/useThemeColors';
+// Costs and savings: what charging cost against a petrol car, and how each number was worked out.
+import React, { useMemo, useState } from 'react';
+import { Text, View } from 'react-native';
+import { Bar, Btn, H1, H3, List, Note, Page, Row, Sub, TopBar } from '../../components/ui/kit';
 import { EV_CONSTANTS } from '../../core/config';
+import { useThemeColors } from '../../core/hooks/useThemeColors';
+import { useStore } from '../../core/store';
 import { computeDrivingStats } from '../../core/utils/evStats';
-import { DARK } from '../../theme/themes';
-import type { ColorSet } from '../../theme/themes';
+import { FontFamily, T } from '../../theme/typography';
 
-// ─── Constants with sources ───────────────────────────────────────────────────
-
-const RON95_RM_PER_LITRE = EV_CONSTANTS.petrolRmPerLitre;
-const ICE_LITRES_PER_100KM = EV_CONSTANTS.petrolLPer100Km;
-const MY_GRID_CO2_KG_PER_KWH = EV_CONSTANTS.gridCo2KgPerKwh;
-const PETROL_CO2_KG_PER_LITRE = EV_CONSTANTS.petrolCo2KgPerLitre;
-const TREE_CO2_KG_PER_YEAR = 21;
 const BATTERY_DEGRADATION_PCT_PER_YEAR = 2;
 const BATTERY_HEALTH_FLOOR_PCT = 80;
-// Used only for sessions where the user didn't log a cost, and only when they have no
-// logged cost of their own to average. Always labelled as an estimate in the UI.
+// Used only for charges without a cost, and only when the driver has no logged cost of their own
+// to average. Always described as an estimate on the page.
 const DEFAULT_TARIFF_RM_PER_KWH = 0.50;
 
+const rm = (v: number) => `RM ${Math.round(v).toLocaleString('en-MY')}`;
 
-// ─── Design helpers ───────────────────────────────────────────────────────────
-// Brand: black / white / lime only. Lime is a FILL in dark mode; in light mode the
-// "accent" fill falls back to near-black so nothing green ever sits as text on white.
-// Semantic colours stay semantic: red = costs more / bad, yellow = estimate / caution.
-
-const NUM = { fontVariant: ['tabular-nums' as const] };
-const MONO = Platform.select({ ios: 'Menlo', default: 'monospace' });
-
-const fillOf = (C: ColorSet) => (C === DARK ? C.accent : C.charcoal);
-// Tonal depth instead of borders. In light mode the page is white, so cards drop to
-// the light grey surface and anything nested inside a card goes back to white.
-const cardBg  = (C: ColorSet) => (C === DARK ? C.card : C.surface);
-const innerBg = (C: ColorSet) => (C === DARK ? C.surface : C.card);
-const trackBg = (C: ColorSet) => (C === DARK ? C.surface : '#E4E4E4');
-
-// ─── Shared UI ────────────────────────────────────────────────────────────────
-
-function Bar({ value, max, color, height = 8, C }: {
-  value: number; max: number; color: string; height?: number; C: ColorSet;
-}) {
-  const pct = max > 0 ? Math.min(value / max, 1) : 0;
-  return (
-    <View style={{ height, backgroundColor: trackBg(C), borderRadius: height / 2, overflow: 'hidden' }}>
-      <View style={{ width: `${pct * 100}%`, height: '100%', backgroundColor: color, borderRadius: height / 2 }} />
-    </View>
-  );
-}
-
-/** Score as a real meter: the bar length IS the score (the old rings were decorative). */
-function Meter({ label, score, note, C }: { label: string; score: number; note: string; C: ColorSet }) {
-  return (
-    <View style={meter.wrap}>
-      <Text style={[meter.label, { color: C.textSub }]}>{label}</Text>
-      <View style={meter.valueRow}>
-        <Text style={[meter.value, { color: C.text }]}>{score}</Text>
-        <Text style={[meter.of, { color: C.textSub }]}>/100</Text>
-      </View>
-      <Bar value={score} max={100} color={fillOf(C)} height={6} C={C} />
-      <Text style={[meter.note, { color: C.textSub }]}>{note}</Text>
-    </View>
-  );
-}
-const meter = StyleSheet.create({
-  wrap:     { flex: 1, gap: 6 },
-  label:    { fontSize: 13, fontWeight: '600' },
-  valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 2 },
-  value:    { fontSize: 44, fontWeight: '800', letterSpacing: -1 },
-  of:       { fontSize: 14, fontWeight: '600' },
-  note:     { fontSize: 11, lineHeight: 15 },
-});
-
-function StatCard({ label, value, unit, formula, accent }: {
-  label: string; value: string; unit: string; formula?: string; accent?: boolean;
-}) {
-  const C = useThemeColors();
-  return (
-    <View style={[statCard.wrap, { backgroundColor: cardBg(C) }]}>
-      <Text style={[statCard.label, { color: C.textSub }]}>{label}</Text>
-      <View style={statCard.valueRow}>
-        <Text style={[statCard.value, NUM, { color: accent ? C.accentFg : C.text }]}>{value}</Text>
-        {unit ? <Text style={[statCard.unit, { color: C.textSub }]}> {unit}</Text> : null}
-      </View>
-      {formula ? <Text style={[statCard.formula, { color: C.textSub }]}>{formula}</Text> : null}
-    </View>
-  );
-}
-const statCard = StyleSheet.create({
-  wrap:     { flex: 1, borderRadius: 20, padding: 16, gap: 6 },
-  label:    { fontSize: 12, fontWeight: '600' },
-  valueRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap' },
-  value:    { fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
-  unit:     { fontSize: 13, fontWeight: '600' },
-  formula:  { fontSize: 11, lineHeight: 15 },
-});
-
-function SectionHeader({ title }: { title: string }) {
-  const C = useThemeColors();
-  return <Text style={[sectionTitle, { color: C.text }]}>{title}</Text>;
-}
-const sectionTitle = { fontSize: 18, fontWeight: '700' as const, marginTop: 14, marginBottom: 0, letterSpacing: -0.2 };
-
-/** Value + small unit on one baseline. */
-function Value({ v, u, color, size = 22, C }: { v: string; u?: string; color: string; size?: number; C: ColorSet }) {
-  return (
-    <Text style={[NUM, { fontSize: size, fontWeight: '800', color, flexShrink: 0, textAlign: 'right' }]}>
-      {v}
-      {u ? <Text style={{ fontSize: 12, fontWeight: '600', color: C.textSub }}> {u}</Text> : null}
-    </Text>
-  );
-}
-
-function Workings({ lines, C, onPage }: { lines: string[]; C: ColorSet; onPage?: boolean }) {
-  return (
-    <View style={[workings.wrap, { backgroundColor: onPage ? cardBg(C) : innerBg(C) }]}>
-      <Text style={[workings.title, { color: C.textSub }]}>How it's calculated</Text>
-      {lines.map((l, i) => (
-        <Text key={i} style={[workings.line, { color: C.textSub, fontFamily: MONO }]}>{l}</Text>
-      ))}
-    </View>
-  );
-}
-const workings = StyleSheet.create({
-  wrap:  { borderRadius: 12, padding: 12, gap: 4 },
-  title: { fontSize: 11, fontWeight: '700', marginBottom: 2 },
-  line:  { fontSize: 11, lineHeight: 16 },
-});
-
-function EstimateTag({ text, C }: { text: string; C: ColorSet }) {
-  return (
-    <View style={[estimate.wrap, { backgroundColor: C.yellow + '1F' }]}>
-      <MaterialCommunityIcons name="information" size={15} color={C.yellow} />
-      <Text style={[estimate.text, { color: C.textSub }]}>{text}</Text>
-    </View>
-  );
-}
-const estimate = StyleSheet.create({
-  wrap: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
-  text: { fontSize: 12, flex: 1, lineHeight: 17 },
-});
-
-function EmptyCard({ icon, title, hint }: { icon: string; title: string; hint: string }) {
-  const C = useThemeColors();
-  return (
-    <View style={[emptyCard.wrap, { backgroundColor: cardBg(C) }]}>
-      <MaterialCommunityIcons name={icon as any} size={24} color={C.textSub} />
-      <Text style={[emptyCard.title, { color: C.text }]}>{title}</Text>
-      <Text style={[emptyCard.hint, { color: C.textSub }]}>{hint}</Text>
-    </View>
-  );
-}
-const emptyCard = StyleSheet.create({
-  wrap:  { borderRadius: 20, padding: 20, gap: 6, alignItems: 'center' },
-  title: { fontSize: 14, fontWeight: '700' },
-  hint:  { fontSize: 12, textAlign: 'center', lineHeight: 17 },
-});
-
-// ─── Analytics computation ────────────────────────────────────────────────────
-
-export function AnalyticsScreen() {
+export function AnalyticsScreen({ onBack, onLog }: { onBack: () => void; onLog: () => void }) {
   const C        = useThemeColors();
   const vehicle  = useStore((s) => s.vehicle);
   const sessions = useStore((s) => s.chargingSessions);
+  const [showHow, setShowHow] = useState(false);
 
   const stats = useMemo(() => {
     if (sessions.length === 0) return null;
@@ -188,399 +45,91 @@ export function AnalyticsScreen() {
     const unloggedSessionCount = sessionCount - costLoggedSessions.length;
     const totalCost    = loggedCost + unloggedKwh * tariffUsed;
 
-    const effScore = (actualKwhPerKm && ratedKwhPerKm)
-      ? Math.round(Math.min((ratedKwhPerKm / actualKwhPerKm) * 100, 100))
-      : null;
-
     const vehicleAgeYears = vehicle?.year ? (new Date().getFullYear() - vehicle.year) : null;
     const batteryHealth = vehicleAgeYears != null
       ? Math.round(Math.max(100 - vehicleAgeYears * BATTERY_DEGRADATION_PCT_PER_YEAR, BATTERY_HEALTH_FLOOR_PCT))
       : null;
 
     const savings = iceCost != null ? iceCost - totalCost : null;
-    const savingsPct = (iceCost && iceCost > 0) ? Math.round((savings! / iceCost) * 100) : null;
-
-    const co2Saved = co2AvoidedKg ?? 0;
-    const treesEquiv = co2Saved / TREE_CO2_KG_PER_YEAR;
-
-    const REGEN_RECOVERY_RATE = 0.15;
-    const regenKwh       = totalKwh * REGEN_RECOVERY_RATE;
-    const effPerKm       = actualKwhPerKm ?? ratedKwhPerKm;
-    const regenRangeKm   = effPerKm ? regenKwh / effPerKm : null;
-    const regenCostSaved = regenKwh * tariffUsed;
-
-    const last7   = sessions.slice(-7);
-    const maxKwh  = Math.max(...last7.map((r) => r.kwhAdded), 1);
 
     return {
       totalKwh, totalCost, sessionCount, avgCostPerKwh,
       loggedKwh, loggedCost, tariffUsed, costIsEstimated, unloggedSessionCount,
       ignoredDistanceCount, distanceIsEstimated, totalDistKm,
-      actualKwhPerKm, ratedKwhPerKm, effScore,
-      batteryHealth, vehicleAgeYears,
-      iceCost, savings, savingsPct,
-      co2Saved, iceCo2, evCo2, treesEquiv,
-      regenKwh, regenRangeKm, regenCostSaved,
-      last7, maxKwh,
+      actualKwhPerKm, ratedKwhPerKm,
+      batteryHealth,
+      iceCost, savings,
+      co2AvoidedKg, iceCo2, evCo2,
     };
   }, [sessions, vehicle]);
 
-  if (!stats) {
-    return (
-      <View style={[s.emptyFull, { backgroundColor: C.bg }]}>
-        <View style={[s.emptyIconWrap, { backgroundColor: cardBg(C) }]}>
-          <MaterialCommunityIcons name="chart-line" size={38} color={C.textSub} />
-        </View>
-        <Text style={[s.emptyFullTitle, { color: C.text }]}>No analytics yet</Text>
-        <Text style={[s.emptyFullText, { color: C.textSub }]}>
-          Your driver analytics will appear here once you start logging charging sessions.
-          {'\n\n'}Use the Map tab to find chargers and start building your data.
-        </Text>
-        <View style={s.onboardingSteps}>
-          {['Select your vehicle in My Vehicle', 'Find a charger on the Map tab', 'Log your charging sessions'].map((t, i) => (
-            <View key={i} style={s.step}>
-              <View style={[s.stepNum, { backgroundColor: C.surface }]}>
-                <Text style={[s.stepNumText, { color: C.accentFg }]}>{i + 1}</Text>
+  if (!stats) return (
+    <Page onBack={onBack} inTabs footer={<Btn label="Log a charge" icon="plus" onPress={onLog} />}>
+      <TopBar onBack={onBack} />
+      <H1>Costs and savings</H1>
+      <Sub lead style={{ marginTop: 10 }}>Log a charge and you'll see what it costs to run your car, next to a petrol one.</Sub>
+    </Page>
+  );
+
+  const charges = `${stats.sessionCount} ${stats.sessionCount === 1 ? 'charge' : 'charges'}`;
+  const estimated = stats.costIsEstimated || stats.distanceIsEstimated;
+  const compared = stats.iceCost != null && stats.savings != null;
+  const most = Math.max(stats.iceCost ?? 0, stats.totalCost, 1);
+  const right = (v: string) => <Text style={[T.titleSm, { color: C.text, fontVariant: ['tabular-nums'] }]}>{v}</Text>;
+
+  return (
+    <Page onBack={onBack} inTabs>
+      <TopBar onBack={onBack} />
+      <Sub lead>{!compared ? 'Spent on charging' : stats.savings! >= 0 ? 'Saved compared with petrol' : 'More than petrol would have cost'}</Sub>
+      <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: FontFamily.poppinsSemiBold, fontSize: 56, lineHeight: 70, letterSpacing: -1, color: C.text }}>
+        {rm(compared ? Math.abs(stats.savings!) : stats.totalCost)}
+      </Text>
+      <Sub>{estimated ? 'Estimated from' : 'From'} {charges}</Sub>
+
+      {compared ? (
+        <View style={{ marginTop: 24, gap: 16 }}>
+          {[{ name: 'Petrol car', v: stats.iceCost!, color: C.textMuted }, { name: vehicle ? `Your ${vehicle.model}` : 'Your car', v: stats.totalCost, color: undefined }].map(b => (
+            <View key={b.name} accessible accessibilityLabel={`${b.name}: ${rm(b.v)}`}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+                <Text style={[T.bodyLg, { color: C.text }]}>{b.name}</Text>{right(rm(b.v))}
               </View>
-              <Text style={[s.stepText, { color: C.textSub }]}>{t}</Text>
+              <Bar pct={(b.v / most) * 100} height={14} color={b.color ?? C.accent} />
             </View>
           ))}
         </View>
-      </View>
-    );
-  }
-
-  const hasVehicle = vehicle != null;
-
-  const fill = fillOf(C);
-  const cheaper = stats.savings != null && stats.savings >= 0;
-
-  return (
-    <ScrollView
-      style={[s.container, { backgroundColor: C.bg }]}
-      contentContainerStyle={s.content}
-      showsVerticalScrollIndicator={false}
-    >
-
-      {/* ── Driver score ─────────────────────────────────────────────────── */}
-      <View style={[s.hero, { backgroundColor: cardBg(C) }]}>
-        <Text style={[s.heroTitle, { color: C.text }]}>Driver score</Text>
-        <Text style={[s.heroSub, { color: C.textSub }]}>
-          {stats.sessionCount} session{stats.sessionCount !== 1 ? 's' : ''}
-          {stats.totalDistKm ? ` · ~${Math.round(stats.totalDistKm)} km ${stats.distanceIsEstimated ? '(est.)' : 'driven'}` : ''}
-        </Text>
-
-        {(stats.effScore || stats.batteryHealth) ? (
-          <View style={s.meterRow}>
-            {stats.effScore != null && (
-              <Meter score={stats.effScore} label="Efficiency" note={'rated ÷ actual × 100'} C={C} />
-            )}
-            {stats.batteryHealth != null && (
-              <Meter score={stats.batteryHealth} label="Battery health" note={'100 − (age × 2%/yr), est.'} C={C} />
-            )}
-          </View>
-        ) : (
-          <View style={[s.hint, { backgroundColor: C.yellow + '1F' }]}>
-            <MaterialCommunityIcons name="alert-circle" size={16} color={C.yellow} />
-            <Text style={[s.hintText, { color: C.textSub }]}>Select your vehicle to unlock driver scores</Text>
-          </View>
-        )}
-      </View>
+      ) : <Sub style={{ marginTop: 14 }}>Add your car in My car to compare it with petrol.</Sub>}
 
       {stats.ignoredDistanceCount > 0 && (
-        <EstimateTag
-          text={`The km on ${stats.ignoredDistanceCount} session${stats.ignoredDistanceCount === 1 ? '' : 's'} didn't match the energy added, so we left ${stats.ignoredDistanceCount === 1 ? 'it' : 'them'} out. Next time, enter the distance since your last charge.`}
-          C={C}
-        />
+        <Note style={{ marginTop: 20 }} text={`The km on ${stats.ignoredDistanceCount} ${stats.ignoredDistanceCount === 1 ? 'charge' : 'charges'} didn't match the energy added, so we left ${stats.ignoredDistanceCount === 1 ? 'it' : 'them'} out. Enter the distance since your last charge, not your odometer.`} />
       )}
 
-      {/* ── Energy consumption ────────────────────────────────────────── */}
-      <SectionHeader title="Energy consumption" />
+      <List style={{ marginTop: 18 }}>
+        <Row title="Energy used" right={right(`${stats.totalKwh.toFixed(0)} kWh`)} />
+        {stats.avgCostPerKwh != null ? <Row title="Average price" right={right(`RM ${stats.avgCostPerKwh.toFixed(2)} per kWh`)} /> : null}
+        {stats.totalDistKm ? <Row title="Distance" sub={stats.distanceIsEstimated ? 'Estimated' : undefined} right={right(`${Math.round(stats.totalDistKm)} km`)} /> : null}
+        {stats.actualKwhPerKm != null
+          ? <Row title="Your driving uses" sub={stats.ratedKwhPerKm ? `The maker says ${(stats.ratedKwhPerKm * 100).toFixed(1)}` : undefined} right={right(`${(stats.actualKwhPerKm * 100).toFixed(1)} kWh per 100 km`)} />
+          : null}
+        {stats.co2AvoidedKg != null ? <Row title="CO₂ avoided" sub="Estimated" right={right(`${Math.round(stats.co2AvoidedKg)} kg`)} /> : null}
+        {stats.batteryHealth != null ? <Row title="Battery health" sub="Estimated from the car's age, not measured" right={right(`${stats.batteryHealth}%`)} /> : null}
+      </List>
 
-      {stats.actualKwhPerKm != null ? (
-        <View style={[s.card, { backgroundColor: cardBg(C) }]}>
-          <View style={s.row}>
-            <View style={{ flex: 1 }}>
-              <Text style={[s.rowLabel, { color: C.text }]}>Actual consumption</Text>
-              <Text style={[s.rowNote, { color: C.textSub }]}>Σ kWh charged ÷ Σ km driven (logged sessions only)</Text>
-            </View>
-            <Value v={(stats.actualKwhPerKm * 100).toFixed(2)} u="kWh/100km" color={C.accentFg} C={C} />
-          </View>
-          {stats.ratedKwhPerKm && (
-            <>
-              <View style={s.row}>
-                <Text style={[s.rowLabel, { color: C.text }]}>Manufacturer rated</Text>
-                <Value v={(stats.ratedKwhPerKm * 100).toFixed(2)} u="kWh/100km" color={C.text} C={C} />
-              </View>
-              <View style={{ gap: 6 }}>
-                <Bar value={stats.ratedKwhPerKm} max={Math.max(stats.actualKwhPerKm, stats.ratedKwhPerKm)} color={C.mistGrey} C={C} />
-                <Bar value={stats.actualKwhPerKm} max={Math.max(stats.actualKwhPerKm, stats.ratedKwhPerKm)} color={fill} C={C} />
-              </View>
-              <View style={s.legendRow}>
-                <View style={s.legendItem}><View style={[s.legendDot, { backgroundColor: C.mistGrey }]} /><Text style={[s.legendLabel, { color: C.textSub }]}>Rated</Text></View>
-                <View style={s.legendItem}><View style={[s.legendDot, { backgroundColor: fill }]} /><Text style={[s.legendLabel, { color: C.textSub }]}>Actual (your driving)</Text></View>
-              </View>
-              <Workings lines={[
-                `Efficiency score = rated ÷ actual × 100`,
-                `= ${(stats.ratedKwhPerKm * 100).toFixed(2)} ÷ ${(stats.actualKwhPerKm * 100).toFixed(2)} × 100 = ${stats.effScore}`,
-              ]} C={C} />
-            </>
-          )}
+      <Btn kind="quiet" label={showHow ? 'Hide how we work this out' : 'How we work this out'} style={{ marginTop: 16 }} onPress={() => setShowHow(v => !v)} />
+      {showHow && (
+        <View style={{ marginTop: 16, gap: 14 }}>
+          {([
+            ['Charging', stats.costIsEstimated
+              ? `RM ${stats.loggedCost.toFixed(2)} you logged, plus ${stats.unloggedSessionCount} ${stats.unloggedSessionCount === 1 ? 'charge' : 'charges'} without a cost at RM ${stats.tariffUsed.toFixed(2)} per kWh${stats.avgCostPerKwh != null ? ' (your own average)' : ' (a typical price)'}.`
+              : 'The costs you logged, added up.'],
+            ['Distance', stats.distanceIsEstimated
+              ? "Worked out from the energy you added and the maker's figures for your car. Add your km when you log a charge to make it exact."
+              : 'The km you logged.'],
+            ['Petrol car', `The same distance at ${EV_CONSTANTS.petrolLPer100Km} litres per 100 km and RM ${EV_CONSTANTS.petrolRmPerLitre.toFixed(2)} per litre.`],
+            ['CO₂', `Petrol at ${EV_CONSTANTS.petrolCo2KgPerLitre} kg per litre, minus the power stations behind your electricity at ${EV_CONSTANTS.gridCo2KgPerKwh} kg per kWh.`],
+            ['Battery health', `${BATTERY_DEGRADATION_PCT_PER_YEAR}% less for each year of age. A workshop can measure the real figure.`],
+          ] as const).map(([h, body]) => <View key={h}><H3>{h}</H3><Sub>{body}</Sub></View>)}
         </View>
-      ) : (
-        <EmptyCard
-          icon="pulse"
-          title={hasVehicle ? 'Log your distance to unlock' : 'No vehicle selected'}
-          hint={hasVehicle
-            ? 'When adding a charging session, enter the km since your last charge. Your real kWh/km will appear here instead of an estimate.'
-            : 'Select your vehicle in My Vehicle to compare against manufacturer-rated efficiency.'}
-        />
       )}
-
-      <View style={s.cardRow}>
-        <StatCard label="Total charged" value={stats.totalKwh.toFixed(1)} unit="kWh"
-          formula={`Σ of all ${stats.sessionCount} sessions`} accent />
-        <StatCard label="Avg cost per kWh"
-          value={stats.avgCostPerKwh ? `RM ${stats.avgCostPerKwh.toFixed(3)}` : '—'} unit=""
-          formula={stats.avgCostPerKwh
-            ? `RM ${stats.loggedCost.toFixed(2)} ÷ ${stats.loggedKwh.toFixed(1)} kWh · ${stats.sessionCount - stats.unloggedSessionCount} of ${stats.sessionCount} sessions have a cost`
-            : 'Log a cost when you add a session to see your real average'} />
-      </View>
-
-      {/* ── Regen braking ─────────────────────────────────────────────── */}
-      <SectionHeader title="Regenerative braking" />
-      <View style={[s.card, { backgroundColor: cardBg(C) }]}>
-        <EstimateTag text="Estimated — no direct telemetry available from session logs" C={C} />
-        <View style={s.row}>
-          <View style={{ flex: 1 }}>
-            <Text style={[s.rowLabel, { color: C.text }]}>Est. energy recovered</Text>
-            <Text style={[s.rowNote, { color: C.textSub }]}>
-              {`${stats.totalKwh.toFixed(1)} kWh × 15% recovery rate`}
-            </Text>
-            <Text style={[s.rowNote, { color: C.textSub }]}>15% = NREL 2014 urban drive-cycle average</Text>
-          </View>
-          <Value v={stats.regenKwh.toFixed(1)} u="kWh" color={C.accentFg} C={C} />
-        </View>
-
-        <View style={s.regenRow}>
-          <View style={[s.regenCell, { backgroundColor: innerBg(C) }]}>
-            <Text style={[s.regenVal, NUM, { color: C.text }]}>{stats.regenRangeKm ? `~${Math.round(stats.regenRangeKm)} km` : '—'}</Text>
-            <Text style={[s.regenLabel, { color: C.textSub }]}>Range added</Text>
-            <Text style={[s.regenFormula, { color: C.textSub }]}>{stats.regenRangeKm ? `${stats.regenKwh.toFixed(1)} kWh ÷ ${stats.ratedKwhPerKm ? (stats.ratedKwhPerKm * 100).toFixed(2) : '?'} kWh/100` : 'needs vehicle'}</Text>
-          </View>
-          <View style={[s.regenCell, { backgroundColor: innerBg(C) }]}>
-            <Text style={[s.regenVal, NUM, { color: C.text }]}>RM {stats.regenCostSaved.toFixed(2)}</Text>
-            <Text style={[s.regenLabel, { color: C.textSub }]}>Est. cost saved</Text>
-            <Text style={[s.regenFormula, { color: C.textSub }]}>{`${stats.regenKwh.toFixed(1)} kWh × RM ${stats.tariffUsed.toFixed(2)}/kWh${stats.avgCostPerKwh ? '' : ' (assumed)'}`}</Text>
-          </View>
-        </View>
-
-        <View style={s.tips}>
-          <View style={s.tipRow}>
-            <MaterialCommunityIcons name="trending-down" size={16} color={C.accentFg} />
-            <Text style={[s.tipText, { color: C.textSub }]}>Ease off throttle early before stops to maximise regen capture</Text>
-          </View>
-          <View style={s.tipRow}>
-            <MaterialCommunityIcons name="alert-circle" size={16} color={C.yellow} />
-            <Text style={[s.tipText, { color: C.textSub }]}>Hard braking bypasses regen and uses friction brakes instead</Text>
-          </View>
-        </View>
-      </View>
-
-      {/* ── ICE cost comparison ───────────────────────────────────────── */}
-      <SectionHeader title="Lifetime cost vs petrol car" />
-
-      {stats.iceCost != null && stats.savings != null ? (
-        <>
-          {stats.distanceIsEstimated && (
-            <EstimateTag text={`Distance estimated from rated efficiency — log km since last charge for exact figures`} C={C} />
-          )}
-          {stats.costIsEstimated && (
-            <EstimateTag
-              text={`Charging cost estimated at RM ${stats.tariffUsed.toFixed(2)}/kWh for ${stats.unloggedSessionCount} session${stats.unloggedSessionCount === 1 ? '' : 's'} with no cost logged`}
-              C={C}
-            />
-          )}
-          <View style={[s.card, { backgroundColor: cardBg(C), gap: 16 }]}>
-            <View style={s.savingsTop}>
-              <View style={{ flex: 1 }}>
-                <Text style={[s.savingsLabel, { color: C.textSub }]}>
-                  {cheaper ? 'You saved' : 'Charging cost more by'}
-                </Text>
-                <Text style={[s.savingsAmount, NUM, { color: cheaper ? C.accentFg : C.red }]}>
-                  {cheaper ? '+' : ''}RM {Math.abs(stats.savings).toFixed(2)}
-                </Text>
-              </View>
-              {stats.savingsPct != null && (
-                <View style={[s.pill, { backgroundColor: cheaper ? C.accent : C.red + '26' }]}>
-                  <MaterialCommunityIcons name={cheaper ? 'trending-up' : 'trending-down'} size={16} color={cheaper ? C.onAccent : C.red} />
-                  <Text style={[s.pillText, NUM, { color: cheaper ? C.onAccent : C.red }]}>
-                    {Math.abs(stats.savingsPct)}% {cheaper ? 'cheaper' : 'more'}
-                  </Text>
-                </View>
-              )}
-            </View>
-
-            <View style={s.costCompare}>
-              {[
-                { label: 'EV', val: stats.totalCost, color: cheaper ? fill : C.red },
-                { label: 'Petrol', val: stats.iceCost, color: C.mistGrey },
-              ].map(({ label, val, color }) => (
-                <View key={label} style={s.costBar}>
-                  <Text style={[s.costBarLabel, { color: C.text }]}>{label}</Text>
-                  <View style={{ flex: 1 }}>
-                    <Bar value={val} max={Math.max(stats.iceCost!, stats.totalCost, 1)} color={color} height={10} C={C} />
-                  </View>
-                  <Text style={[s.costBarAmt, NUM, { color: C.text }]}>RM {val.toFixed(0)}</Text>
-                </View>
-              ))}
-            </View>
-
-            <Workings lines={[
-              `ICE cost = ${Math.round(stats.totalDistKm!)} km ÷ 100 × ${ICE_LITRES_PER_100KM}L × RM${RON95_RM_PER_LITRE} = RM ${stats.iceCost.toFixed(2)}`,
-              `EV cost  = RM ${stats.totalCost.toFixed(2)} (${!stats.costIsEstimated ? 'actual charging cost' : stats.unloggedSessionCount === stats.sessionCount ? 'estimated' : 'partly estimated'})`,
-              stats.savings >= 0
-                ? `Savings  = RM ${stats.iceCost.toFixed(2)} − RM ${stats.totalCost.toFixed(2)} = RM ${stats.savings.toFixed(2)}`
-                : `Extra    = RM ${stats.totalCost.toFixed(2)} − RM ${stats.iceCost.toFixed(2)} = RM ${Math.abs(stats.savings).toFixed(2)}`,
-            ]} C={C} />
-          </View>
-        </>
-      ) : (
-        <EmptyCard icon="cash" title="No vehicle selected"
-          hint="Add your vehicle to estimate distance driven and compare EV charging cost against equivalent RON95 petrol expenses." />
-      )}
-
-      {/* ── CO2 ───────────────────────────────────────────────────────── */}
-      <SectionHeader title="Environmental impact" />
-      {stats.totalDistKm ? (
-        <>
-          <View style={s.cardRow}>
-            <StatCard label="CO₂ avoided" value={stats.co2Saved.toFixed(1)} unit="kg"
-              formula={`ICE ${stats.iceCo2.toFixed(1)} kg − grid ${stats.evCo2.toFixed(1)} kg`} accent />
-            <StatCard label="Trees equivalent" value={stats.treesEquiv.toFixed(1)} unit="trees/yr"
-              formula={`${stats.co2Saved.toFixed(1)} ÷ ${TREE_CO2_KG_PER_YEAR} kg/tree`} />
-          </View>
-          {stats.distanceIsEstimated && <EstimateTag text="Based on estimated distance. Log km since last charge for exact figures." C={C} />}
-          <Workings lines={[
-            `ICE CO₂ = ${Math.round(stats.totalDistKm)} km ÷ 100 × ${ICE_LITRES_PER_100KM}L × ${PETROL_CO2_KG_PER_LITRE} kg/L = ${stats.iceCo2.toFixed(1)} kg`,
-            `EV CO₂  = ${stats.totalKwh.toFixed(1)} kWh × ${MY_GRID_CO2_KG_PER_KWH} kg/kWh = ${stats.evCo2.toFixed(1)} kg`,
-            `Avoided  = ${stats.iceCo2.toFixed(1)} − ${stats.evCo2.toFixed(1)} = ${stats.co2Saved.toFixed(1)} kg CO₂`,
-          ]} C={C} onPage />
-        </>
-      ) : (
-        <EmptyCard icon="cloud" title="No vehicle selected"
-          hint="Add your vehicle to calculate CO₂ avoided versus driving a petrol car." />
-      )}
-
-      {/* ── Battery Health ────────────────────────────────────────────── */}
-      {stats.batteryHealth != null && (
-        <>
-          <SectionHeader title="Battery health" />
-          <View style={[s.card, { backgroundColor: cardBg(C) }]}>
-            <EstimateTag text="Estimate only — real SoH requires OBD-II or manufacturer app" C={C} />
-            <View style={s.row}>
-              <View style={{ flex: 1 }}>
-                <Text style={[s.rowLabel, { color: C.text }]}>Estimated state of health</Text>
-                <Text style={[s.rowNote, { color: C.textSub }]}>{`100% − (${stats.vehicleAgeYears} yr × ${BATTERY_DEGRADATION_PCT_PER_YEAR}%/yr)`}</Text>
-                <Text style={[s.rowNote, { color: C.textSub }]}>Source: Geotab fleet study, 6,300 EVs (2021)</Text>
-              </View>
-              <Value v={`${stats.batteryHealth}%`} color={C.text} size={28} C={C} />
-            </View>
-            <Bar value={stats.batteryHealth} max={100} height={10}
-              color={stats.batteryHealth > 90 ? fill : stats.batteryHealth > 80 ? C.yellow : C.red} C={C} />
-          </View>
-        </>
-      )}
-
-      {/* ── Session chart ──────────────────────────────────────────────── */}
-      {stats.last7.length > 0 && (
-        <>
-          <SectionHeader title="Recent sessions" />
-          <View style={[s.card, { backgroundColor: cardBg(C) }]}>
-            <Text style={[s.rowNote, { color: C.textSub, marginTop: 0 }]}>kWh per session — last {stats.last7.length}</Text>
-            <View style={s.chartBars}>
-              {stats.last7.map((session, i) => {
-                const isLatest = i === stats.last7.length - 1;
-                return (
-                  <View key={i} style={s.chartBarWrap}>
-                    <Text style={[s.chartBarLabel, NUM, { color: isLatest ? C.text : C.textSub, fontWeight: isLatest ? '700' : '500' }]}>
-                      {session.kwhAdded.toFixed(0)}
-                    </Text>
-                    <View style={s.chartBarInner}>
-                      <View style={[s.chartBar, { height: Math.max((session.kwhAdded / stats.maxKwh) * 96, 6), backgroundColor: isLatest ? fill : C.slateGrey }]} />
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-        </>
-      )}
-
-      <View style={{ height: 32 }} />
-    </ScrollView>
+    </Page>
   );
 }
-
-// ─── Styles ───────────────────────────────────────────────────────────────────
-const s = StyleSheet.create({
-  container: { flex: 1 },
-  content:   { padding: 16, gap: 12 },
-
-  emptyFull: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
-  emptyIconWrap: {
-    width: 76, height: 76, borderRadius: 24,
-    alignItems: 'center', justifyContent: 'center', marginBottom: 20,
-  },
-  emptyFullTitle: { fontSize: 20, fontWeight: '800', marginBottom: 10 },
-  emptyFullText:  { fontSize: 14, textAlign: 'center', lineHeight: 21, marginBottom: 28 },
-  onboardingSteps: { width: '100%', gap: 12 },
-  step: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  stepNum: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  stepNumText: { fontSize: 12, fontWeight: '700' },
-  stepText: { fontSize: 14 },
-
-  hero:      { borderRadius: 24, padding: 20 },
-  heroTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
-  heroSub:   { fontSize: 12, marginTop: 2, marginBottom: 20 },
-  meterRow:  { flexDirection: 'row', gap: 24 },
-  hint:      { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, padding: 12 },
-  hintText:  { flex: 1, fontSize: 13 },
-
-  cardRow: { flexDirection: 'row', gap: 12 },
-
-  card:     { borderRadius: 20, padding: 18, gap: 14 },
-  row:      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
-  rowLabel: { fontSize: 15, fontWeight: '600' },
-  rowNote:  { fontSize: 11, lineHeight: 16, marginTop: 2 },
-
-  legendRow:  { flexDirection: 'row', gap: 16 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendDot:  { width: 8, height: 8, borderRadius: 4 },
-  legendLabel:{ fontSize: 12 },
-
-  regenRow:     { flexDirection: 'row', gap: 10 },
-  regenCell:    { flex: 1, borderRadius: 14, padding: 14, gap: 3 },
-  regenVal:     { fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
-  regenLabel:   { fontSize: 12, fontWeight: '600' },
-  regenFormula: { fontSize: 11, lineHeight: 15, marginTop: 2 },
-  tips:     { gap: 8 },
-  tipRow:   { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  tipText:  { flex: 1, fontSize: 13, lineHeight: 18 },
-
-  savingsTop:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  savingsLabel: { fontSize: 13, fontWeight: '600' },
-  savingsAmount:{ fontSize: 40, fontWeight: '800', marginTop: 2, letterSpacing: -1 },
-  pill:         { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
-  pillText:     { fontSize: 13, fontWeight: '700' },
-  costCompare:  { gap: 10 },
-  costBar:      { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  costBarLabel: { fontSize: 13, fontWeight: '700', width: 46 },
-  costBarAmt:   { fontSize: 13, fontWeight: '700', width: 58, textAlign: 'right' },
-
-  chartBars:     { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 10, height: 130 },
-  chartBarWrap:  { flex: 1, maxWidth: 52, alignItems: 'center', justifyContent: 'flex-end', gap: 6, height: '100%' },
-  chartBarInner: { justifyContent: 'flex-end', width: '100%' },
-  chartBar:      { width: '100%', borderTopLeftRadius: 8, borderTopRightRadius: 8, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 },
-  chartBarLabel: { fontSize: 12 },
-});

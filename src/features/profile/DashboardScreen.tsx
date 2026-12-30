@@ -1,586 +1,129 @@
+// My car: the car and its battery, charges, costs, and the account settings behind them.
 import React, { useState } from 'react';
-import {
-  View, Text, StyleSheet, ScrollView, Image,
-  TouchableOpacity, Alert, Modal, TextInput,
-  KeyboardAvoidingView, Platform, ActivityIndicator, Switch, Linking, useWindowDimensions,
-} from 'react-native';
+import { Alert, Image, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Slider from '@react-native-community/slider';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useStore } from '../../core/store';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
-import { ConnectorType, EVVehicle } from '../../core/types';
+import type { ChargingSession, ConnectorType, EVVehicle } from '../../core/types';
 import { uuidv4, haversineKm } from '../../core/utils';
-import { MALAYSIAN_EVS, EVBrand, EVModelSpec } from '../../core/data/malaysianEVs';
+import { MALAYSIAN_EVS, type EVBrand, type EVModelSpec } from '../../core/data/malaysianEVs';
 import { BrandLogo } from '../../components/BrandLogo';
-import { CONFIG, EV_CONSTANTS } from '../../core/config';
+import {
+  Bar, Box, Btn, Chip, CircleBtn, Field, H1, H3, List, Note, Page, Row, Sheet, Stats, Sub, TextLink, ToggleRow, TopBar, cardBg,
+} from '../../components/ui/kit';
 import { AnalyticsScreen } from '../analytics/AnalyticsScreen';
+import { BrandPicker, ModelPicker } from './CarPicker';
 import { calcSmartRange } from '../../core/services/drivingTelemetry';
-import { getCarImageUrl, getBrandColor } from '../../core/utils/carImages';
+import { getCarImageUrl } from '../../core/utils/carImages';
 import { kwhToPct } from '../../core/utils/evBatteryCapacity';
-import { computeDrivingStats } from '../../core/utils/evStats';
+import { fitsCar } from '../../core/utils/chargers';
 import { confirmDistance } from '../../core/utils/confirmDistance';
 import { T, FontFamily } from '../../theme/typography';
-import { S, R } from '../../theme/spacing';
-import { DARK, type ColorSet } from '../../theme/themes';
+import { DARK } from '../../theme/themes';
 import type { AppTab } from '../../navigation/AppNavigator';
 import { TERMS_AND_CONDITIONS } from '../../core/constants/termsAndConditions';
 import { updateProfileName, updateEmail, requestPasswordReset } from '../../core/services/authService';
 
-// Tonal depth instead of borders (same rule as Analytics / Community / Navigation): dark cards sit
-// on C.card, light cards on the grey C.surface, and anything nested in a card goes the other way.
-const cardBg  = (C: ColorSet) => (C === DARK ? C.card : C.surface);
-const innerBg = (C: ColorSet) => (C === DARK ? C.surface : C.card);
+const PLUGS = ['CCS', 'Type2', 'CHAdeMO'] as const;
+const plugName = (c: ConnectorType) => (c === 'Type2' ? 'Type 2' : c);
+const PLACES = ['Home', 'Office', 'TNB EV Charger', 'Shell Recharge', 'Petron ChargEV'];
 
-// ─── Settings sheet building blocks ───────────────────────────────────────────
+type View_ = 'car' | 'cars' | 'addCar' | 'costs' | 'log' | 'history' | 'settings' | 'profile' | 'delete' | 'terms';
 
-type MCIName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+const day = (iso: string) => new Date(iso).toLocaleDateString('en-MY', { day: 'numeric', month: 'long' });
 
-// No lineHeight on text inputs: on iOS it pushes typed text below the icon / placeholder baseline.
-const INPUT_TEXT = { fontFamily: FontFamily.interRegular, fontSize: 16 } as const;
-
-function makeSettingsStyles(C: ColorSet) {
-  return StyleSheet.create({
-    group:   { backgroundColor: innerBg(C), borderRadius: 16, overflow: 'hidden' },
-    row:     { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 54, paddingVertical: 10, paddingHorizontal: 16 },
-    label:   { ...T.bodyLg, color: C.text },
-    sub:     { ...T.bodySm, color: C.textSub, marginTop: 1 },
-    divider: { height: StyleSheet.hairlineWidth, backgroundColor: C.border, marginLeft: 50 },
-  });
-}
-
-function SettingsGroup({ children, onPage }: { children: React.ReactNode; onPage?: boolean }) {
+/** Battery level picker: big number, slider, and one-percent steps. */
+function BatteryPicker({ pct, setPct, rangeKm }: { pct: number; setPct: (n: number) => void; rangeKm: number }) {
   const C = useThemeColors();
-  const st = React.useMemo(() => makeSettingsStyles(C), [C]);
-  const rows = React.Children.toArray(children);
+  const color = pct > 20 ? C.accentFg : C.red;
   return (
-    <View style={[st.group, onPage && { backgroundColor: cardBg(C) }]}>
-      {rows.map((row, i) => (
-        <React.Fragment key={i}>
-          {i > 0 && <View style={st.divider} />}
-          {row}
-        </React.Fragment>
-      ))}
-    </View>
-  );
-}
-
-function SettingsRow({ icon, label, sub, onPress, trailing, danger, busy }: {
-  icon: MCIName; label: string; sub?: string; onPress?: () => void;
-  trailing?: React.ReactNode; danger?: boolean; busy?: boolean;
-}) {
-  const C = useThemeColors();
-  const st = React.useMemo(() => makeSettingsStyles(C), [C]);
-  const body = (
-    <>
-      {busy
-        ? <ActivityIndicator size="small" color={danger ? C.red : C.textSub} />
-        : <MaterialCommunityIcons name={icon} size={20} color={danger ? C.red : C.textSub} />}
-      <View style={{ flex: 1 }}>
-        <Text style={[st.label, danger && { color: C.red }]}>{label}</Text>
-        {sub ? <Text style={st.sub}>{sub}</Text> : null}
+    <View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <CircleBtn icon="minus" label="One percent less" size={52} bg={cardBg(C)} onPress={() => setPct(Math.max(0, pct - 1))} />
+        <Text style={{ fontFamily: FontFamily.poppinsSemiBold, fontSize: 60, lineHeight: 76, letterSpacing: -1, color: C.text, fontVariant: ['tabular-nums'] }}>{pct}%</Text>
+        <CircleBtn icon="plus" label="One percent more" size={52} bg={cardBg(C)} onPress={() => setPct(Math.min(100, pct + 1))} />
       </View>
-      {trailing ?? (onPress && !danger
-        ? <MaterialCommunityIcons name="chevron-right" size={20} color={C.textMuted} />
-        : null)}
-    </>
-  );
-  return onPress
-    ? <TouchableOpacity style={st.row} onPress={onPress} activeOpacity={0.7} disabled={busy}>{body}</TouchableOpacity>
-    : <View style={st.row}>{body}</View>;
-}
-
-// ─── Vehicle picker modal ─────────────────────────────────────────────────────
-
-type PickerStep = 'brand' | 'model' | 'details';
-const CONNECTORS: ConnectorType[] = ['CCS', 'Type2', 'CHAdeMO'];
-
-interface VehicleModalProps {
-  visible: boolean;
-  onClose: () => void;
-  onSave?: (vehicle: EVVehicle, pct: number) => void;
-  initialBatteryPct?: number;
-}
-
-function VehicleModal({ visible, onClose, onSave, initialBatteryPct }: VehicleModalProps) {
-  const C = useThemeColors();
-  const m = React.useMemo(() => makeModalStyles(C), [C]);
-  const { width: winW } = useWindowDimensions();
-  const brandCardW = (winW - 32 - 20) / 3; // 16 px page padding each side, two 10 px gaps
-
-  const setVehicle    = useStore(s => s.setVehicle);
-  const setBatteryPct = useStore(s => s.setBatteryPct);
-
-  const [step,    setStep]    = useState<PickerStep>('brand');
-  const [brand,   setBrand]   = useState<EVBrand | null>(null);
-  const [spec,    setSpec]    = useState<EVModelSpec | null>(null);
-  const [year,    setYear]    = useState('');
-  const [color,   setColor]   = useState('');
-  const [pctStr,  setPctStr]  = useState(String(initialBatteryPct ?? 80));
-  const [conns,   setConns]   = useState<ConnectorType[]>(['CCS']);
-  const [saving,  setSaving]  = useState(false);
-
-  function reset() {
-    setStep('brand'); setBrand(null); setSpec(null);
-    setYear(''); setColor(''); setPctStr(String(initialBatteryPct ?? 80)); setConns(['CCS']);
-  }
-
-  function handleClose() { reset(); onClose(); }
-
-  function pickBrand(b: EVBrand) {
-    setBrand(b);
-    setSpec(null);
-    setStep('model');
-  }
-
-  function pickModel(mdl: EVModelSpec) {
-    setSpec(mdl);
-    setYear(String(mdl.year));
-    setConns([...mdl.connectors]);
-    setStep('details');
-  }
-
-  function toggleConn(c: ConnectorType) {
-    setConns(prev => prev.includes(c) ? prev.filter(x => x !== c) : [...prev, c]);
-  }
-
-  async function handleSave() {
-    if (!brand || !spec) return;
-    setSaving(true);
-    try {
-      const pct = Math.min(100, Math.max(0, parseFloat(pctStr) || 80));
-      const vehicle: EVVehicle = {
-        id:                     uuidv4(),
-        make:                   brand.make,
-        model:                  spec.model,
-        year:                   parseInt(year, 10) || spec.year,
-        color:                  color.trim() || undefined,
-        batteryCapacityKwh:     spec.batteryKwh,
-        rangeKm:                spec.rangeKm,
-        efficiencyKwhPer100km:  Math.round((spec.batteryKwh / spec.rangeKm) * 100 * 10) / 10,
-        maxChargeRateKw:        spec.maxChargeKw,
-        connectorTypes:         conns.length ? conns : spec.connectors,
-        lastChargedAt:          new Date().toISOString(),
-      };
-      if (onSave) {
-        onSave(vehicle, pct);
-      } else {
-        setVehicle(vehicle);
-        setBatteryPct(pct);
-      }
-      handleClose();
-    } catch {
-      Alert.alert('Save failed', 'Could not save vehicle. Please try again.');
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  function handleBack() {
-    if (step === 'model')   { setStep('brand'); }
-    if (step === 'details') { setStep('model'); }
-  }
-
-  const title = step === 'brand' ? 'Choose a brand' : step === 'model' ? `${brand?.make} models` : 'Confirm details';
-  const canGoBack = step !== 'brand';
-
-  return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
-      <SafeAreaView style={m.root} edges={['top', 'bottom']}>
-
-        {/* Header */}
-        <View style={m.header}>
-          {canGoBack ? (
-            <TouchableOpacity onPress={handleBack} style={m.backBtn}>
-              <MaterialCommunityIcons name="arrow-left" size={18} color={C.text} />
-            </TouchableOpacity>
-          ) : <View style={m.headerSpacer} />}
-          <Text style={m.title}>{title}</Text>
-          <TouchableOpacity onPress={handleClose} style={m.closeBtn}>
-            <MaterialCommunityIcons name="close" size={18} color={C.text} />
-          </TouchableOpacity>
-        </View>
-
-        {/* ── Step 1: Brand grid ── */}
-        {step === 'brand' && (
-          <ScrollView contentContainerStyle={m.brandGrid} showsVerticalScrollIndicator={false}>
-            {MALAYSIAN_EVS.map(b => (
-              <TouchableOpacity key={b.make} style={[m.brandCard, { width: brandCardW }]} onPress={() => pickBrand(b)} activeOpacity={0.75}>
-                <BrandLogo make={b.make} color={b.color} logoUrl={b.logoUrl} size={46} />
-                <Text style={m.brandName}>{b.make}</Text>
-                <Text style={m.brandCount}>{b.models.length} model{b.models.length !== 1 ? 's' : ''}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        )}
-
-        {/* ── Step 2: Model list ── */}
-        {step === 'model' && brand && (
-          <ScrollView contentContainerStyle={m.modelList} showsVerticalScrollIndicator={false}>
-            {brand.models.map(mdl => (
-              <TouchableOpacity key={mdl.model} style={m.modelRow} onPress={() => pickModel(mdl)} activeOpacity={0.75}>
-                <View style={{ flex: 1 }}>
-                  <Text style={m.modelName}>{mdl.model}</Text>
-                  <Text style={m.modelMeta}>{mdl.year} · {mdl.batteryKwh} kWh · {mdl.rangeKm} km range</Text>
-                </View>
-                <View style={m.modelBadge}>
-                  <MaterialCommunityIcons name="lightning-bolt" size={11} color={C.accentFg} />
-                  <Text style={m.modelBadgeTxt}>{mdl.maxChargeKw} kW</Text>
-                </View>
-                <MaterialCommunityIcons name="chevron-right" size={16} color={C.textMuted} style={{ marginLeft: 8 }} />
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        )}
-
-        {/* ── Step 3: Details form ── */}
-        {step === 'details' && brand && spec && (
-          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-            <ScrollView contentContainerStyle={m.detailsContent} keyboardShouldPersistTaps="handled">
-
-              <View style={m.summaryChip}>
-                <View style={[m.summaryDot, { backgroundColor: brand.color }]} />
-                <Text style={m.summaryText}>{brand.make} {spec.model}</Text>
-                <TouchableOpacity onPress={() => setStep('brand')} style={m.changeBrandBtn}>
-                  <Text style={m.changeBrandTxt}>Change</Text>
-                </TouchableOpacity>
-              </View>
-
-              <View style={m.specsRow}>
-                <View style={m.specBox}>
-                  <Text style={m.specVal}>{spec.batteryKwh}</Text>
-                  <Text style={m.specLabel}>kWh</Text>
-                </View>
-                <View style={m.specBox}>
-                  <Text style={m.specVal}>{spec.rangeKm}</Text>
-                  <Text style={m.specLabel}>km range</Text>
-                </View>
-                <View style={m.specBox}>
-                  <Text style={m.specVal}>{spec.maxChargeKw}</Text>
-                  <Text style={m.specLabel}>kW max</Text>
-                </View>
-              </View>
-
-              <Text style={m.fieldGroupLabel}>Customise</Text>
-
-              <View style={m.row}>
-                <View style={{ flex: 1 }}>
-                  <ModalField icon="calendar" label="Year" placeholder="e.g. 2024" value={year} onChange={setYear} keyboardType="number-pad" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <ModalField icon="water" label="Colour (optional)" placeholder="e.g. White" value={color} onChange={setColor} />
-                </View>
-              </View>
-
-              <ModalField icon="percent" label="Current battery level (%)" placeholder="e.g. 80" value={pctStr} onChange={setPctStr} keyboardType="number-pad" />
-
-              <Text style={m.fieldGroupLabel}>Connector types</Text>
-              <View style={m.chips}>
-                {CONNECTORS.map(c => (
-                  <TouchableOpacity key={c} style={[m.chip, conns.includes(c) && m.chipActive]} onPress={() => toggleConn(c)}>
-                    <Text style={[m.chipTxt, conns.includes(c) && m.chipTxtActive]}>{c}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              <TouchableOpacity style={m.saveBtn} onPress={handleSave} disabled={saving} activeOpacity={0.85}>
-                {saving
-                  ? <ActivityIndicator color={C.onAccent} size="small" />
-                  : <><MaterialCommunityIcons name="check-circle" size={16} color={C.onAccent} /><Text style={m.saveBtnTxt}>Save vehicle</Text></>}
-              </TouchableOpacity>
-            </ScrollView>
-          </KeyboardAvoidingView>
-        )}
-      </SafeAreaView>
-    </Modal>
-  );
-}
-
-// ─── Field helper (modal) ─────────────────────────────────────────────────────
-
-function ModalField({
-  icon, label, placeholder, value, onChange, keyboardType,
-}: {
-  icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
-  label: string; placeholder: string; value: string;
-  onChange: (v: string) => void;
-  keyboardType?: 'default' | 'number-pad';
-}) {
-  const C = useThemeColors();
-  const m = React.useMemo(() => makeModalStyles(C), [C]);
-  return (
-    <View style={{ gap: 6 }}>
-      <Text style={m.fieldLabel}>{label}</Text>
-      <View style={m.inputWrap}>
-        <MaterialCommunityIcons name={icon} size={18} color={C.textSub} style={{ marginRight: 10 }} />
-        <TextInput
-          style={m.input} placeholder={placeholder} placeholderTextColor={C.textMuted}
-          value={value} onChangeText={onChange}
-          keyboardType={keyboardType ?? 'default'} autoCapitalize="none"
-        />
-      </View>
-    </View>
-  );
-}
-
-// ─── Modal styles factory ─────────────────────────────────────────────────────
-
-function makeModalStyles(C: ColorSet) {
-  return StyleSheet.create({
-    root:         { flex: 1, backgroundColor: C.bg },
-    header:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12 },
-    title:        { ...T.titleMd, color: C.text },
-    backBtn:      { width: 36, height: 36, borderRadius: 18, backgroundColor: cardBg(C), alignItems: 'center', justifyContent: 'center' },
-    closeBtn:     { width: 36, height: 36, borderRadius: 18, backgroundColor: cardBg(C), alignItems: 'center', justifyContent: 'center' },
-    headerSpacer: { width: 36, height: 36 },
-
-    // Brand tiles keep their own colours (those are the brands' logos); everything around them is tonal.
-    brandGrid:  { flexDirection: 'row', flexWrap: 'wrap', padding: 16, paddingBottom: 32, gap: 10 },
-    brandCard:  { backgroundColor: cardBg(C), borderRadius: 16, paddingVertical: 14, paddingHorizontal: 8, alignItems: 'center', gap: 6 },
-    brandName:  { ...T.label, fontSize: 13, color: C.text, textAlign: 'center' },
-    brandCount: { ...T.bodySm, color: C.textSub, textAlign: 'center' },
-
-    modelList:  { padding: 16, paddingBottom: 32, gap: 8 },
-    modelRow:   { flexDirection: 'row', alignItems: 'center', backgroundColor: cardBg(C), borderRadius: 16, paddingVertical: 14, paddingHorizontal: 16 },
-    modelName:  { ...T.titleSm, color: C.text, marginBottom: 2 },
-    modelMeta:  { ...T.bodySm, color: C.textSub },
-    modelBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: C.accentDim, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 5 },
-    modelBadgeTxt:{ ...T.label, color: C.accentFg, fontVariant: ['tabular-nums'] },
-
-    detailsContent: { padding: 16, paddingBottom: 32, gap: 14 },
-    summaryChip:    { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, backgroundColor: cardBg(C), paddingHorizontal: 16, paddingVertical: 12 },
-    summaryDot:     { width: 10, height: 10, borderRadius: 5 },
-    summaryText:    { flex: 1, ...T.titleSm, color: C.text },
-    changeBrandBtn: { paddingHorizontal: 12, paddingVertical: 6, backgroundColor: innerBg(C), borderRadius: 12 },
-    changeBrandTxt: { ...T.label, color: C.text },
-
-    specsRow:   { flexDirection: 'row', gap: 10 },
-    specBox:    { flex: 1, backgroundColor: cardBg(C), borderRadius: 16, paddingVertical: 14, alignItems: 'center' },
-    specVal:    { ...T.titleLg, color: C.text, fontVariant: ['tabular-nums'] },
-    specLabel:  { ...T.bodySm, color: C.textSub },
-
-    fieldGroupLabel: { ...T.label, color: C.textSub, marginTop: 4 },
-    fieldLabel:      { ...T.label, color: C.textSub },
-
-    row:        { flexDirection: 'row', gap: 10 },
-    inputWrap:  { flexDirection: 'row', alignItems: 'center', backgroundColor: cardBg(C), borderRadius: 14, paddingHorizontal: 14, height: 52 },
-    input:      { flex: 1, height: 52, paddingVertical: 0, ...INPUT_TEXT, color: C.text },
-    chips:      { flexDirection: 'row', gap: 8 },
-    // Selected = inverted neutral, so lime stays reserved for the primary action.
-    chip:       { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 20, backgroundColor: cardBg(C) },
-    chipActive: { backgroundColor: C.text },
-    chipTxt:    { ...T.label, fontSize: 13, color: C.textSub },
-    chipTxtActive: { color: C.bg },
-    saveBtn:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.accent, borderRadius: 16, height: 52, marginTop: 8 },
-    saveBtnTxt: { ...T.titleSm, color: C.onAccent },
-  });
-}
-
-// ─── Battery stepper bottom sheet ─────────────────────────────────────────────
-
-function BatterySheet({
-  visible, vehicle, currentPct, onClose, onSave,
-}: {
-  visible: boolean;
-  vehicle: EVVehicle | null;
-  currentPct: number;
-  onClose: () => void;
-  onSave: (pct: number) => void;
-}) {
-  const C = useThemeColors();
-  const insets = useSafeAreaInsets();
-  const [pct, setPct] = React.useState(currentPct);
-
-  React.useEffect(() => { if (visible) setPct(currentPct); }, [visible, currentPct]);
-
-  if (!vehicle) return null;
-
-  const rangeKm = Math.round(vehicle.rangeKm * pct / 100);
-  const barColor = pct > 20 ? C.accentFg : C.red;
-
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <TouchableOpacity style={bs.overlay} activeOpacity={1} onPress={onClose} />
-      <View style={[bs.sheet, { backgroundColor: cardBg(C), paddingBottom: Math.max(insets.bottom + 16, 40) }]}>
-        <View style={[bs.handle, { backgroundColor: C.border }]} />
-        <Text style={[bs.vehicleName, { color: C.text }]}>{vehicle.make} {vehicle.model}</Text>
-        <Text style={[bs.label, { color: C.textSub }]}>Current battery level</Text>
-
-        <View style={bs.stepperRow}>
-          <TouchableOpacity
-            style={[bs.stepBtn, { backgroundColor: innerBg(C) }]}
-            onPress={() => setPct(p => Math.max(0, p - 1))}
-            activeOpacity={0.7}
-          >
-            <MaterialCommunityIcons name="minus" size={22} color={C.text} />
-          </TouchableOpacity>
-
-          <View style={bs.pctBox}>
-            <Text style={[bs.pctNum, { color: barColor }]}>{pct}</Text>
-            <Text style={[bs.pctSymbol, { color: C.textSub }]}>%</Text>
-          </View>
-
-          <TouchableOpacity
-            style={[bs.stepBtn, { backgroundColor: innerBg(C) }]}
-            onPress={() => setPct(p => Math.min(100, p + 1))}
-            activeOpacity={0.7}
-          >
-            <MaterialCommunityIcons name="plus" size={22} color={C.text} />
-          </TouchableOpacity>
-        </View>
-
-        <Slider
-          style={bs.slider}
-          minimumValue={0}
-          maximumValue={100}
-          step={1}
-          value={pct}
-          onValueChange={(val) => setPct(Math.round(val))}
-          minimumTrackTintColor={barColor}
-          maximumTrackTintColor={innerBg(C)}
-          thumbTintColor={barColor}
-        />
-        <Text style={[bs.rangeHint, { color: C.textSub }]}>~{rangeKm} km estimated range</Text>
-
-        <TouchableOpacity
-          style={[bs.saveBtn, { backgroundColor: C.accent }]}
-          onPress={() => { onSave(pct); onClose(); }}
-          activeOpacity={0.85}
-        >
-          <Text style={[bs.saveBtnTxt, { color: C.onAccent }]}>Update battery</Text>
-        </TouchableOpacity>
-      </View>
-    </Modal>
-  );
-}
-
-const bs = StyleSheet.create({
-  overlay:    { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
-  sheet:      { borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, paddingTop: 12, paddingBottom: 40, alignItems: 'center', gap: 12 },
-  handle:     { width: 36, height: 4, borderRadius: 2, marginBottom: 8 },
-  vehicleName:{ ...T.titleMd },
-  label:      { ...T.bodySm, marginTop: -4 },
-  stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 24, marginTop: 8 },
-  stepBtn:    { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  pctBox:     { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
-  pctNum:     { fontSize: 64, fontWeight: '800', lineHeight: 72 },
-  pctSymbol:  { fontSize: 24, fontWeight: '700', paddingBottom: 10 },
-  slider:     { width: '100%', height: 40 },
-  rangeHint:  { ...T.bodySm },
-  saveBtn:    { width: '100%', height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  saveBtnTxt: { ...T.titleSm },
-});
-
-// ─── Fleet vehicle row ────────────────────────────────────────────────────────
-
-function FleetRow({
-  v, battPct, isActive, onSetActive, onEditBattery, onRemove, C,
-}: {
-  v: EVVehicle;
-  battPct: number;
-  isActive: boolean;
-  onSetActive: () => void;
-  onEditBattery: () => void;
-  onRemove: () => void;
-  C: ColorSet;
-}) {
-  const barColor = battPct > 20 ? C.accentFg : C.red;
-  const nameColor = isActive ? C.text : C.textSub;
-  const battColor = C.textSub;
-
-  return (
-    <TouchableOpacity
-      style={[fr.row, { backgroundColor: cardBg(C), borderColor: isActive ? C.accentFg : 'transparent' }]}
-      onPress={onSetActive}
-      activeOpacity={0.8}
-    >
-      {/* Radio indicator */}
-      <MaterialCommunityIcons
-        name={isActive ? 'check-circle' : 'circle-outline'}
-        size={20}
-        color={isActive ? C.accentFg : C.textMuted + '66'}
+      <Slider
+        style={{ width: '100%', height: 44, marginTop: 8 }} minimumValue={0} maximumValue={100} step={1} value={pct}
+        onValueChange={v => setPct(Math.round(v))} accessibilityLabel="Battery level"
+        minimumTrackTintColor={color} maximumTrackTintColor={C === DARK ? '#3A3C3A' : '#D5D7D3'} thumbTintColor={color}
       />
-
-      {(() => {
-        const brand = MALAYSIAN_EVS.find(b => b.make === v.make);
-        return (
-          <BrandLogo
-            make={v.make}
-            color={brand?.color ?? C.accentFg}
-            logoUrl={brand?.logoUrl}
-            size={38}
-          />
-        );
-      })()}
-
-      <View style={{ flex: 1 }}>
-        <Text style={[fr.name, { color: nameColor }]}>{v.make} {v.model}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
-          <View style={[fr.miniBar, { backgroundColor: innerBg(C) }]}>
-            <View style={[fr.miniBarFill, { width: `${battPct}%` as any, backgroundColor: isActive ? barColor : C.textMuted + '44' }]} />
-          </View>
-          <Text style={[fr.battTxt, { color: battColor }]}>{battPct}% · ~{Math.round(v.rangeKm * battPct / 100)} km</Text>
-        </View>
-      </View>
-
-      <TouchableOpacity style={[fr.iconBtn, { backgroundColor: innerBg(C) }]} onPress={onEditBattery} hitSlop={8}>
-        <MaterialCommunityIcons name="battery-charging" size={15} color={isActive ? C.accentFg : C.textMuted} />
-      </TouchableOpacity>
-      <TouchableOpacity style={[fr.iconBtn, { backgroundColor: innerBg(C) }]} onPress={onRemove} hitSlop={8}>
-        <MaterialCommunityIcons name="trash-can-outline" size={15} color={C.textMuted} />
-      </TouchableOpacity>
-    </TouchableOpacity>
-  );
-}
-
-const fr = StyleSheet.create({
-  row:        { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, borderWidth: 2, padding: 14, marginBottom: 8 },
-  iconBox:    { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  name:       { ...T.titleSm },
-  miniBar:    { width: 60, height: 6, borderRadius: 3, overflow: 'hidden' },
-  miniBarFill:{ height: '100%', borderRadius: 3 },
-  battTxt:    { ...T.bodySm, fontVariant: ['tabular-nums'] },
-  iconBtn:    { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-});
-
-
-// ─── Dashboard screen ─────────────────────────────────────────────────────────
-
-function getGreeting(): string {
-  const h = new Date().getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 17) return 'Good afternoon';
-  return 'Good evening';
-}
-
-function CarImage({ make, model, style }: { make: string; model: string; style: any }) {
-  const [failed, setFailed] = useState(false);
-  const brandColor = getBrandColor(make);
-  const uri = getCarImageUrl(make, model);
-  React.useEffect(() => { setFailed(false); }, [uri]);
-  return (
-    <View style={[style, { overflow: 'hidden', backgroundColor: brandColor + '22' }]}>
-      {!failed ? (
-        <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setFailed(true)} />
-      ) : (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontSize: 18, fontFamily: FontFamily.poppinsBold, color: brandColor, letterSpacing: 2 }}>
-            {make.slice(0, 3).toUpperCase()}
-          </Text>
-        </View>
-      )}
+      <Sub style={{ textAlign: 'center' }}>About {Math.round(rangeKm * pct / 100)} km</Sub>
     </View>
   );
 }
 
-type ProfileTab = 'profile' | 'analytics';
+function CarPhoto({ car }: { car: EVVehicle }) {
+  const C = useThemeColors();
+  const [failed, setFailed] = useState(false);
+  const uri = getCarImageUrl(car.make, car.model);
+  React.useEffect(() => { setFailed(false); }, [uri]);
+  const brand = MALAYSIAN_EVS.find(b => b.make === car.make);
+  const photo = !!uri && !failed;
+  // The logo stays underneath, so the box is never empty while the photo loads.
+  return (
+    <View style={[s.photo, { backgroundColor: cardBg(C), height: photo ? 190 : 120 }]}>
+      <BrandLogo make={car.make} color={brand?.color ?? C.accentFg} logoUrl={brand?.logoUrl} size={64} />
+      {photo && <Image key={uri} source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setFailed(true)} accessible accessibilityLabel={`${car.make} ${car.model}`} />}
+    </View>
+  );
+}
+
+function ChargeRow({ c }: { c: ChargingSession }) {
+  const C = useThemeColors();
+  return (
+    <Row title={c.chargerName} titleLines={1} sub={`${day(c.startTime)}, ${plugName(c.connectorType)}`} right={
+      <View style={{ alignItems: 'flex-end' }}>
+        <Text style={[T.titleSm, { color: C.text, fontVariant: ['tabular-nums'] }]}>{+c.kwhAdded.toFixed(1)} kWh</Text>
+        <Sub>{c.cost != null ? `RM ${c.cost.toFixed(2)}` : 'No cost'}</Sub>
+      </View>
+    } />
+  );
+}
+
+/** Brand, model, then the details that differ from car to car. */
+function AddCar({ onDone, onBack }: { onDone: (v: EVVehicle, pct: number) => void; onBack: () => void }) {
+  const [brand, setBrand] = useState<EVBrand | null>(null);
+  const [spec, setSpec]   = useState<EVModelSpec | null>(null);
+  const [year, setYear]   = useState('');
+  const [color, setColor] = useState('');
+  const [pct, setPct]     = useState(80);
+  const [plugs, setPlugs] = useState<ConnectorType[]>([]);
+
+  if (!brand) return <BrandPicker onPick={setBrand} onBack={onBack} inTabs />;
+  if (!spec) return (
+    <ModelPicker brand={brand} onBack={() => setBrand(null)} inTabs
+      onPick={m => { setSpec(m); setYear(String(m.year)); setPlugs([...m.connectors]); }} />
+  );
+  const back = () => setSpec(null);
+  return (
+    <Page onBack={back} inTabs footer={
+      <Btn label="Add this car" onPress={() => onDone({
+        id: uuidv4(), make: brand.make, model: spec.model, year: parseInt(year, 10) || spec.year, color: color.trim() || undefined,
+        batteryCapacityKwh: spec.batteryKwh, rangeKm: spec.rangeKm,
+        efficiencyKwhPer100km: Math.round((spec.batteryKwh / spec.rangeKm) * 1000) / 10,
+        maxChargeRateKw: spec.maxChargeKw, connectorTypes: plugs.length ? plugs : spec.connectors, lastChargedAt: new Date().toISOString(),
+      }, pct)} />
+    }>
+      <TopBar onBack={back} />
+      <H1 style={{ marginBottom: 18 }}>{brand.make} {spec.model}</H1>
+      <Stats items={[{ value: `${spec.batteryKwh} kWh`, label: 'battery' }, { value: `${spec.rangeKm} km`, label: 'range' }, { value: `${spec.maxChargeKw} kW`, label: 'top speed' }]} />
+      <H3 style={{ marginTop: 24, marginBottom: 8 }}>Battery right now</H3>
+      <BatteryPicker pct={pct} setPct={setPct} rangeKm={spec.rangeKm} />
+      <H3 style={{ marginTop: 22, marginBottom: 10 }}>Plugs it takes</H3>
+      <View style={s.chips}>
+        {PLUGS.map(p => <Chip key={p} label={plugName(p)} on={plugs.includes(p)} onPress={() => setPlugs(v => v.includes(p) ? v.filter(x => x !== p) : [...v, p])} />)}
+      </View>
+      <View style={{ gap: 10, marginTop: 22 }}>
+        <Field label="Year" value={year} onChange={setYear} keyboardType="number-pad" maxLength={4} />
+        <Field label="Colour (optional)" value={color} onChange={setColor} placeholder="White" />
+      </View>
+    </Page>
+  );
+}
 
 export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => void }) {
   const C = useThemeColors();
-  const s = React.useMemo(() => makeDashStyles(C), [C]);
-  const { height: windowH } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
 
   const profile              = useStore(st => st.profile);
   const setProfile           = useStore(st => st.setProfile);
@@ -603,25 +146,26 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
   const nearbyChargers       = useStore(st => st.nearbyChargers);
   const userLocation         = useStore(st => st.userLocation);
   const setPendingNavTarget  = useStore(st => st.setPendingNavTarget);
-  const setPendingNavFocus   = useStore(st => st.setPendingNavFocus);
+  const setPendingNavCharger = useStore(st => st.setPendingNavCharger);
 
   const addChargingSession = useStore(st => st.addChargingSession);
 
-  const [vehicleModalVisible, setVehicleModalVisible] = useState(false);
-  const [battSheetTarget,     setBattSheetTarget]     = useState<EVVehicle | null>(null);
-  const [isDeletingAccount,   setIsDeletingAccount]   = useState(false);
-  const [profileTab,          setProfileTab]          = useState<ProfileTab>('profile');
-  const [notifVisible,        setNotifVisible]        = useState(false);
-  const [tcVisible,           setTcVisible]           = useState(false);
-  const [editProfileVisible,  setEditProfileVisible]  = useState(false);
-  const [editName,            setEditName]            = useState('');
-  const [editEmail,           setEditEmail]           = useState('');
-  const [editSaving,          setEditSaving]          = useState(false);
-  const [editMsg,             setEditMsg]             = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  const [pwResetSent,         setPwResetSent]         = useState(false);
-  const [pwResetLoading,      setPwResetLoading]      = useState(false);
+  // Pages opened on top of My car, oldest first.
+  const [stack, setStack] = useState<View_[]>(['car']);
+  const view = stack[stack.length - 1];
+  const go = (v: View_, replace?: boolean) => setStack(st => [...(replace ? st.slice(0, -1) : st).filter(x => x !== v), v]);
+  const back = () => setStack(st => (st.length > 1 ? st.slice(0, -1) : st));
 
-  // Vehicle dashboard (moved from Home tab)
+  const [battTarget,        setBattTarget]        = useState<EVVehicle | null>(null);
+  const [battPct,           setBattPct]           = useState(80);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [editName,          setEditName]          = useState('');
+  const [editEmail,         setEditEmail]         = useState('');
+  const [editSaving,        setEditSaving]        = useState(false);
+  const [editMsg,           setEditMsg]           = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [pwResetSent,       setPwResetSent]       = useState(false);
+  const [pwResetLoading,    setPwResetLoading]    = useState(false);
+
   const effectiveBatteryPct = vehicle
     ? (vehicleBatteries[vehicle.make + ':' + vehicle.model] ?? batteryPct)
     : batteryPct;
@@ -630,22 +174,23 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
       ? calcSmartRange(effectiveBatteryPct, vehicle.rangeKm, driverProfile)
       : Math.round(vehicle.rangeKm * effectiveBatteryPct / 100)
     : 0;
-  const isSmartRange = vehicle !== null && driverProfile.tripsRecorded > 0;
 
+  // The nearest working charger this car can plug into, as a route on the map.
   function handleFindCharger() {
-    if (nearbyChargers.length > 0 && userLocation) {
-      const sorted = [...nearbyChargers].sort((a, b) =>
-        haversineKm(userLocation, a.coordinates) - haversineKm(userLocation, b.coordinates)
-      );
-      setPendingNavTarget({ label: sorted[0].name, coordinates: sorted[0].coordinates });
+    if (userLocation) {
+      const nearest = nearbyChargers
+        .filter(c => c.status !== 'offline' && fitsCar(c, vehicle) !== false)
+        .map(c => ({ c, km: haversineKm(userLocation, c.coordinates) }))
+        .sort((a, b) => a.km - b.km)[0];
+      if (nearest) {
+        setPendingNavTarget({ label: nearest.c.name, coordinates: nearest.c.coordinates });
+        setPendingNavCharger(nearest.c);
+      }
     }
     switchTab('Navigation');
   }
 
-  const firstName = profile?.name?.split(' ')[0] ?? 'there';
-
   // Manual session log state
-  const [manualLogVisible,    setManualLogVisible]    = useState(false);
   const [manualName,          setManualName]          = useState('');
   const [manualKwh,           setManualKwh]           = useState('');
   const [manualCost,          setManualCost]          = useState('');
@@ -654,8 +199,8 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
 
   function handleSaveManualSession() {
     const kwh = parseFloat(manualKwh);
-    if (!manualName.trim()) { Alert.alert('Missing info', 'Please enter the charger or location name.'); return; }
-    if (isNaN(kwh) || kwh <= 0) { Alert.alert('Missing info', 'Please enter the kWh added.'); return; }
+    if (!manualName.trim()) { Alert.alert('Where did you charge?', 'Add a name, like Home.'); return; }
+    if (isNaN(kwh) || kwh <= 0) { Alert.alert('How much did you add?', 'Enter the energy in kWh.'); return; }
     const cost = parseFloat(manualCost);
     const dist = parseFloat(manualDist);
     confirmDistance(kwh, isNaN(dist) || dist <= 0 ? undefined : dist, vehicle?.efficiencyKwhPer100km,
@@ -683,15 +228,9 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
       setVehicleBattery(key, newPct);
       setBatteryPct(newPct);
     }
-    setManualLogVisible(false);
     setManualName(''); setManualKwh(''); setManualCost(''); setManualDist(''); setManualConnector('Type2');
-    Alert.alert('Session logged!', 'Your charging session has been saved.');
+    go('history', true);
   }
-
-  const PROFILE_TABS: { key: ProfileTab; label: string }[] = [
-    { key: 'profile',   label: 'Profile' },
-    { key: 'analytics', label: 'Analytics' },
-  ];
 
   function getBattPct(v: EVVehicle) {
     return vehicleBatteries[`${v.make}:${v.model}`] ?? batteryPct;
@@ -705,8 +244,8 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
 
   function handleRemoveVehicle(v: EVVehicle) {
     Alert.alert(
-      'Remove vehicle',
-      `Remove ${v.make} ${v.model} from your fleet?`,
+      'Remove this car?',
+      `${v.make} ${v.model} will be taken off your account. Your charges stay.`,
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Remove', style: 'destructive', onPress: () => removeFleetVehicle(v.id) },
@@ -714,65 +253,37 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
     );
   }
 
-  const totalCost = sessions.reduce((acc, r) => acc + (r.cost ?? 0), 0);
-  const { totalKwh, co2AvoidedKg } = computeDrivingStats(sessions, vehicle?.efficiencyKwhPer100km, EV_CONSTANTS);
-
-  const initials = profile?.name
-    ?.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase() ?? '?';
-
-  const joinedDate = profile?.createdAt
-    ? new Date(profile.createdAt).toLocaleDateString('en-MY', { day: 'numeric', month: 'long', year: 'numeric' })
-    : '';
-
   function handleSignOut() {
-    Alert.alert('Sign out', 'This will clear your profile from this device. Your data is safely stored in the cloud.', [
+    Alert.alert('Sign out?', 'Your car and charges stay in your account.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign out', style: 'destructive', onPress: () => signOut() },
     ]);
   }
 
+  // The delete page is the first confirmation, this is the second.
   function handleDeleteAccount() {
-    Alert.alert(
-      'Delete account',
-      'This will permanently delete your account and all your data. You will not be able to sign in again.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            Alert.alert(
-              'Are you sure?',
-              'This action cannot be undone. All your vehicles, charging history, and forum activity will be erased.',
-              [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                  text: 'Delete my account',
-                  style: 'destructive',
-                  onPress: async () => {
-                    setIsDeletingAccount(true);
-                    try {
-                      await deleteAccount();
-                    } catch (err: any) {
-                      const msg = err?.message ?? JSON.stringify(err);
-                      Alert.alert('Error', msg);
-                    } finally {
-                      setIsDeletingAccount(false);
-                    }
-                  },
-                },
-              ],
-            );
-          },
+    Alert.alert("Delete your account?", "This can't be undone.", [
+      { text: 'Keep it', style: 'cancel' },
+      {
+        text: 'Delete', style: 'destructive',
+        onPress: async () => {
+          setIsDeletingAccount(true);
+          try {
+            await deleteAccount();
+          } catch (err: any) {
+            Alert.alert("Couldn't delete your account", err?.message ?? 'Check your connection and try again.');
+          } finally {
+            setIsDeletingAccount(false);
+          }
         },
-      ],
-    );
+      },
+    ]);
   }
 
   function handleClearLocalData() {
     Alert.alert(
-      'Clear local data',
-      'This will erase your search history, saved battery levels, theme preference, and driving profile from this device. Your account and cloud data are not affected.',
+      'Clear data on this phone?',
+      'This removes recent places, battery levels, appearance and what the app learned about your driving. Your account, cars and charges stay.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -781,9 +292,9 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
           onPress: async () => {
             try {
               await clearLocalData();
-              Alert.alert('Done', 'Local data has been cleared.');
+              Alert.alert('Cleared', 'Recent places and battery levels are gone from this phone.');
             } catch {
-              Alert.alert('Error', 'Failed to clear data. Please try again.');
+              Alert.alert("Couldn't clear it", 'Try again.');
             }
           },
         },
@@ -791,680 +302,274 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
     );
   }
 
-  const SubTabBar = (
-    <View style={s.subTabBar}>
-      {PROFILE_TABS.map(t => (
-        <TouchableOpacity
-          key={t.key}
-          style={[s.subTab, profileTab === t.key && s.subTabActive]}
-          onPress={() => setProfileTab(t.key)}
-          activeOpacity={0.8}
-        >
-          <Text style={[s.subTabTxt, profileTab === t.key && s.subTabTxtActive]}>{t.label}</Text>
-        </TouchableOpacity>
-      ))}
-    </View>
-  );
-
-  if (profileTab === 'analytics') {
-    return (
-      <SafeAreaView style={s.safe} edges={['top']}>
-        {SubTabBar}
-        <AnalyticsScreen />
-      </SafeAreaView>
-    );
+  function openBattery(v: EVVehicle) {
+    setBattPct(Math.round(getBattPct(v)));
+    setBattTarget(v);
   }
 
-  return (
-    <SafeAreaView style={s.safe} edges={['top']}>
-      {SubTabBar}
-      <ScrollView style={s.scroll} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+  function openProfile() {
+    setEditName(profile?.name ?? '');
+    setEditEmail(profile?.email ?? '');
+    setEditMsg(null);
+    setPwResetSent(false);
+    go('profile');
+  }
 
-        {/* Greeting */}
-        <View style={s.greetRow}>
-          <View>
-            <Text style={s.greetSub}>{getGreeting()},</Text>
-            <Text style={s.greetName}>{firstName}</Text>
-          </View>
-          <TouchableOpacity style={s.greetBell} onPress={() => setNotifVisible(true)} activeOpacity={0.75}>
-            <MaterialCommunityIcons name="cog-outline" size={20} color={C.text} />
-          </TouchableOpacity>
-        </View>
+  async function handleSaveProfile() {
+        if (!profile) return;
+        const trimName  = editName.trim();
+        const trimEmail = editEmail.trim().toLowerCase();
+        if (!trimName)  { setEditMsg({ type: 'err', text: 'Enter your name.' }); return; }
+        if (!trimEmail) { setEditMsg({ type: 'err', text: 'Enter your email.' }); return; }
+        setEditSaving(true);
+        setEditMsg(null);
+        try {
+          if (trimName !== profile.name) {
+            await updateProfileName(profile.id!, trimName);
+            setProfile({ ...profile, name: trimName });
+          }
+          if (trimEmail !== profile.email) {
+            await updateEmail(trimEmail);
+            setEditMsg({ type: 'ok', text: 'We sent a link to ' + trimEmail + '. Open it to finish changing your email.' });
+          } else {
+            setEditMsg({ type: 'ok', text: 'Saved.' });
+          }
+        } catch (e: any) {
+          setEditMsg({ type: 'err', text: e?.message ?? "That didn't save. Check your connection and try again." });
+        } finally {
+          setEditSaving(false);
+        }
+  }
 
-        {/* Active vehicle card */}
-        {vehicle ? (
-          <View style={s.vehicleCard}>
-            <View style={s.vehicleHero}>
-              <CarImage make={vehicle.make} model={vehicle.model} style={StyleSheet.absoluteFill} />
-              <LinearGradient
-                colors={['transparent', 'rgba(0,0,0,0.75)']}
-                style={s.heroOverlay}
-              >
-                <Text style={s.vehicleName} numberOfLines={1}>
-                  {vehicle.color ? `${vehicle.color} ` : ''}{vehicle.make} {vehicle.model}
-                </Text>
-                <Text style={s.vehicleYear}>{vehicle.year}</Text>
-              </LinearGradient>
-            </View>
-            <View style={s.vehicleBody}>
-              <View style={s.battRow}>
-                <Text style={s.battLbl}>Battery</Text>
-                <Text style={s.batteryBig}>{effectiveBatteryPct}%</Text>
-              </View>
-              <View style={s.bar}>
-                <View style={[s.barFill, {
-                  width: `${effectiveBatteryPct}%` as any,
-                  backgroundColor: effectiveBatteryPct > 20 ? C.accentFg : C.red,
-                }]} />
-              </View>
-              <View style={s.rangeRow}>
-                <Text style={s.rangeLabel}>{isSmartRange ? 'Smart range' : 'Est. range'}</Text>
-                <Text style={s.rangeKm}>{estRangeKm} km</Text>
-              </View>
-            </View>
-            <View style={s.vehicleFooter}>
-              {(() => {
-                const lastSession = sessions.length > 0
-                  ? sessions.reduce((a, b) => (a.startTime > b.startTime ? a : b))
-                  : null;
-                const lastChargedVal = lastSession
-                  ? new Date(lastSession.startTime).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' })
-                  : '—';
-                const vehicleTotalKwh = sessions.reduce((sum, s) => sum + s.kwhAdded, 0);
-                const totalKwhVal = sessions.length > 0 ? `${vehicleTotalKwh.toFixed(1)} kWh` : '—';
-                return [
-                  { label: 'Last charged',    icon: 'lightning-bolt'  as const, color: C.accentFg,    val: lastChargedVal },
-                  { label: 'Total sessions',  icon: 'counter'                  as const, color: C.textMuted, val: sessions.length > 0 ? `${sessions.length} charges` : '—' },
-                  { label: 'Total kWh',       icon: 'battery-charging-outline' as const, color: C.textMuted, val: totalKwhVal },
-                ];
-              })().map(item => (
-                <View key={item.label} style={s.vehicleStat}>
-                  <View style={s.statLabelRow}>
-                    <MaterialCommunityIcons name={item.icon} size={10} color={item.color} />
-                    <Text style={s.vStatLabel}>{item.label}</Text>
-                  </View>
-                  <Text style={s.vStatVal}>{item.val}</Text>
-                </View>
-              ))}
-            </View>
-          </View>
-        ) : (
-          <TouchableOpacity style={s.noVehicle} onPress={() => setVehicleModalVisible(true)} activeOpacity={0.8}>
-            <MaterialCommunityIcons name="car-electric" size={20} color={C.textMuted} />
-            <View style={{ flex: 1 }}>
-              <Text style={s.noVehicleTitle}>Set up your vehicle</Text>
-              <Text style={s.noVehicleSub}>Tap to add your EV details</Text>
-            </View>
-            <MaterialCommunityIcons name="chevron-right" size={16} color={C.textMuted} />
-          </TouchableOpacity>
-        )}
+  async function handlePasswordReset() {
+    if (!profile?.email) return;
+    setPwResetLoading(true);
+    try {
+      await requestPasswordReset(profile.email);
+      setPwResetSent(true);
+    } catch (e: any) {
+      setEditMsg({ type: 'err', text: e?.message ?? "We couldn't send the link. Try again." });
+    } finally {
+      setPwResetLoading(false);
+    }
+  }
 
-        {/* Quick actions */}
-        <View style={s.quickRow}>
-          {[
-            { label: 'Find Charger', icon: 'lightning-bolt',  color: C.accentFg, onPress: handleFindCharger },
-            { label: 'Log Session',  icon: 'plus-circle',     color: C.accentFg, onPress: () => setManualLogVisible(true) },
-            { label: 'Analytics',    icon: 'chart-bar',       color: C.accentFg, onPress: () => setProfileTab('analytics') },
-          ].map(a => (
-            <TouchableOpacity key={a.label} style={s.quickItem} onPress={a.onPress} activeOpacity={0.75}>
-              <View style={[s.quickIcon, { backgroundColor: a.color + '1A', borderColor: a.color + '40' }]}>
-                <MaterialCommunityIcons name={a.icon as any} size={22} color={a.color} />
-              </View>
-              <Text style={s.quickLabel}>{a.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+  const charges = React.useMemo(() => [...sessions].sort((a, b) => b.startTime.localeCompare(a.startTime)), [sessions]);
+  const months = React.useMemo(() => {
+    const out: { name: string; items: ChargingSession[] }[] = [];
+    for (const c of charges) {
+      const d = new Date(c.startTime);
+      const name = d.toLocaleDateString('en-MY', d.getFullYear() === new Date().getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' });
+      if (out[out.length - 1]?.name === name) out[out.length - 1].items.push(c); else out.push({ name, items: [c] });
+    }
+    return out;
+  }, [charges]);
+  const totalKwh  = sessions.reduce((a, r) => a + r.kwhAdded, 0);
+  const totalCost = sessions.reduce((a, r) => a + (r.cost ?? 0), 0);
+  const initial = (profile?.name?.trim()[0] ?? 'P').toUpperCase();
 
-        {/* Fleet section */}
-        <View style={s.fleetHeader}>
-          <Text style={s.sectionTitle}>My Fleet</Text>
-          <TouchableOpacity style={[s.addVehicleBtn, { backgroundColor: C.accentDim }]} onPress={() => setVehicleModalVisible(true)} activeOpacity={0.75}>
-            <MaterialCommunityIcons name="plus" size={14} color={C.accentFg} />
-            <Text style={[s.addVehicleTxt, { color: C.accentFg }]}>Add</Text>
-          </TouchableOpacity>
-        </View>
-        {fleet.length === 0 ? (
-          <TouchableOpacity style={s.noVehicleCard} onPress={() => setVehicleModalVisible(true)} activeOpacity={0.75}>
-            <MaterialCommunityIcons name="plus-circle" size={18} color={C.accentFg} />
-            <Text style={s.noVehicleText}>Add your first vehicle</Text>
-            <MaterialCommunityIcons name="chevron-right" size={16} color={C.textMuted} style={{ marginLeft: 'auto' }} />
-          </TouchableOpacity>
-        ) : (
-          fleet.map(v => (
-            <FleetRow
-              key={v.id}
-              v={v}
-              battPct={getBattPct(v)}
-              isActive={vehicle?.id === v.id}
-              onSetActive={() => setVehicle(v)}
-              onEditBattery={() => setBattSheetTarget(v)}
-              onRemove={() => handleRemoveVehicle(v)}
-              C={C}
-            />
-          ))
-        )}
+  const batterySheet = (
+    <Sheet visible={battTarget !== null} onClose={() => setBattTarget(null)} title="Battery right now"
+      footer={<Btn label="Save" onPress={() => { if (battTarget) handleSetBattery(battTarget, battPct); setBattTarget(null); }} />}>
+      <Sub style={{ marginBottom: 14 }}>{battTarget ? `${battTarget.make} ${battTarget.model}` : ''}</Sub>
+      <BatteryPicker pct={battPct} setPct={setBattPct} rangeKm={battTarget?.rangeKm ?? 0} />
+    </Sheet>
+  );
 
-        {/* Lifetime stats */}
-        <Text style={[s.sectionTitle, { marginTop: 8, marginBottom: 12 }]}>Lifetime Stats</Text>
-        <View style={s.statsGrid}>
-          {[
-            { icon: 'lightning-bolt',   label: undefined,   color: C.accentFg,   val: sessions.length > 0 ? totalKwh.toFixed(1)          : '—', unit: 'kWh charged' },
-            { icon: undefined, label: 'RM',      color: C.blue,    val: sessions.length > 0 ? `RM ${totalCost.toFixed(2)}`  : '—', unit: 'total spent' },
-            { icon: 'clock', label: undefined,   color: C.yellow,  val: sessions.length > 0 ? String(sessions.length)       : '—', unit: 'sessions' },
-            { icon: 'leaf',  label: undefined,   color: C.textSub, val: co2AvoidedKg != null ? `${co2AvoidedKg.toFixed(1)} kg` : '—', unit: 'CO₂ avoided (est.)' },
-          ].map(stat => (
-            <View key={stat.unit} style={[s.statCard, { borderColor: stat.color + '30', backgroundColor: stat.color + '0a' }]}>
-              {stat.label
-                ? <Text style={[s.statIconLabel, { color: stat.color }]}>{stat.label}</Text>
-                : <MaterialCommunityIcons name={stat.icon as any} size={16} color={stat.color} style={{ marginBottom: 8 }} />}
-              <Text style={s.statValue}>{stat.val}</Text>
-              <Text style={s.statUnit}>{stat.unit}</Text>
-            </View>
-          ))}
-        </View>
+  if (view === 'costs') return <AnalyticsScreen onBack={back} onLog={() => go('log')} />;
 
-        {/* Charging history */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, marginBottom: 12 }}>
-          <Text style={s.sectionTitle}>Charging History</Text>
-          <TouchableOpacity
-            style={[s.addVehicleBtn, { backgroundColor: C.accentDim }]}
-            onPress={() => setManualLogVisible(true)}
-            activeOpacity={0.75}
-          >
-            <MaterialCommunityIcons name="plus" size={14} color={C.accentFg} />
-            <Text style={[s.addVehicleTxt, { color: C.accentFg }]}>Log Session</Text>
-          </TouchableOpacity>
-        </View>
-        {sessions.length === 0 ? (
-          <View style={s.emptyBox}>
-            <MaterialCommunityIcons name="flash-off" size={32} color={C.textMuted} style={{ marginBottom: 12 }} />
-            <Text style={s.emptyText}>No sessions yet</Text>
-            <Text style={s.emptySub}>Navigate to a charger and start a session from the Navigate tab, or tap "Log Session" above to record a manual charge.</Text>
-          </View>
-        ) : (
-          sessions.map(sess => (
-            <View key={sess.id} style={s.sessionCard}>
-              <View style={s.sessionLeft}>
-                <View style={s.sessionIcon}><MaterialCommunityIcons name="lightning-bolt" size={14} color={C.accentFg} /></View>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.sessionName} numberOfLines={1}>{sess.chargerName}</Text>
-                  <Text style={s.sessionDetail}>
-                    {sess.kwhAdded.toFixed(1)} kWh · {sess.connectorType} · {new Date(sess.startTime).toLocaleDateString('en-MY', { day: '2-digit', month: 'short' })}
-                  </Text>
-                </View>
-              </View>
-              <Text style={s.sessionCost}>{sess.cost ? `RM ${sess.cost.toFixed(2)}` : '—'}</Text>
-            </View>
-          ))
-        )}
+  if (view === 'addCar') return (
+    <AddCar onBack={back} onDone={(v, pct) => {
+      addFleetVehicle(v, pct);
+      setVehicle(v);
+      setBatteryPct(pct);
+      setStack(['car']);
+    }} />
+  );
 
-        <View style={{ height: 32 }} />
+  if (view === 'log') return (
+    <Page key="log" onBack={back} inTabs footer={<Btn label="Save charge" onPress={handleSaveManualSession} />}>
+      <TopBar onBack={back} close />
+      <H1 style={{ marginBottom: 18 }}>Log a charge</H1>
+      <Field label="Where" value={manualName} onChange={setManualName} placeholder="Home" />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -20, marginVertical: 10 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
+        {PLACES.map(p => <Chip key={p} label={p} on={manualName === p} onPress={() => setManualName(p)} />)}
       </ScrollView>
+      <View style={{ gap: 10 }}>
+        <Field label="Energy added" value={manualKwh} onChange={setManualKwh} unit="kWh" keyboardType="decimal-pad" placeholder="25.5" />
+        <Field label="Cost (optional)" value={manualCost} onChange={setManualCost} prefix="RM" keyboardType="decimal-pad" placeholder="0.00" />
+        <Field label="Distance since your last charge (optional)" value={manualDist} onChange={setManualDist} unit="km" keyboardType="decimal-pad" placeholder="150" />
+      </View>
+      <H3 style={{ marginTop: 20, marginBottom: 10 }}>Plug</H3>
+      <View style={s.chips}>{PLUGS.map(p => <Chip key={p} label={plugName(p)} on={manualConnector === p} onPress={() => setManualConnector(p)} />)}</View>
+      {vehicle && <Sub style={{ marginTop: 18 }}>Saving this also raises your battery level by the energy you added.</Sub>}
+    </Page>
+  );
 
-      {/* Add vehicle modal — always adds to fleet and sets active */}
-      <VehicleModal
-        visible={vehicleModalVisible}
-        onClose={() => setVehicleModalVisible(false)}
-        initialBatteryPct={batteryPct}
-        onSave={(v, pct) => {
-          addFleetVehicle(v, pct);
-          setVehicle(v);
-          setBatteryPct(pct);
-          setVehicleModalVisible(false);
-        }}
-      />
-
-      {/* Battery stepper sheet */}
-      <BatterySheet
-        visible={battSheetTarget !== null}
-        vehicle={battSheetTarget}
-        currentPct={battSheetTarget ? getBattPct(battSheetTarget) : batteryPct}
-        onClose={() => setBattSheetTarget(null)}
-        onSave={(pct) => { if (battSheetTarget) handleSetBattery(battSheetTarget, pct); }}
-      />
-
-      {/* Manual session log modal */}
-      <Modal visible={manualLogVisible} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={() => setManualLogVisible(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-          <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setManualLogVisible(false)} />
-          <View style={[s.manualModal, { backgroundColor: C.card, borderColor: C.border, paddingBottom: Math.max(insets.bottom + 16, 36) }]}>
-            <View style={[s.manualHandle, { backgroundColor: C.border }]} />
-            <Text style={[s.manualTitle, { color: C.text }]}>Log Charging Session</Text>
-
-            {/* Location name */}
-            <Text style={[s.manualLabel, { color: C.textMuted }]}>Location *</Text>
-            <View style={[s.manualRow, { backgroundColor: C.surface, borderColor: C.border }]}>
-              <MaterialCommunityIcons name="map-marker" size={15} color={C.accentFg} />
-              <TextInput
-                style={[s.manualInput, { color: C.text, flex: 1 }]}
-                placeholder="e.g. Home, Petronas NKVE, Shell Mid Valley"
-                placeholderTextColor={C.textMuted}
-                value={manualName}
-                onChangeText={setManualName}
-              />
+  if (view === 'history') return (
+    <Page key="history" onBack={back} inTabs>
+      <TopBar onBack={back} right={<CircleBtn icon="plus" label="Log a charge" onPress={() => go('log')} />} />
+      <H1 style={{ marginBottom: 18 }}>Charges</H1>
+      {charges.length === 0 ? <Sub lead>Nothing logged yet. Tap the plus to add your first charge.</Sub> : (
+        <>
+          <Stats items={[{ value: `${Math.round(totalKwh)} kWh`, label: 'in total' }, { value: String(charges.length), label: charges.length === 1 ? 'charge' : 'charges' }, { value: `RM ${totalCost.toFixed(0)}`, label: 'logged' }]} />
+          {months.map(m => (
+            <View key={m.name} style={{ marginTop: 26 }}>
+              <H3>{m.name}</H3>
+              <List>{m.items.map(c => <ChargeRow key={c.id} c={c} />)}</List>
             </View>
-            {/* Quick-fill presets */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: -4 }}>
-              <View style={{ flexDirection: 'row', gap: 8, paddingVertical: 4 }}>
-                {['Home Charger', 'Office Charger', 'TNB EV Charger', 'Shell Recharge', 'Petron ChargeEV'].map(preset => (
-                  <TouchableOpacity
-                    key={preset}
-                    style={[s.manualPreset, { backgroundColor: C.surface, borderColor: C.border }]}
-                    onPress={() => setManualName(preset)}
-                  >
-                    <Text style={[s.manualPresetTxt, { color: C.textSub }]}>{preset}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </ScrollView>
+          ))}
+        </>
+      )}
+    </Page>
+  );
 
-            {/* Connector type */}
-            <Text style={[s.manualLabel, { color: C.textMuted }]}>Connector Type</Text>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {(['CCS', 'Type2', 'CHAdeMO'] as const).map(ct => (
-                <TouchableOpacity
-                  key={ct}
-                  style={[s.connChip, { borderColor: manualConnector === ct ? C.accentFg : C.border, backgroundColor: manualConnector === ct ? C.accentFg + '22' : C.surface, flex: 1 }]}
-                  onPress={() => setManualConnector(ct)}
-                >
-                  <Text style={[s.connChipTxt, { color: manualConnector === ct ? C.accentFg : C.textMuted }]}>{ct}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+  if (view === 'cars') return (
+    <Page key="cars" onBack={back} inTabs footer={<Btn kind="quiet" icon="plus" label="Add a car" onPress={() => go('addCar')} />}>
+      <TopBar onBack={back} />
+      <H1>My cars</H1>
+      <Sub style={{ marginTop: 6, marginBottom: 10 }}>Tap the car you're driving today.</Sub>
+      <List>
+        {fleet.map(v => {
+          const on = vehicle?.id === v.id;
+          return (
+            <Row key={v.id} icon={on ? 'check-circle' : 'circle-outline'} title={`${v.make} ${v.model}`} titleLines={1}
+              sub={`${Math.round(getBattPct(v))}%, about ${Math.round(v.rangeKm * getBattPct(v) / 100)} km`} onPress={() => setVehicle(v)}
+              right={<View style={{ flexDirection: 'row', gap: 8 }}>
+                <CircleBtn icon="battery-charging" label={`Battery level of ${v.model}`} size={42} onPress={() => openBattery(v)} />
+                <CircleBtn icon="delete-outline" label={`Remove ${v.model}`} size={42} onPress={() => handleRemoveVehicle(v)} />
+              </View>} />
+          );
+        })}
+      </List>
+      {fleet.length === 0 && <Sub lead>No cars yet.</Sub>}
+      {batterySheet}
+    </Page>
+  );
 
-            {/* kWh + Cost */}
-            <View style={{ flexDirection: 'row', gap: 10 }}>
+  if (view === 'settings') return (
+    <Page key="settings" onBack={back} inTabs>
+      <TopBar onBack={back} />
+      <H1>Settings</H1>
+      <TouchableOpacity onPress={openProfile} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Edit your profile" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 18, marginBottom: 18 }}>
+        <View style={[s.avatar, { backgroundColor: C.accent }]}><Text style={[T.displaySm, { color: C.onAccent }]}>{initial}</Text></View>
+        <View style={{ flex: 1 }}>
+          <Text numberOfLines={1} style={[T.titleMd, { color: C.text }]}>{profile?.name}</Text>
+          <Sub lines={1}>{profile?.email}</Sub>
+        </View>
+        <Text style={[T.label, { fontSize: 15, color: C.text }]}>Edit</Text>
+      </TouchableOpacity>
+      <View style={{ gap: 14 }}>
+        <List boxed>
+          <Row icon="car-side" title="My cars" right={String(fleet.length)} chevron onPress={() => go('cars')} />
+          <ToggleRow icon="weather-night" title="Dark mode" value={themePref === 'dark'} onChange={v => setThemePref(v ? 'dark' : 'light')} />
+        </List>
+        <List boxed>
+          <Row icon="help-circle-outline" title="Help and contact" chevron onPress={() => Linking.openURL('https://plugout.app')} />
+          <Row icon="file-document-outline" title="Terms" chevron onPress={() => go('terms')} />
+          <Row icon="shield-lock-outline" title="Privacy policy" chevron onPress={() => Linking.openURL('https://plugout.app/privacy.html')} />
+        </List>
+        <List boxed>
+          <Row icon="broom" title="Clear data on this phone" onPress={handleClearLocalData} />
+          <Row icon="logout" title="Sign out" onPress={handleSignOut} />
+          <Row icon="delete-outline" title="Delete account" danger onPress={() => go('delete')} />
+        </List>
+      </View>
+    </Page>
+  );
+
+  if (view === 'terms') return (
+    <Page key="terms" onBack={back} inTabs>
+      <TopBar onBack={back} />
+      <H1 style={{ marginBottom: 14 }}>Terms</H1>
+      <Sub>{TERMS_AND_CONDITIONS}</Sub>
+    </Page>
+  );
+
+  if (view === 'profile') return (
+    <Page key="profile" onBack={back} inTabs footer={<Btn label="Save" loading={editSaving} onPress={handleSaveProfile} />}>
+      <TopBar onBack={back} />
+      <H1 style={{ marginBottom: 20 }}>Your profile</H1>
+      <View style={{ gap: 10 }}>
+        <Field label="Name" value={editName} onChange={setEditName} autoCapitalize="words" textContentType="name" />
+        <Field label="Email" value={editEmail} onChange={setEditEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
+      </View>
+      {editMsg && <Note text={editMsg.text} ok={editMsg.type === 'ok'} />}
+      <Sub style={{ marginTop: 14 }}>Other drivers see your name on your posts. They never see your email.</Sub>
+      <List style={{ marginTop: 14 }}>
+        <Row icon="lock-outline" title={pwResetSent ? 'Check your email' : 'Change password'} busy={pwResetLoading} chevron={!pwResetSent}
+          sub={pwResetSent ? `We sent a link to ${profile?.email}.` : "We'll email you a link."} onPress={pwResetSent ? undefined : handlePasswordReset} />
+      </List>
+    </Page>
+  );
+
+  if (view === 'delete') return (
+    <Page key="delete" onBack={isDeletingAccount ? undefined : back} inTabs footer={<>
+      <Btn kind="white" label="Sign out instead" disabled={isDeletingAccount} onPress={handleSignOut} />
+      <Btn kind="danger" label="Delete my account" loading={isDeletingAccount} onPress={handleDeleteAccount} />
+    </>}>
+      <TopBar onBack={isDeletingAccount ? undefined : back} />
+      <H1>Delete your account?</H1>
+      <Sub lead style={{ marginTop: 10, marginBottom: 10 }}>This can't be undone. You'll lose:</Sub>
+      <List>
+        <Row icon="car-side" title={fleet.length > 1 ? 'Your cars and their battery levels' : 'Your car and its battery level'} />
+        <Row icon="flash-outline" title={charges.length === 1 ? '1 saved charge' : `${charges.length} saved charges`} />
+        <Row icon="forum-outline" title="Your posts and replies" />
+      </List>
+      <Box style={{ marginTop: 18 }}>
+        <View style={{ flex: 1 }}><H3>Just need a break?</H3><Sub>Sign out instead. Everything will be here when you come back.</Sub></View>
+      </Box>
+    </Page>
+  );
+
+  return (
+    <Page key="car" inTabs>
+      <TopBar right={<CircleBtn icon="cog-outline" label="Settings" onPress={() => go('settings')} />} />
+      <H1 style={{ marginTop: -62, marginBottom: 26, marginRight: 60 }}>My car</H1>
+      {vehicle ? (
+        <>
+          <CarPhoto car={vehicle} />
+          <TouchableOpacity onPress={() => openBattery(vehicle)} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`${vehicle.make} ${vehicle.model}, battery ${Math.round(effectiveBatteryPct)} percent. Tap to change`} style={{ marginTop: 16 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
               <View style={{ flex: 1 }}>
-                <Text style={[s.manualLabel, { color: C.textMuted }]}>kWh Added *</Text>
-                <View style={[s.manualRow, { backgroundColor: C.surface, borderColor: C.border }]}>
-                  <TextInput
-                    style={[s.manualInput, { color: C.text }]}
-                    placeholder="e.g. 25.5"
-                    placeholderTextColor={C.textMuted}
-                    keyboardType="decimal-pad"
-                    value={manualKwh}
-                    onChangeText={setManualKwh}
-                  />
-                  <Text style={[s.manualUnit, { color: C.textMuted }]}>kWh</Text>
-                </View>
+                <Text numberOfLines={2} style={[T.titleLg, { color: C.text }]}>{vehicle.make} {vehicle.model}</Text>
+                <Sub>Tap to change the battery level</Sub>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[s.manualLabel, { color: C.textMuted }]}>Cost (optional)</Text>
-                <View style={[s.manualRow, { backgroundColor: C.surface, borderColor: C.border }]}>
-                  <Text style={[s.manualUnit, { color: C.textMuted }]}>RM</Text>
-                  <TextInput
-                    style={[s.manualInput, { color: C.text }]}
-                    placeholder="0.00"
-                    placeholderTextColor={C.textMuted}
-                    keyboardType="decimal-pad"
-                    value={manualCost}
-                    onChangeText={setManualCost}
-                  />
-                </View>
-              </View>
+              <Text style={{ fontFamily: FontFamily.poppinsSemiBold, fontSize: 38, lineHeight: 48, letterSpacing: -0.8, color: C.text, fontVariant: ['tabular-nums'] }}>{Math.round(effectiveBatteryPct)}%</Text>
             </View>
-
-            {/* Distance */}
-            <Text style={[s.manualLabel, { color: C.textMuted }]}>
-              km since last charge <Text style={{ opacity: 0.5, fontWeight: '400' }}>(optional)</Text>
-            </Text>
-            <View style={[s.manualRow, { backgroundColor: C.surface, borderColor: C.border }]}>
-              <MaterialCommunityIcons name="road-variant" size={15} color={C.textMuted} />
-              <TextInput
-                style={[s.manualInput, { color: C.text }]}
-                placeholder="e.g. 150"
-                placeholderTextColor={C.textMuted}
-                keyboardType="decimal-pad"
-                value={manualDist}
-                onChangeText={setManualDist}
-              />
-              <Text style={[s.manualUnit, { color: C.textMuted }]}>km</Text>
-            </View>
-
-            <TouchableOpacity style={[s.manualSaveBtn, { backgroundColor: C.accent }]} onPress={handleSaveManualSession}>
-              <MaterialCommunityIcons name="check" size={16} color={C.onAccent} />
-              <Text style={[s.manualSaveTxt, { color: C.onAccent }]}>Save Session</Text>
-            </TouchableOpacity>
+            <Bar pct={effectiveBatteryPct} style={{ marginTop: 10 }} />
+          </TouchableOpacity>
+          <Text style={[T.bodyLg, { color: C.text, marginTop: 12 }]}>About {estRangeKm} km before it's empty</Text>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
+            <Btn label="Log a charge" icon="plus" style={{ flex: 1.25 }} onPress={() => go('log')} />
+            <Btn label="Costs" kind="quiet" style={{ flex: 1 }} onPress={() => go('costs')} />
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
-
-      {/* Settings modal */}
-      <Modal visible={notifVisible} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={() => setNotifVisible(false)}>
-        <View style={s.notifOverlay}>
-          <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setNotifVisible(false)} />
-          <View style={[s.notifSheet, { paddingBottom: Math.max(insets.bottom + 12, 24) }]}>
-            <View style={s.sheetHandle} />
-            <View style={s.notifHeader}>
-              <Text style={s.notifTitle}>Settings</Text>
-              <TouchableOpacity style={s.sheetClose} onPress={() => setNotifVisible(false)} activeOpacity={0.7} accessibilityLabel="Close settings">
-                <MaterialCommunityIcons name="close" size={20} color={C.text} />
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={{ maxHeight: windowH * 0.72 }} contentContainerStyle={{ gap: 12 }} showsVerticalScrollIndicator={false}>
-              <SettingsGroup>
-                <SettingsRow
-                  icon="account-edit-outline"
-                  label="Edit profile"
-                  onPress={() => {
-                    setEditName(profile?.name ?? '');
-                    setEditEmail(profile?.email ?? '');
-                    setEditMsg(null);
-                    setPwResetSent(false);
-                    setNotifVisible(false);
-                    setTimeout(() => setEditProfileVisible(true), 300);
-                  }}
-                />
-                <SettingsRow
-                  icon="moon-waning-crescent"
-                  label="Dark mode"
-                  trailing={
-                    <Switch
-                      style={{ alignSelf: 'center' }}
-                      value={themePref === 'dark'}
-                      onValueChange={v => setThemePref(v ? 'dark' : 'light')}
-                      trackColor={{ false: C.border, true: C.accent }}
-                      thumbColor="#fff"
-                      ios_backgroundColor={C.border}
-                    />
-                  }
-                />
-              </SettingsGroup>
-
-              <SettingsGroup>
-                <SettingsRow icon="headset" label="Contact us" onPress={() => Linking.openURL('https://plugout.app')} />
-                <SettingsRow icon="file-document-outline" label="Terms and conditions" onPress={() => { setNotifVisible(false); setTimeout(() => setTcVisible(true), 300); }} />
-                <SettingsRow icon="shield-lock-outline" label="Privacy policy" onPress={() => Linking.openURL('https://plugout.app/privacy.html')} />
-              </SettingsGroup>
-
-              <SettingsGroup>
-                <SettingsRow icon="broom" label="Clear local data" onPress={handleClearLocalData} />
-                <SettingsRow icon="logout" label="Log out" onPress={() => { setNotifVisible(false); handleSignOut(); }} />
-              </SettingsGroup>
-
-              <SettingsGroup>
-                <SettingsRow
-                  icon="delete-outline"
-                  label={isDeletingAccount ? 'Deleting account…' : 'Delete account'}
-                  onPress={handleDeleteAccount}
-                  busy={isDeletingAccount}
-                  danger
-                />
-              </SettingsGroup>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
-      {/* T&C viewer modal */}
-      <Modal visible={tcVisible} animationType="slide" transparent={false} onRequestClose={() => setTcVisible(false)}>
-        <View style={{ flex: 1, backgroundColor: C.bg }}>
-          <View style={{ paddingTop: insets.top, borderBottomWidth: 1, borderBottomColor: C.border }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 8 }}>
-              <TouchableOpacity onPress={() => setTcVisible(false)} style={{ padding: 8, marginRight: 4 }} activeOpacity={0.7}>
-                <MaterialCommunityIcons name="arrow-left" size={22} color={C.text} />
-              </TouchableOpacity>
-              <Text style={{ ...T.labelLg, color: C.text }}>Terms & Conditions</Text>
-            </View>
-          </View>
-          <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 24 }}>
-            <Text style={{ ...T.bodySm, color: C.textSub, lineHeight: 20 }}>{TERMS_AND_CONDITIONS}</Text>
-          </ScrollView>
-        </View>
-      </Modal>
-
-      {/* Edit Profile modal */}
-      <Modal visible={editProfileVisible} animationType="slide" transparent={false} onRequestClose={() => setEditProfileVisible(false)}>
-        <View style={{ flex: 1, backgroundColor: C.bg }}>
-          {/* Header: paddingTop from insets.top so it clears the notch / Dynamic Island on every device */}
-          <View style={{ paddingTop: insets.top, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 8 }}>
-            <TouchableOpacity
-              onPress={() => setEditProfileVisible(false)}
-              style={[s.sheetClose, { backgroundColor: cardBg(C) }]}
-              activeOpacity={0.7}
-              accessibilityLabel="Back"
-            >
-              <MaterialCommunityIcons name="arrow-left" size={20} color={C.text} />
-            </TouchableOpacity>
-            <Text style={{ ...T.titleLg, color: C.text }}>Edit profile</Text>
-          </View>
-          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-            <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 24, gap: 16 }} keyboardShouldPersistTaps="handled">
-
-              {/* Avatar */}
-              <View style={{ alignItems: 'center', paddingVertical: 8, gap: 10 }}>
-                <View style={[s.avatar, { width: 80, height: 80, borderRadius: 40 }]}>
-                  <Text style={[s.avatarText, { fontSize: 28 }]}>{initials}</Text>
-                </View>
-                <Text style={{ ...T.bodySm, color: C.textSub }}>{profile?.email}</Text>
-              </View>
-
-              {/* Name and email */}
-              <View style={{ backgroundColor: cardBg(C), borderRadius: 16, overflow: 'hidden' }}>
-                <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 2 }}>
-                  <Text style={{ ...T.label, color: C.textSub }}>Display name</Text>
-                  <TextInput
-                    style={{ ...INPUT_TEXT, color: C.text, paddingVertical: 8 }}
-                    value={editName}
-                    onChangeText={setEditName}
-                    placeholder="Your name"
-                    placeholderTextColor={C.textMuted}
-                    autoCapitalize="words"
-                  />
-                </View>
-                <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: C.border, marginLeft: 16 }} />
-                <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 2 }}>
-                  <Text style={{ ...T.label, color: C.textSub }}>Email address</Text>
-                  <TextInput
-                    style={{ ...INPUT_TEXT, color: C.text, paddingVertical: 8 }}
-                    value={editEmail}
-                    onChangeText={setEditEmail}
-                    placeholder="your@email.com"
-                    placeholderTextColor={C.textMuted}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                  />
-                </View>
-              </View>
-
-              {/* Status message: icon carries the meaning, text stays readable on both themes */}
-              {editMsg && (
-                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, backgroundColor: editMsg.type === 'ok' ? C.accentDim : C.red + '18', borderRadius: 14, padding: 14 }}>
-                  <MaterialCommunityIcons
-                    name={editMsg.type === 'ok' ? 'check-circle' : 'alert-circle'}
-                    size={20}
-                    color={editMsg.type === 'ok' ? C.accentFg : C.red}
-                  />
-                  <Text style={{ ...T.bodyMd, color: C.text, flex: 1 }}>{editMsg.text}</Text>
-                </View>
-              )}
-
-              {/* Save button */}
-              <TouchableOpacity
-                style={[{ backgroundColor: C.accent, borderRadius: 16, height: 52, alignItems: 'center', justifyContent: 'center' }, editSaving && { opacity: 0.6 }]}
-                onPress={async () => {
-                  if (!profile) return;
-                  const trimName  = editName.trim();
-                  const trimEmail = editEmail.trim().toLowerCase();
-                  if (!trimName)  { setEditMsg({ type: 'err', text: 'Name cannot be empty.' }); return; }
-                  if (!trimEmail) { setEditMsg({ type: 'err', text: 'Email cannot be empty.' }); return; }
-                  setEditSaving(true);
-                  setEditMsg(null);
-                  try {
-                    if (trimName !== profile.name) {
-                      await updateProfileName(profile.id!, trimName);
-                      setProfile({ ...profile, name: trimName });
-                    }
-                    if (trimEmail !== profile.email) {
-                      await updateEmail(trimEmail);
-                      setEditMsg({ type: 'ok', text: 'A confirmation link has been sent to ' + trimEmail + '. Check your inbox to complete the email change.' });
-                    } else {
-                      setEditMsg({ type: 'ok', text: 'Profile updated successfully.' });
-                    }
-                  } catch (e: any) {
-                    setEditMsg({ type: 'err', text: e?.message ?? 'Something went wrong. Please try again.' });
-                  } finally {
-                    setEditSaving(false);
-                  }
-                }}
-                disabled={editSaving}
-                activeOpacity={0.85}
-              >
-                {editSaving
-                  ? <ActivityIndicator color={C.onAccent} />
-                  : <Text style={{ ...T.titleSm, color: C.onAccent }}>Save changes</Text>}
-              </TouchableOpacity>
-
-              {/* Reset password */}
-              <SettingsGroup onPage>
-                <SettingsRow
-                  icon="lock-reset"
-                  label={pwResetSent ? 'Reset email sent' : 'Reset password'}
-                  sub={pwResetSent ? 'Check your inbox for the link' : 'Send a password reset link to your email'}
-                  busy={pwResetLoading}
-                  trailing={pwResetSent ? <MaterialCommunityIcons name="check-circle" size={20} color={C.accentFg} /> : undefined}
-                  onPress={pwResetSent || pwResetLoading ? undefined : async () => {
-                    if (!profile?.email) return;
-                    setPwResetLoading(true);
-                    try {
-                      await requestPasswordReset(profile.email);
-                      setPwResetSent(true);
-                    } catch (e: any) {
-                      setEditMsg({ type: 'err', text: e?.message ?? 'Failed to send reset email.' });
-                    } finally {
-                      setPwResetLoading(false);
-                    }
-                  }}
-                />
-              </SettingsGroup>
-
-            </ScrollView>
-          </KeyboardAvoidingView>
-        </View>
-      </Modal>
-
-    </SafeAreaView>
+          <List style={{ marginTop: 14 }}>
+            <Row icon="lightning-bolt" title="Drive to the nearest charger" sub="One that fits your car" chevron onPress={handleFindCharger} />
+            <Row icon="car-side" title={fleet.length > 1 ? 'Switch or add a car' : 'Add another car'} chevron onPress={() => go('cars')} />
+          </List>
+        </>
+      ) : (
+        <>
+          <Sub lead>Add your car to see chargers that fit it, how far you can go and what it costs to run.</Sub>
+          <Btn label="Add your car" icon="plus" style={{ marginTop: 18 }} onPress={() => go(fleet.length ? 'cars' : 'addCar')} />
+          <Btn label="Log a charge" kind="quiet" style={{ marginTop: 10 }} onPress={() => go('log')} />
+        </>
+      )}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 18 }}>
+        <Text style={[T.titleMd, { color: C.text }]}>Charges</Text>
+        {charges.length > 0 && <TextLink label="See all" onPress={() => go('history')} />}
+      </View>
+      {charges.length === 0
+        ? <Sub style={{ marginTop: 6 }}>Your charges will show up here once you log one.</Sub>
+        : <List>{charges.slice(0, 3).map(c => <ChargeRow key={c.id} c={c} />)}</List>}
+      {batterySheet}
+    </Page>
   );
 }
 
-// ─── Dashboard styles factory ─────────────────────────────────────────────────
-
-function makeDashStyles(C: ColorSet) {
-  return StyleSheet.create({
-    safe:    { flex: 1, backgroundColor: C.bg },
-    scroll:  { flex: 1 },
-    content: { padding: S.lg, paddingBottom: S['5xl'] },
-
-    // ── Greeting ──
-    greetRow:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: S.lg },
-    greetSub:  { ...T.bodyMd, color: C.textSub },
-    greetName: { ...T.displaySm, color: C.text },
-    greetBell: { width: 40, height: 40, borderRadius: R.xl, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
-
-    // ── Active vehicle card ──
-    vehicleCard:  { backgroundColor: C.card, borderRadius: R.xl, marginBottom: S.lg, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
-    vehicleHero:  { height: 140, position: 'relative', overflow: 'hidden', backgroundColor: C.surface },
-    heroOverlay:  { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', padding: S.md, paddingTop: 48 },
-    vehicleName:  { ...T.titleSm, color: '#fff' },
-    vehicleYear:  { ...T.caption, color: 'rgba(255,255,255,0.72)' },
-    vehicleBody:  { padding: S.md },
-    battRow:      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: S.sm },
-    battLbl:      { ...T.caption, color: C.textMuted },
-    batteryBig:   { ...T.displayMd, color: C.text },
-    bar:          { height: 8, borderRadius: R.sm, backgroundColor: C.border, overflow: 'hidden', marginBottom: S.md },
-    barFill:      { height: '100%', borderRadius: R.sm },
-    rangeRow:     { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    rangeLabel:   { ...T.caption, color: C.textMuted },
-    rangeKm:      { ...T.titleLg, color: C.text },
-    vehicleFooter:{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.border, paddingVertical: S.md, paddingHorizontal: S.md },
-    vehicleStat:  { flex: 1 },
-    statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: S.xs, marginBottom: S.xs },
-    vStatLabel:   { ...T.caption, color: C.textMuted },
-    vStatVal:     { ...T.bodySm, fontFamily: FontFamily.poppinsMedium, color: C.text },
-    noVehicle:    { backgroundColor: C.card, borderRadius: R.lg, padding: S.lg, flexDirection: 'row', alignItems: 'center', gap: S.md, marginBottom: S.lg, borderWidth: 1, borderColor: C.border },
-    noVehicleTitle:{ ...T.titleSm, color: C.textSub },
-    noVehicleSub: { ...T.caption, color: C.textMuted },
-
-    // ── Quick actions ──
-    quickRow:  { flexDirection: 'row', justifyContent: 'space-around', marginBottom: S.xl },
-    quickItem: { alignItems: 'center', gap: S.sm },
-    quickIcon: { width: 56, height: 56, borderRadius: R.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-    quickLabel:{ ...T.caption, color: C.textSub, textAlign: 'center' },
-
-    subTabBar:       { flexDirection: 'row', paddingHorizontal: S.lg, paddingVertical: S.sm, gap: S.sm, borderBottomWidth: 1, borderBottomColor: C.border, backgroundColor: C.bg },
-    subTab:          { paddingVertical: S.sm - 1, paddingHorizontal: S.lg, borderRadius: R.full, borderWidth: 1, borderColor: C.border },
-    subTabActive:    { backgroundColor: C.accent, borderColor: C.accent },
-    subTabTxt:       { ...T.label, color: C.textSub },
-    subTabTxtActive: { color: C.onAccent },
-
-    profileCard:   { backgroundColor: C.card, borderRadius: 16, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 12, borderWidth: 1, borderColor: C.border },
-    avatar:        { width: 52, height: 52, borderRadius: 26, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
-    avatarText:    { fontSize: 18, fontWeight: '800', color: C.onAccent },
-    profileName:   { fontSize: 16, fontWeight: '700', color: C.text, marginBottom: 2 },
-    profileEmail:  { fontSize: 12, color: C.textMuted, marginBottom: 2 },
-    profileJoined: { fontSize: 11, color: C.textMuted },
-    signOutBtn:    { width: 36, height: 36, borderRadius: 10, backgroundColor: C.red + '15', borderWidth: 1, borderColor: C.red + '25', alignItems: 'center', justifyContent: 'center' },
-
-    fleetHeader:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
-    addVehicleBtn:  { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
-    addVehicleTxt:  { fontSize: 13, fontWeight: '700' },
-
-    vehicleIconBox: { width: 38, height: 38, borderRadius: 10, backgroundColor: C.accentDim, alignItems: 'center', justifyContent: 'center' },
-    vehicleLabel:   { fontSize: 14, fontWeight: '600', color: C.text, marginBottom: 2 },
-    vehicleSub:     { fontSize: 11, color: C.textMuted },
-    editVehicleBtn: { width: 32, height: 32, borderRadius: 8, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
-
-    noVehicleCard:  { backgroundColor: C.card, borderRadius: 14, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8, borderWidth: 1, borderColor: C.accentMuted },
-    noVehicleText:  { fontSize: 14, fontWeight: '600', color: C.text },
-
-    sectionTitle: { fontSize: 11, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 1.2 },
-
-    notifOverlay:    { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-    notifSheet:      { backgroundColor: cardBg(C), borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 40 },
-    sheetHandle:     { width: 36, height: 4, borderRadius: 2, backgroundColor: C.border, alignSelf: 'center', marginBottom: 14 },
-    sheetClose:      { width: 36, height: 36, borderRadius: 18, backgroundColor: innerBg(C), alignItems: 'center', justifyContent: 'center' },
-    notifHeader:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
-    notifTitle:      { ...T.titleLg, color: C.text },
-    notifItem:       { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.border },
-    notifIconBox:    { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-    notifItemTitle:  { fontSize: 13, fontWeight: '600', color: C.text, marginBottom: 2 },
-    notifItemBody:   { fontSize: 12, color: C.textMuted, lineHeight: 17 },
-    notifEmpty:      { alignItems: 'center', paddingVertical: 48, gap: 8 },
-    notifEmptyText:  { fontSize: 15, fontWeight: '700', color: C.textMuted },
-    notifEmptySub:   { fontSize: 12, color: C.textMuted, textAlign: 'center', paddingHorizontal: 24 },
-
-    statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 28 },
-    statCard:      { width: '47%', borderRadius: 14, padding: 16, borderWidth: 1 },
-    statValue:     { fontSize: 20, fontWeight: '800', color: C.text, marginBottom: 3 },
-    statUnit:      { fontSize: 11, color: C.textMuted },
-    statIconLabel: { fontSize: 15, fontWeight: '800', marginBottom: 8 },
-
-    emptyBox:  { alignItems: 'center', paddingVertical: 48, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.border },
-    emptyText: { fontSize: 15, fontWeight: '700', color: C.textMuted, marginBottom: 6 },
-    emptySub:  { fontSize: 12, color: C.textMuted, textAlign: 'center', paddingHorizontal: 24, lineHeight: 18 },
-
-    sessionCard:   { backgroundColor: C.card, borderRadius: 12, padding: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, borderWidth: 1, borderColor: C.border },
-    sessionLeft:   { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, marginRight: 8 },
-    sessionIcon:   { width: 34, height: 34, borderRadius: 9, backgroundColor: C.accentDim, alignItems: 'center', justifyContent: 'center' },
-    sessionName:   { fontSize: 13, fontWeight: '600', color: C.text, marginBottom: 2 },
-    sessionDetail: { fontSize: 11, color: C.textMuted },
-    sessionCost:   { fontSize: 14, fontWeight: '700', color: C.accentFg },
-
-    // Manual log modal
-    manualModal:    { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, padding: 20, paddingBottom: 36, gap: 12 },
-    manualHandle:   { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 4 },
-    manualTitle:    { fontSize: 17, fontWeight: '800' },
-    manualLabel:    { fontSize: 12, fontWeight: '600' },
-    manualRow:      { flexDirection: 'row', alignItems: 'center', borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10, gap: 8 },
-    manualInput:    { flex: 1, fontSize: 14 },
-    manualUnit:     { fontSize: 12 },
-    manualPreset:   { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1 },
-    manualPresetTxt:{ fontSize: 12, fontWeight: '600' },
-    connChip:       { alignItems: 'center', paddingVertical: 9, borderRadius: 10, borderWidth: 1 },
-    connChipTxt:    { fontSize: 13, fontWeight: '700' },
-    manualSaveBtn:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50, borderRadius: 14, marginTop: 4 },
-    manualSaveTxt:  { fontSize: 15, fontWeight: '800' },
-
-  });
-}
+const s = StyleSheet.create({
+  photo:  { borderRadius: 22, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  chips:  { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  avatar: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center' },
+});

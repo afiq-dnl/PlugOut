@@ -12,9 +12,10 @@ import { useStore, setOnboardingActive } from '../../core/store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { uuidv4 } from '../../core/utils';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
-import { MALAYSIAN_EVS, EVBrand, EVModelSpec } from '../../core/data/malaysianEVs';
+import type { EVBrand, EVModelSpec } from '../../core/data/malaysianEVs';
 import { BrandLogo } from '../../components/BrandLogo';
 import { Btn, CircleBtn, Field, H1, H3, List, Note, Page, Row, Sub, TextLink, TopBar, cardBg } from '../../components/ui/kit';
+import { BrandPicker, ModelPicker } from '../profile/CarPicker';
 import { DARK } from '../../theme/themes';
 import { T, FontFamily } from '../../theme/typography';
 
@@ -66,7 +67,6 @@ function OtpBoxes({ value, onChange }: { value: string; onChange: (v: string) =>
 }
 
 // The brands most often seen on Malaysian roads come first; the full list is right below.
-const POPULAR = ['BYD', 'Tesla', 'Proton', 'BMW', 'Hyundai', 'Volvo'];
 
 export function AuthScreen() {
   const C = useThemeColors();
@@ -94,7 +94,6 @@ export function AuthScreen() {
   const [loading,   setLoading]   = useState(false);
   const [error,     setError]     = useState('');
   const [resetSent, setResetSent] = useState(false);
-  const [brandQuery, setBrandQuery] = useState('');
   const passwordRef = useRef<TextInput>(null);
 
   // Step 2 — EV fleet questionnaire
@@ -123,7 +122,7 @@ export function AuthScreen() {
 
   function goToChoice() { setMode('choice'); setError(''); }
 
-  function pickEvBrand(b: EVBrand) { setEvActiveBrand(b); setBrandQuery(''); setEvStep('pick_model'); }
+  function pickEvBrand(b: EVBrand) { setEvActiveBrand(b); setEvStep('pick_model'); }
 
   function pickEvModel(m: EVModelSpec) {
     if (!evActiveBrand) return;
@@ -300,52 +299,9 @@ export function AuthScreen() {
       </Page>
     );
 
-    if (evStep === 'pick_brand') {
-      const q = brandQuery.trim().toLowerCase();
-      const brands = MALAYSIAN_EVS.filter(b => b.make.toLowerCase().includes(q)).sort((x, y) => x.make.localeCompare(y.make));
-      const popular = POPULAR.map(m => MALAYSIAN_EVS.find(b => b.make === m)).filter((b): b is EVBrand => !!b);
-      return (
-        <Page key={`brand${evCurrentIdx}`} onBack={goBackInEv}>
-          <TopBar onBack={goBackInEv} right={evCount > 1 ? <Sub>Car {evCurrentIdx + 1} of {evCount}</Sub> : undefined} />
-          <H1>What do you drive?</H1>
-          <View style={{ marginTop: 18 }}>
-            <Field label="Search brands" value={brandQuery} onChange={setBrandQuery} placeholder="BYD, Tesla, Proton" autoCorrect={false} />
-          </View>
-          {!q && (
-            <View style={s.tiles}>
-              {popular.map(b => (
-                <TouchableOpacity key={b.make} onPress={() => pickEvBrand(b)} activeOpacity={0.75} accessibilityRole="button" accessibilityLabel={b.make}
-                  style={[s.tile, { backgroundColor: cardBg(C) }]}>
-                  <BrandLogo make={b.make} color={b.color} logoUrl={b.logoUrl} size={42} />
-                  <H3>{b.make}</H3>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-          {!q && <H3 style={{ marginTop: 26, marginBottom: 4 }}>All brands</H3>}
-          {brands.length === 0
-            ? <Sub style={{ marginTop: 20 }}>No brand called "{brandQuery.trim()}". You can add another car later in My car.</Sub>
-            : <List>{brands.map(b => <Row key={b.make} title={b.make} sub={`${b.models.length} ${b.models.length === 1 ? 'model' : 'models'}`} chevron onPress={() => pickEvBrand(b)} />)}</List>}
-        </Page>
-      );
-    }
-
-    if (evStep === 'pick_model' && evActiveBrand) return (
-      <Page key="model" onBack={goBackInEv}>
-        <TopBar onBack={goBackInEv} right={evCount > 1 ? <Sub>Car {evCurrentIdx + 1} of {evCount}</Sub> : undefined} />
-        <H1 style={{ marginBottom: 18 }}>Which {evActiveBrand.make}?</H1>
-        <View style={{ gap: 10 }}>
-          {evActiveBrand.models.map(m => (
-            <TouchableOpacity key={m.model} onPress={() => pickEvModel(m)} activeOpacity={0.75} accessibilityRole="button" style={[s.model, { backgroundColor: cardBg(C) }]}>
-              <View style={{ flex: 1 }}>
-                <H3>{m.model}</H3>
-                <Sub>{m.rangeKm} km range, charges at up to {m.maxChargeKw} kW</Sub>
-              </View>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </Page>
-    );
+    const carNote = evCount > 1 ? `Car ${evCurrentIdx + 1} of ${evCount}` : undefined;
+    if (evStep === 'pick_brand') return <BrandPicker key={`brand${evCurrentIdx}`} onPick={pickEvBrand} onBack={goBackInEv} note={carNote} />;
+    if (evStep === 'pick_model' && evActiveBrand) return <ModelPicker brand={evActiveBrand} onPick={pickEvModel} onBack={goBackInEv} note={carNote} />;
 
     return (
       <Page key="battery" onBack={loading ? undefined : goBackInEv} footer={<>
@@ -492,9 +448,6 @@ const s = StyleSheet.create({
   counter:   { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, minHeight: 200 },
   countNum:  { fontFamily: FontFamily.poppinsSemiBold, fontSize: 112, lineHeight: 134, fontVariant: ['tabular-nums'] },
   battNum:   { fontFamily: FontFamily.poppinsSemiBold, fontSize: 84, lineHeight: 104, letterSpacing: -2, fontVariant: ['tabular-nums'] },
-  tiles:     { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
-  tile:      { width: '48%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, padding: 14, minHeight: 70 },
-  model:     { flexDirection: 'row', alignItems: 'center', borderRadius: 18, padding: 16, minHeight: 78 },
   welcome:   { flex: 1, justifyContent: 'space-between', paddingHorizontal: 20 },
   brand:     { flexDirection: 'row', alignItems: 'center', gap: 10 },
   brandIcon: { width: 38, height: 38, borderRadius: 10 },

@@ -26,8 +26,21 @@ const CAR_IMAGES: Record<string, string> = {
   'jaguar':        'https://upload.wikimedia.org/wikipedia/commons/3/37/2018_Jaguar_I-Pace_EV400_AWD_Front.jpg',
 };
 
-export function getCarImageUrl(make: string, _model: string): string {
-  return CAR_IMAGES[make.toLowerCase().trim()] ?? '';
+// There is one photo per brand. This says which model it shows, so no one sees someone else's car.
+const PICTURED: Record<string, RegExp> = {
+  'tesla': /^model 3/i, 'byd': /^seal$/i, 'hyundai': /^ioniq 5/i, 'kia': /^ev6/i, 'bmw': /^ix xdrive/i,
+  'mercedes-benz': /^eqs/i, 'volvo': /^ex30/i, 'porsche': /^taycan/i, 'audi': /^e-tron gt/i, 'mg': /^mg4/i,
+  'mini': /^cooper se/i, 'smart': /^#1/, 'zeekr': /^x$/i, 'deepal': /^s0?7/i, 'gac aion': /^y/i, 'chery': /^omoda e5/i,
+  'proton': /^emas 7/i, 'volkswagen': /^id\.4/i, 'honda': /ny1/i, 'toyota': /^bz4x/i, 'lexus': /^rz/i,
+  'polestar': /^polestar 2/i, 'nissan': /^ariya/i, 'jaguar': /^i-pace/i,
+};
+
+/** A photo of this model, or '' when we don't have one. Uses Wikimedia's 960 px copy, not the original. */
+export function getCarImageUrl(make: string, model: string): string {
+  const key = make.toLowerCase().trim();
+  const url = CAR_IMAGES[key];
+  if (!url || !PICTURED[key]?.test(model.trim())) return '';
+  return `${url.replace('/commons/', '/commons/thumb/')}/960px-${url.slice(url.lastIndexOf('/') + 1)}`;
 }
 
 export const BRAND_COLORS: Record<string, string> = {
