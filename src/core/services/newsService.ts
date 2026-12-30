@@ -10,8 +10,9 @@ export interface NewsItem {
 }
 
 // country=my means Malaysian publishers. Asking for "malaysia" in the text instead matches
-// almost nothing inside the 30 days our GNews plan covers.
-const QUERY = '"electric vehicle" OR "electric vehicles" OR "electric car" OR "electric cars" OR "EV charging" OR "EV charger" OR "EV chargers"';
+// almost nothing inside the 30 days our GNews plan covers. Headlines only (in=title): searching the
+// summary too brings in crashes and crime where the car happened to be electric.
+const QUERY = '"electric vehicle" OR "electric vehicles" OR "electric car" OR "electric cars" OR "EV" OR "EVs"';
 const TTL_MS = 3 * 60 * 60 * 1000;
 const TIMEOUT_MS = 10000;
 
@@ -35,10 +36,12 @@ export async function getEvNews(force = false): Promise<NewsItem[]> {
   try {
     const key = process.env.EXPO_PUBLIC_GNEWS_API_KEY;
     if (!key) throw new Error('News feed is not configured');
-    const url = `https://gnews.io/api/v4/search?q=${encodeURIComponent(QUERY)}&country=my&lang=en&sortby=publishedAt&max=10&apikey=${key}`;
+    const url = `https://gnews.io/api/v4/search?q=${encodeURIComponent(QUERY)}&in=title&country=my&lang=en&sortby=publishedAt&max=10&apikey=${key}`;
     const res = await fetch(url, { signal: controller.signal });
     if (!res.ok) throw new Error(`News request failed (${res.status})`);
-    const items: NewsItem[] = (await res.json()).articles ?? [];
+    const seen = new Set<string>();
+    const items = ((await res.json()).articles ?? [] as NewsItem[])
+      .filter((n: NewsItem) => !seen.has(n.title) && !!seen.add(n.title)) as NewsItem[]; // publishers repost the same story
     if (!items.length) return cached?.items ?? [];
     AsyncStorage.setItem(STORAGE_KEYS.NEWS, JSON.stringify({ at: Date.now(), items })).catch(() => {});
     return items;

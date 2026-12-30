@@ -264,7 +264,7 @@ function Reply({ reply, userId, onUpvote, onVerify }: { reply: ForumReply; userI
         <Text style={[T.bodyLg, { color: C.text, marginTop: 2 }]}>{reply.content}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20, marginTop: 8 }}>
           <Helpful count={reply.upvotes} on={reply.upvotedBy.includes(userId)} onPress={onUpvote} />
-          {status && (confirmed ? <Sub>You agreed</Sub> : <TextLink label="Same for me" onPress={onVerify} />)}
+          {status && reply.authorId !== userId && (confirmed ? <Sub>You agreed</Sub> : <TextLink label="Same for me" onPress={onVerify} />)}
         </View>
       </View>
     </View>
@@ -419,6 +419,20 @@ function NewsImage({ uri, style }: { uri: string | null; style: { width?: number
   );
 }
 
+// Shows the page as soon as there is something to read; news sites keep loading adverts long after that.
+function Article({ url }: { url: string }) {
+  const C = useThemeColors();
+  const [ready, setReady] = useState(false);
+  return (
+    <View style={{ flex: 1 }}>
+      <WebView source={{ uri: url }} originWhitelist={['http://*', 'https://*', 'about:*']} style={{ flex: 1, backgroundColor: C.bg }}
+        onLoadProgress={e => { if (e.nativeEvent.progress >= 0.5) setReady(true); }} onLoadEnd={() => setReady(true)}
+        renderError={() => <View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, paddingHorizontal: 20 }]}><Problem title="Couldn't open this story" body="Check your connection and try again." /></View>} />
+      {!ready && <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg }]}><ActivityIndicator color={C.accentFg} accessibilityLabel="Loading" /></View>}
+    </View>
+  );
+}
+
 function News({ header }: { header: React.ReactElement }) {
   const C = useThemeColors();
   const insets = useSafeAreaInsets();
@@ -476,11 +490,7 @@ function News({ header }: { header: React.ReactElement }) {
             <CircleBtn icon="close" label="Close" onPress={() => setArticle(null)} />
             <H3 lines={1} style={{ flex: 1 }}>{article?.source.name || 'Article'}</H3>
           </View>
-          {article && (
-            <WebView source={{ uri: article.url }} style={{ flex: 1, backgroundColor: C.bg }} startInLoadingState
-              renderLoading={() => <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg }]}><ActivityIndicator color={C.accentFg} accessibilityLabel="Loading" /></View>}
-              renderError={() => <View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, paddingHorizontal: 20 }]}><Problem title="Couldn't open this story" body="Check your connection and try again." /></View>} />
-          )}
+          {article && <Article url={article.url} />}
         </View>
       </Modal>
     </>
@@ -516,7 +526,7 @@ export function ForumScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       {tab === 'posts' ? <Posts me={me} header={header} onOpen={setOpenId} /> : <News header={header} />}
-      {openId && <View style={StyleSheet.absoluteFill}><Thread threadId={openId} me={me} onBack={closeThread} /></View>}
+      {openId && <View style={StyleSheet.absoluteFill} accessibilityViewIsModal><Thread threadId={openId} me={me} onBack={closeThread} /></View>}
     </View>
   );
 }
