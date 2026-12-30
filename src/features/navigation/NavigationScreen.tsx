@@ -528,13 +528,14 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
 
   // Everything on the map that is close enough to matter, nearest first. When nothing is within
   // reach, the nearest few in the country, so the list is never a dead end.
-  const { places, placesWithin } = React.useMemo(() => {
+  const { places, placesWithin, services } = React.useMemo(() => {
     const km = (c: Coordinates) => (userLocation ? haversineKm(userLocation, c) : null);
-    const all: Place[] = [
-      ...visibleChargers.map(c => ({ kind: 'charger' as const, item: c, km: km(c.coordinates) })),
+    const shops: Place[] = [
       ...(showWorkshops ? workshops.map(w => ({ kind: 'workshop' as const, item: w, km: km(w.coordinates) })) : []),
       ...(showTyreShops ? tyreShops.map(x => ({ kind: 'tyre_shop' as const, item: x, km: km(x.coordinates) })) : []),
     ];
+    // Someone who turns on workshops is looking for one, so the list shows those; the map shows both.
+    const all: Place[] = shops.length > 0 ? shops : visibleChargers.map(c => ({ kind: 'charger' as const, item: c, km: km(c.coordinates) }));
     const inReach = (p: Place) => p.km! <= CHARGER_SEARCH_RADIUS_KM;
     const closed = (p: Place) => p.kind === 'charger' && isRestricted(p.item) ? 1 : 0;
     // Chargers kept for residents or staff come after the ones anyone can use.
@@ -542,7 +543,7 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
       ? Number(inReach(b)) - Number(inReach(a)) || closed(a) - closed(b) || a.km! - b.km!
       : closed(a) - closed(b));
     const within = userLocation ? all.filter(inReach).length : 0;
-    return { places: all.slice(0, within > 0 ? Math.min(within, MAX_LISTED) : 10), placesWithin: within };
+    return { places: all.slice(0, within > 0 ? Math.min(within, MAX_LISTED) : 10), placesWithin: within, services: shops.length > 0 };
   }, [visibleChargers, workshops, tyreShops, showWorkshops, showTyreShops, userLocation]);
 
   const distToDestKm = React.useMemo(() => {
@@ -1123,7 +1124,8 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
       {idle && (
         <NearbySheet
           topGap={insets.top + 118}
-          title={places.length > 0 && placesWithin === 0 && userLocation ? 'Nearest to you' : vehicle && filters.fits && filters.chargers ? 'Good for your car' : 'Near you'}
+          title={services ? (showWorkshops && showTyreShops ? 'Workshops and tyres' : showWorkshops ? 'Workshops' : 'Tyre shops')
+            : places.length > 0 && placesWithin === 0 && userLocation ? 'Nearest to you' : vehicle && filters.fits && filters.chargers ? 'Good for your car' : 'Near you'}
           sub={locationOff ? undefined
             : !userLocation ? 'Finding where you are'
             : placesWithin > 0 ? `${placesWithin} within ${CHARGER_SEARCH_RADIUS_KM} km` : undefined}
