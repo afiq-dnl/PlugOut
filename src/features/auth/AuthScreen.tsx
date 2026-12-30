@@ -53,7 +53,7 @@ function OtpBoxes({ value, onChange }: { value: string; onChange: (v: string) =>
         ref={ref}
         value={value}
         onChangeText={t => onChange(t.replace(/\D/g, '').slice(0, 6))}
-        keyboardType="number-pad"
+        keyboardType="number-pad" keyboardAppearance={C === DARK ? 'dark' : 'light'}
         textContentType="oneTimeCode"
         autoComplete="one-time-code"
         accessibilityLabel="6-digit code"
