@@ -15,7 +15,7 @@ import {
 } from '../../core/services/drivingTelemetry';
 import type { GeoResult } from '../../core/services/geocodingService';
 import { analyzeRoute, SmartRouteAnalysis } from '../../core/services/smartRouteService';
-import { getRoute, RouteStep } from '../../core/services/routeService';
+import { getRoute, type RouteResult, RouteStep } from '../../core/services/routeService';
 import { Coordinates, EVCharger, ConnectorType, EVWorkshop, TyreShop } from '../../core/types';
 import { CHARGER_SEARCH_RADIUS_KM, CONNECTOR_LABELS, DEFAULT_REGION } from '../../core/constants';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
@@ -146,7 +146,6 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
   const [navHudHeight,        setNavHudHeight]        = useState(200);
   const [routePanelH,         setRoutePanelH]         = useState(0);
   const [chargeStopIncluded,  setChargeStopIncluded]  = useState(false);
-  const [stopRouteLoading,    setStopRouteLoading]    = useState(false);
   const [routeSteps,          setRouteSteps]          = useState<RouteStep[]>([]);
   const [currentStepIdx,      setCurrentStepIdx]      = useState(0);
   const [routeAvgSpeedKmh,    setRouteAvgSpeedKmh]    = useState(50);
@@ -196,13 +195,28 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
     longitude: DEFAULT_REGION.longitude,
   };
 
+  const directRouteRef = useRef<RouteResult | null>(null);
+  const stopReachedRef = useRef(false);   // once there, a new route must not lead back to the stop
+
+  function showRoute(route: RouteResult) {
+    setRouteLine(route.geometry);
+    setRouteSteps(route.steps);
+    if (route.distanceKm > 0 && route.durationMin > 0) {
+      setRouteAvgSpeedKmh(route.distanceKm / route.durationMin * 60);
+      setTrafficFactor(route.trafficFactor);
+    }
+  }
+
+  const stopCoords = chargeStopIncluded ? analysis?.suggestion?.charger.coordinates : undefined;
+  useEffect(() => {
+    if (isNavigating && userLocation && stopCoords && haversineKm(userLocation, stopCoords) < 0.3) stopReachedRef.current = true;
+  }, [isNavigating, userLocation, stopCoords]);
+
   rerouteRef.current = async () => {
     if (!destination || !userLocation || isRerouting) return;
     setIsRerouting(true);
     try {
-      const waypoints = chargeStopIncluded && analysis?.suggestion
-        ? [analysis.suggestion.charger.coordinates]
-        : [];
+      const waypoints = stopCoords && !stopReachedRef.current ? [stopCoords] : [];
       const route = await getRoute(userLocation, destination.coordinates, waypoints);
       if (route?.geometry) setRouteLine(route.geometry);
       if (route?.steps) { setRouteSteps(route.steps); setCurrentStepIdx(0); }
@@ -331,38 +345,27 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
     setCurrentStepIdx(0);
     setChargeStopIncluded(false);
 
-    const routePromise = getRoute(origin, destination.coordinates);
-    const analysisPromise = vehicle
-      ? analyzeRoute(origin, destination.coordinates, vehicle, batteryPct, nearbyChargersRef.current.filter(c => !isRestricted(c)))
-      : Promise.resolve(null);
-
-    Promise.allSettled([analysisPromise, routePromise]).then(([analysisResult, routeResult]) => {
-      if (token.aborted) return;
-
-      const route = routeResult.status === 'fulfilled' ? routeResult.value : null;
-      const a = analysisResult.status === 'fulfilled' ? analysisResult.value : null;
-
-      if (routeResult.status === 'rejected') {
-        Alert.alert('Route unavailable', 'Could not calculate a route. Check your connection and try again.');
-        return;
+    (async () => {
+      try {
+        const route = await getRoute(origin, destination.coordinates);
+        const a = vehicle ? await analyzeRoute(origin, destination.coordinates, route, vehicle, batteryPct, nearbyChargersRef.current) : null;
+        if (token.aborted) return;
+        directRouteRef.current = route;
+        stopReachedRef.current = false;
+        setAnalysis(a);
+        showRoute(route);
+        // With geometry, the effect above frames the route once the panel has its final height.
+        if (route.geometry.length < 2) {
+          const pts: Coordinates[] = [origin, destination.coordinates];
+          if (a?.suggestion) pts.push(a.suggestion.charger.coordinates);
+          fitToPoints(pts, 320, 800);
+        }
+      } catch {
+        if (!token.aborted) Alert.alert('Route unavailable', 'Could not calculate a route. Check your connection and try again.');
+      } finally {
+        if (!token.aborted) setLoading(false);
       }
-
-      setAnalysis(a);
-      if (route?.geometry) setRouteLine(route.geometry);
-      if (route?.steps)    setRouteSteps(route.steps);
-      if (route && route.distanceKm > 0 && route.durationMin > 0) {
-        setRouteAvgSpeedKmh(route.distanceKm / route.durationMin * 60);
-        setTrafficFactor(route.trafficFactor);
-      }
-      // With geometry, the effect above frames the route once the panel has its final height.
-      if (!route?.geometry || route.geometry.length < 2) {
-        const pts: Coordinates[] = [origin, destination.coordinates];
-        if (a?.suggestion) pts.push(a.suggestion.charger.coordinates);
-        fitToPoints(pts, 320, 800);
-      }
-    }).finally(() => {
-      if (!token.aborted) setLoading(false);
-    });
+    })();
 
     return () => { token.aborted = true; };
   }, [destination, customOrigin, vehicle, batteryPct]);
@@ -421,7 +424,7 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
   }
 
   const arrivalPct = analysis
-    ? (chargeStopIncluded && analysis.suggestion ? analysis.suggestion.arrivalBatteryAfterStop : analysis.arrivalBatteryPct)
+    ? (chargeStopIncluded && analysis.suggestion ? analysis.suggestion.arrivalPct : analysis.arrivalBatteryPct)
     : null;
   const totalMin = analysis
     ? analysis.durationMin + (chargeStopIncluded ? analysis.suggestion?.chargingMin ?? 0 : 0)
@@ -737,26 +740,14 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
     requestAnimationFrame(() => setNavFollowing(true));
   }
 
-  async function handleToggleChargeStop() {
-    if (!destination || !analysis?.suggestion) return;
+  function handleToggleChargeStop() {
+    const direct = directRouteRef.current;
+    if (!analysis?.suggestion || !direct) return;
     const next = !chargeStopIncluded;
+    const route = next ? analysis.suggestion.route : direct;
     setChargeStopIncluded(next);
-    setStopRouteLoading(true);
-    try {
-      const waypoints = next ? [analysis.suggestion.charger.coordinates] : [];
-      const route = await getRoute(origin, destination.coordinates, waypoints);
-      if (route?.geometry) setRouteLine(route.geometry);
-      if (route?.steps)    setRouteSteps(route.steps);
-      if (route && route.distanceKm > 0 && route.durationMin > 0) {
-        setRouteAvgSpeedKmh(route.distanceKm / route.durationMin * 60);
-        setTrafficFactor(route.trafficFactor);
-      }
-    } catch {
-      setChargeStopIncluded(!next);
-      Alert.alert('Cannot add stop', 'Unable to route through this charger location. It may be in a restricted area.');
-    } finally {
-      setStopRouteLoading(false);
-    }
+    setAnalysis({ ...analysis, distanceKm: route.distanceKm, durationMin: route.durationMin });
+    showRoute(route);
   }
 
   function fmtElapsed(sec: number): string {
@@ -1264,14 +1255,14 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
                     <Row icon="circle-slice-8" title={customOrigin?.label ?? 'My location'} titleLines={1} right={`${Math.round(batteryPct)}%`} />
                     {analysis.suggestion && (
                       <Row icon="lightning-bolt" title={placeName(analysis.suggestion.charger)} titleLines={1}
-                        sub={chargeStopIncluded ? `Charge about ${fmtMin(analysis.suggestion.chargingMin)} to ${analysis.suggestion.chargeToPct}%` : 'Suggested stop to charge'}
-                        right={<Chip label={stopRouteLoading ? 'Wait' : chargeStopIncluded ? 'Remove' : 'Add'} on={!chargeStopIncluded} onSheet onPress={() => { if (!stopRouteLoading) handleToggleChargeStop(); }} />} />
+                        sub={chargeStopIncluded ? `Charge about ${fmtMin(analysis.suggestion.chargingMin)} to ${analysis.suggestion.chargeToPct}%` : `Stop to charge, ${fmtKm(analysis.suggestion.kmToStop)} from here`}
+                        right={<Chip label={chargeStopIncluded ? 'Remove' : 'Add'} on={!chargeStopIncluded} onSheet onPress={handleToggleChargeStop} />} />
                     )}
                     <Row icon="map-marker" title={destination?.label ?? ''} titleLines={1} right={arrivalPct != null ? `about ${arrivalPct}%` : undefined} />
                   </List>
                 )}
                 {analysis && arrivalPct != null && arrivalPct < 10 && (
-                  <Note style={{ marginTop: 0, marginBottom: 12 }} text={analysis.suggestion ? 'You may run out on the way. Add the stop above.' : "You may run out on the way, and we couldn't find a charger that fits along it. Charge before you go."} />
+                  <Note style={{ marginTop: 0, marginBottom: 12 }} text={chargeStopIncluded ? 'One stop may not be enough. Plan another charge after this one.' : analysis.suggestion ? 'You may run out on the way. Add the stop above.' : "You may run out on the way, and we couldn't find a charger that fits along it. Charge before you go."} />
                 )}
                 {activeChargerSession && (
                   <Row icon="lightning-bolt" title="Still marked as charging" sub={activeChargerSession.chargerName} chevron onPress={openFinish} />

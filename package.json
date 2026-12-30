@@ -54,6 +54,7 @@
     "test:overpass": "node scripts/run-tests.js overpass",
     "test:chargers": "node scripts/run-tests.js chargers",
     "test:chargerinfo": "node scripts/run-tests.js chargerinfo",
+    "test:chargestop": "node scripts/run-tests.js chargestop",
     "test:evstats": "node scripts/run-tests.js evstats"
   },
   "private": true
