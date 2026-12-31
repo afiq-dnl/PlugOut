@@ -52,7 +52,7 @@ const ARRIVAL_PROMPT_RADIUS_KM = 0.15; // ending navigation within this distance
 const DAY_STYLE    = 'mapbox://styles/mapbox/light-v11';
 const NIGHT_STYLE  = 'mapbox://styles/mapbox/dark-v11';
 
-const LIST_PEEK = 262;   // height of the nearby list when it is folded down
+const LIST_PEEK = 284;   // height of the nearby list when it is folded down
 const MAX_LISTED = 40;
 
 interface Filters { chargers: boolean; fits: boolean; favs: boolean; minKw: number; workshops: boolean; tyres: boolean }
@@ -1159,7 +1159,7 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
           topGap={insets.top + 118}
           title={services ? (showWorkshops && showTyreShops ? 'Workshops and tyres' : showWorkshops ? 'Workshops' : 'Tyre shops')
             : favsOnly ? 'Favourites'
-            : places.length > 0 && placesWithin === 0 && userLocation ? 'Nearest to you' : vehicle && filters.fits && filters.chargers ? 'Good for your car' : 'Near you'}
+            : places.length > 0 && placesWithin === 0 && userLocation ? 'Nearest to you' : vehicle && filters.fits && filters.chargers ? `Good for your ${vehicle.model}` : 'Near you'}
           sub={locationOff ? undefined
             : favsOnly && !services ? `${places.length} saved`
             : !userLocation ? 'Finding where you are'
@@ -1472,10 +1472,9 @@ function NearbySheet({ topGap, title, sub, places, header, empty, renderPlace }:
           <View {...pan.panHandlers}>
             <TouchableOpacity onPress={() => snap(!open)} activeOpacity={1} accessibilityRole="button" accessibilityLabel={open ? 'Show the map' : 'Show the whole list'} style={{ paddingTop: 10, paddingHorizontal: 20, paddingBottom: 4 }}>
               <Grabber />
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
-                <Text style={[T.titleLg, { color: C.text, flexShrink: 1 }]}>{title}</Text>
-                {sub ? <Sub>{sub}</Sub> : null}
-              </View>
+              {/* The count sits under the title so a long car name has the whole width. */}
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[T.titleLg, { color: C.text }]}>{title}</Text>
+              {sub ? <Sub>{sub}</Sub> : null}
             </TouchableOpacity>
           </View>
           <FlatList
