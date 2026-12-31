@@ -9,6 +9,7 @@ import { AuthScreen } from '../features/auth/AuthScreen';
 import { ResetPasswordScreen } from '../features/auth/ResetPasswordScreen';
 import { supabase } from '../core/services/supabase';
 import { useStore } from '../core/store';
+import { useSaved } from '../core/store/saved';
 import { useLocation } from '../core/hooks/useLocation';
 import { useNearbyChargers } from '../core/hooks/useNearbyChargers';
 import { useThemeColors } from '../core/hooks/useThemeColors';
@@ -59,6 +60,11 @@ export function AppNavigator() {
   const loadBatteryPct           = useStore(s => s.loadBatteryPct);
   const loadThemePref            = useStore(s => s.loadThemePref);
   const loadDriverProfileFromStorage = useStore(s => s.loadDriverProfileFromStorage);
+
+  // Saved places belong to the account: load them when someone signs in, send unsent ones once online.
+  const userId = profile?.id ?? null;
+  useEffect(() => { useSaved.getState().start(userId); }, [userId]);
+  useEffect(() => { if (isConnected) useSaved.getState().refresh(); }, [isConnected]);
 
   const { access: locationAccess, ask: askLocation } = useLocation();
   useNearbyChargers();

@@ -269,7 +269,7 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
   function handleClearLocalData() {
     Alert.alert(
       'Clear data on this phone?',
-      'This removes recent places, battery levels, appearance and what the app learned about your driving. Your account, cars and charges stay.',
+      'This removes recent places, battery levels, appearance and what the app learned about your driving. Your account, cars, charges and saved places stay.',
       [
         { text: 'Cancel', style: 'cancel' },
         {

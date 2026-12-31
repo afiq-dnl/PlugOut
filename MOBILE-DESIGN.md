@@ -59,3 +59,8 @@ Skills in `.claude/skills/`: `mobile-design` (original), `mobile-design-craft`, 
 - Chargers (nationwide list, ~1,000 items, ~1.7 MB per download) are managed by `chargerSync.ts`, wired in `useNearbyChargers`: the last good list is persisted (`@plugout_chargers_v1`, ~470 KB) and shown instantly on launch; it is re-downloaded only when older than 15 min (also on returning to the foreground; never polled in the background); the store is only updated when the data changed (so the map does not re-cluster for nothing); an empty/failed download never replaces good data, and Google's 20 results alone (OpenChargeMap down) are only shown when there is no full list and never saved. It retries at 2, 4, 8 min up to 15. It used to download every 60 s (~100 MB/hour).
 - `npm test` runs five suites (Overpass client, charger sync, charger info, charging stop, EV stats) with no network. Add new pure modules to `scripts/run-tests.js`.
 
+## Favourites and saved places
+
+- The heart on a charger's page saves it. "Where to?" lists Home, Work, other named places and favourite chargers before Recent, and is the only place they are added or edited. The map gets a Favourites chip once there is one.
+- `src/core/utils/savedPlaces.ts` has the rules (tested), `src/core/store/saved.ts` keeps one list per account on the phone and syncs it with the `saved_places` table (`supabase/03_saved_places.sql`). Changes made offline, or before the table exists, wait on the phone.
+- This is where people live: owner-only access, never in logs, cleared from the phone at sign-out, and trips to a saved place are not added to Recent.

@@ -8,6 +8,7 @@ import { supabase } from '../services/supabase';
 import { fetchVehicle, fetchFleet, saveVehicle, deleteVehicle, addFleetVehicleInDB, removeFleetVehicleInDB, updateFleetVehicleInDB, saveChargingSession, fetchChargingSessions } from '../services/userService';
 import { loadDriverProfile, DriverProfile, DEFAULT_PROFILE } from '../services/drivingTelemetry';
 import { logger } from '../logger';
+import { SAVED_KEY_PREFIX } from './saved';
 
 // Prevents the auth state change listener from auto-logging in while the
 // sign-up onboarding questionnaire is still in progress.
@@ -298,7 +299,7 @@ export const useStore = create<PlugOutState>((set, get) => ({
     await supabaseDeleteAccount();
     set({ profile: null, vehicle: null, fleet: [], chargingSessions: [], profileLoaded: true, themePref: 'dark', termsAcceptedAt: null, batteryPct: 80, vehicleBatteries: {} });
     AsyncStorage.getAllKeys().then(allKeys => {
-      const sessionKeys = allKeys.filter(k => k.startsWith(SESSIONS_KEY_PREFIX));
+      const sessionKeys = allKeys.filter(k => k.startsWith(SESSIONS_KEY_PREFIX) || k.startsWith(SAVED_KEY_PREFIX));
       const keysToRemove = [VEHICLE_KEY, FLEET_KEY, THEME_PREF_KEY, BATTERY_PCT_KEY, VEHICLE_BATTERIES_KEY, ...sessionKeys];
       AsyncStorage.multiRemove(keysToRemove).catch(() => {});
     }).catch(() => {});

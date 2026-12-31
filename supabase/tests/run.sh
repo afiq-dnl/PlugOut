@@ -17,6 +17,8 @@ psql -qXc 'DELETE FROM forum_threads'
 q 01_security_fixes.sql
 q 02_moderation.sql
 q 02_moderation.sql   # must be safe to run twice
-psql -qXAt -v ON_ERROR_STOP=1 -f tests/moderation.sql 2>&1 | sed -n 's/.*NOTICE:  //p;/ERROR/p' | tee "$D/out"
+q 03_saved_places.sql
+q 03_saved_places.sql
+{ psql -qXAt -v ON_ERROR_STOP=1 -f tests/moderation.sql; psql -qXAt -v ON_ERROR_STOP=1 -f tests/saved_places.sql; } 2>&1 | sed -n 's/.*NOTICE:  //p;/ERROR/p' | tee "$D/out"
 ! grep -q ERROR "$D/out"
 echo "$(grep -c PASS "$D/out") passed"

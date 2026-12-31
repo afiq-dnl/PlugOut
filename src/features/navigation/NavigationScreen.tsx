@@ -10,6 +10,8 @@ import { useKeepAwake } from 'expo-keep-awake';
 import Mapbox, { Camera, UserTrackingMode } from '@rnmapbox/maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../core/store';
+import { toggleFavourite, useSaved } from '../../core/store/saved';
+import { chargerSaveId } from '../../core/utils/savedPlaces';
 import {
   startTrip, endTrip, updateDriverProfile, recordSpeed, calcSmartETA,
 } from '../../core/services/drivingTelemetry';
@@ -53,8 +55,8 @@ const NIGHT_STYLE  = 'mapbox://styles/mapbox/dark-v11';
 const LIST_PEEK = 262;   // height of the nearby list when it is folded down
 const MAX_LISTED = 40;
 
-interface Filters { chargers: boolean; fits: boolean; minKw: number; workshops: boolean; tyres: boolean }
-const DEFAULT_FILTERS: Filters = { chargers: true, fits: true, minKw: 0, workshops: false, tyres: false };
+interface Filters { chargers: boolean; fits: boolean; favs: boolean; minKw: number; workshops: boolean; tyres: boolean }
+const DEFAULT_FILTERS: Filters = { chargers: true, fits: true, favs: false, minKw: 0, workshops: false, tyres: false };
 const SPEEDS = [
   { kw: 0, label: 'Any' }, { kw: 22, label: '22 kW+' }, { kw: 50, label: '50 kW+' }, { kw: 150, label: '150 kW+' },
 ];
@@ -417,12 +419,12 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
     setDestination(prevOrigin);
   }
 
-  function handleSelect(r: GeoResult) {
+  function handleSelect(r: GeoResult, remember = true) {
     setDestination(r);
     setSearchOpen(false);
     Keyboard.dismiss();
     // Priority 4: save to recent history
-    saveRecentDest(r).catch(() => {});
+    if (remember) saveRecentDest(r).catch(() => {});
   }
 
   function clearRoute() {
@@ -435,11 +437,11 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
     setRoutePanelH(0);
   }
 
-  function driveTo(label: string, coordinates: Coordinates, charger?: EVCharger) {
+  function driveTo(label: string, coordinates: Coordinates, charger?: EVCharger, remember = true) {
     setSelectedCharger(null);
     setSelectedServicePOI(null);
     setDestinationCharger(charger ?? null);
-    handleSelect({ label, coordinates });
+    handleSelect({ label, coordinates }, remember);
   }
 
   const arrivalPct = analysis
@@ -449,11 +451,18 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
     ? analysis.durationMin + (chargeStopIncluded ? analysis.suggestion?.chargingMin ?? 0 : 0)
     : 0;
 
+  const saved = useSaved(st => st.places);
+  const favIds = React.useMemo(() => new Set(saved.filter(p => p.kind === 'charger').map(p => p.id)), [saved]);
+  // Favourites show whatever the other charger filters say: someone who saved one wants to see it.
+  const favsOnly = filters.chargers && filters.favs && favIds.size > 0;
+  // With the last favourite gone, the next one saved must not switch the filter back on by itself.
+  useEffect(() => { if (favIds.size === 0) setFilters(f => (f.favs ? { ...f, favs: false } : f)); }, [favIds]);
+
   // A charger with no plugs listed stays visible: hiding it would claim we know it doesn't fit.
-  const visibleChargers = React.useMemo(() => !filters.chargers ? [] : nearbyChargers.filter(c =>
+  const visibleChargers = React.useMemo(() => !filters.chargers ? [] : nearbyChargers.filter(c => favsOnly ? favIds.has(chargerSaveId(c.id)) :
     (!filters.fits || fitsCar(c, vehicle) !== false) &&
     (filters.minKw === 0 || topPowerKw(c, filters.fits ? vehicle : null) >= filters.minKw),
-  ), [nearbyChargers, filters, vehicle]);
+  ), [nearbyChargers, filters, vehicle, favsOnly, favIds]);
 
   const chargersGeoJSON = React.useMemo(() => ({
     type: 'FeatureCollection' as const,
@@ -559,8 +568,9 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
       ? Number(inReach(b)) - Number(inReach(a)) || closed(a) - closed(b) || a.km! - b.km!
       : closed(a) - closed(b));
     const within = userLocation ? all.filter(inReach).length : 0;
+    if (favsOnly && shops.length === 0) return { places: all, placesWithin: within, services: false };
     return { places: all.slice(0, within > 0 ? Math.min(within, MAX_LISTED) : 10), placesWithin: within, services: shops.length > 0 };
-  }, [visibleChargers, workshops, tyreShops, showWorkshops, showTyreShops, userLocation]);
+  }, [visibleChargers, workshops, tyreShops, showWorkshops, showTyreShops, userLocation, favsOnly]);
 
   const distToDestKm = React.useMemo(() => {
     if (!userLocation || !destination) return null;
@@ -860,8 +870,9 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
   const idle = !routeActive && !picked && !charging;
   const attributionBottom = isNavigating ? navHudHeight + 8 : routeActive ? routePanelH + 8 : LIST_PEEK + 8;
   const filterCount = (filters.minKw > 0 ? 1 : 0) + (filters.workshops ? 1 : 0) + (filters.tyres ? 1 : 0)
-    + (filters.chargers ? 0 : 1) + (vehicle && !filters.fits ? 1 : 0);
-  const setFilter = (f: Partial<Filters>) => setFilters(prev => ({ ...prev, ...f }));
+    + (filters.chargers ? 0 : 1) + (favsOnly ? 1 : vehicle && !filters.fits ? 1 : 0);
+  // Choosing by plug or speed means looking beyond the favourites.
+  const setFilter = (f: Partial<Filters>) => setFilters(prev => ({ ...prev, ...('fits' in f || 'minKw' in f ? { favs: false } : null), ...f }));
   const carName = vehicle ? `${vehicle.make} ${vehicle.model}` : null;
   // Driving instructions only make sense from where the phone is.
   const startsElsewhere = !!customOrigin && (!userLocation || haversineKm(customOrigin.coordinates, userLocation) > 1);
@@ -1124,8 +1135,9 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={s.chips}>
             <Chip icon="tune-variant" label={filterCount ? `Filters (${filterCount})` : 'Filters'} style={s.lift} onPress={() => setFilterOpen(true)} />
-            {vehicle && <Chip label="Fits my car" on={filters.fits} style={s.lift} onPress={() => setFilter({ fits: !filters.fits, chargers: true })} />}
-            <Chip label="Fast, 50 kW+" on={filters.minKw >= 50} style={s.lift} onPress={() => setFilter({ minKw: filters.minKw >= 50 ? 0 : 50, chargers: true })} />
+            {vehicle && <Chip label="Fits my car" on={filters.fits && !favsOnly} style={s.lift} onPress={() => setFilter({ fits: favsOnly || !filters.fits, chargers: true })} />}
+            {favIds.size > 0 && <Chip icon="heart" label="Favourites" on={favsOnly} style={s.lift} onPress={() => setFilter({ favs: !favsOnly, chargers: true })} />}
+            <Chip label="Fast, 50 kW+" on={filters.minKw >= 50 && !favsOnly} style={s.lift} onPress={() => setFilter({ minKw: filters.minKw >= 50 && !favsOnly ? 0 : 50, chargers: true })} />
             <Chip label="Workshops" on={filters.workshops} style={s.lift} onPress={() => setFilter({ workshops: !filters.workshops })} />
           </ScrollView>
         </View>
@@ -1146,8 +1158,10 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
         <NearbySheet
           topGap={insets.top + 118}
           title={services ? (showWorkshops && showTyreShops ? 'Workshops and tyres' : showWorkshops ? 'Workshops' : 'Tyre shops')
+            : favsOnly ? 'Favourites'
             : places.length > 0 && placesWithin === 0 && userLocation ? 'Nearest to you' : vehicle && filters.fits && filters.chargers ? 'Good for your car' : 'Near you'}
           sub={locationOff ? undefined
+            : favsOnly && !services ? `${places.length} saved`
             : !userLocation ? 'Finding where you are'
             : placesWithin > 0 ? `${placesWithin} within ${CHARGER_SEARCH_RADIUS_KM} km` : undefined}
           places={places}
@@ -1211,6 +1225,8 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
                 <Text accessibilityRole="header" numberOfLines={2} style={[T.displaySm, { color: C.text }]}>{placeName(c)}</Text>
                 {address ? <Sub lines={2}>{address}</Sub> : null}
               </View>
+              <CircleBtn icon={favIds.has(chargerSaveId(c.id)) ? 'heart' : 'heart-outline'} color={favIds.has(chargerSaveId(c.id)) ? C.accentFg : undefined}
+                label={favIds.has(chargerSaveId(c.id)) ? 'Remove from favourites' : 'Add to favourites'} onPress={() => toggleFavourite(c, placeName(c), address)} />
               <CircleBtn icon="close" label="Close" onPress={() => setSelectedCharger(null)} />
             </View>
             <ScrollView style={{ flexGrow: 0 }} showsVerticalScrollIndicator={false}>
@@ -1357,6 +1373,7 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
       {searchOpen && (
         <SearchPage chargers={nearbyChargers} from={userLocation} onClose={closeSearch}
           onPlace={r => driveTo(r.label, r.coordinates)}
+          onSaved={p => driveTo(p.name, p.coordinates, undefined, false)}
           onCharger={c => { clearRoute(); setSearchOpen(false); openCharger(c); }} />
       )}
 
@@ -1366,11 +1383,12 @@ export function NavigationScreen({ switchTab, activeTab, onDrivingChange, locati
         footer={<Btn label={filters.chargers ? `Show ${visibleChargers.length} ${visibleChargers.length === 1 ? 'charger' : 'chargers'}` : 'Done'} onPress={() => setFilterOpen(false)} />}>
         <List>
           <ToggleRow icon="ev-station" title="Chargers" value={filters.chargers} onChange={v => setFilter({ chargers: v })} />
-          {vehicle ? <ToggleRow icon="car-side" title="Only ones that fit my car" sub={carName!} value={filters.fits} onChange={v => setFilter({ fits: v })} /> : null}
+          {vehicle ? <ToggleRow icon="car-side" title="Only ones that fit my car" sub={carName!} value={filters.fits && !favsOnly} onChange={v => setFilter({ fits: v })} /> : null}
+          {favIds.size > 0 ? <ToggleRow icon="heart" title="Only my favourites" value={favsOnly} onChange={v => setFilter({ favs: v })} /> : null}
         </List>
         <H3 style={{ marginTop: 16, marginBottom: 10 }}>Charging speed</H3>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-          {SPEEDS.map(x => <Chip key={x.kw} label={x.label} on={filters.minKw === x.kw} onSheet onPress={() => setFilter({ minKw: x.kw })} />)}
+          {SPEEDS.map(x => <Chip key={x.kw} label={x.label} on={filters.minKw === x.kw && !favsOnly} onSheet onPress={() => setFilter({ minKw: x.kw })} />)}
         </View>
         <H3 style={{ marginTop: 6 }}>Also show</H3>
         <List>
