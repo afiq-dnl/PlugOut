@@ -1,8 +1,9 @@
 // Choosing a car: brand, then model. Used when signing up and when adding a car later.
 import React, { useState } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { BrandLogo } from '../../components/BrandLogo';
 import { Field, H1, H3, List, Page, Row, Sub, TopBar, cardBg } from '../../components/ui/kit';
+import { carPhoto } from '../../core/data/carArt';
 import { MALAYSIAN_EVS, type EVBrand, type EVModelSpec } from '../../core/data/malaysianEVs';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
 
@@ -26,7 +27,7 @@ export function BrandPicker({ onPick, onBack, note, inTabs }: { onPick: (b: EVBr
           {POPULAR.map(b => (
             <TouchableOpacity key={b.make} onPress={() => onPick(b)} activeOpacity={0.75} accessibilityRole="button" accessibilityLabel={b.make}
               style={[s.tile, { backgroundColor: cardBg(C) }]}>
-              <BrandLogo make={b.make} color={b.color} logoUrl={b.logoUrl} size={42} />
+              <BrandLogo make={b.make} size={42} />
               <H3>{b.make}</H3>
             </TouchableOpacity>
           ))}
@@ -35,7 +36,7 @@ export function BrandPicker({ onPick, onBack, note, inTabs }: { onPick: (b: EVBr
       {!q && <H3 style={{ marginTop: 26, marginBottom: 4 }}>All brands</H3>}
       {brands.length === 0
         ? <Sub style={{ marginTop: 20 }}>No brand called "{query.trim()}" yet.</Sub>
-        : <List>{brands.map(b => <Row key={b.make} title={b.make} sub={`${b.models.length} ${b.models.length === 1 ? 'model' : 'models'}`} chevron onPress={() => onPick(b)} />)}</List>}
+        : <List>{brands.map(b => <Row key={b.make} left={<BrandLogo make={b.make} size={42} />} title={b.make} sub={`${b.models.length} ${b.models.length === 1 ? 'model' : 'models'}`} chevron onPress={() => onPick(b)} />)}</List>}
     </Page>
   );
 }
@@ -49,8 +50,11 @@ export function ModelPicker({ brand, onPick, onBack, note, inTabs }: { brand: EV
       <View style={{ gap: 10 }}>
         {brand.models.map(m => (
           <TouchableOpacity key={m.model} onPress={() => onPick(m)} activeOpacity={0.75} accessibilityRole="button" style={[s.model, { backgroundColor: cardBg(C) }]}>
-            <H3>{m.model}</H3>
-            <Sub>{m.rangeKm} km range, charges at up to {m.maxChargeKw} kW</Sub>
+            <View style={{ flex: 1 }}>
+              <H3>{m.model}</H3>
+              <Sub>{m.rangeKm} km range, charges at up to {m.maxChargeKw} kW</Sub>
+            </View>
+            <Image source={carPhoto(brand.make, m.model)} style={s.photo} resizeMode="contain" accessible={false} />
           </TouchableOpacity>
         ))}
       </View>
@@ -61,5 +65,6 @@ export function ModelPicker({ brand, onPick, onBack, note, inTabs }: { brand: EV
 const s = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
   tile:  { width: '48%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, padding: 14, minHeight: 70 },
-  model: { justifyContent: 'center', borderRadius: 18, padding: 16, minHeight: 78 },
+  model: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 18, paddingLeft: 16, paddingRight: 8, paddingVertical: 10, minHeight: 92 },
+  photo: { width: 132, height: 74 },
 });

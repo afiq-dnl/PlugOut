@@ -13,7 +13,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { uuidv4 } from '../../core/utils';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
 import type { EVBrand, EVModelSpec } from '../../core/data/malaysianEVs';
-import { BrandLogo } from '../../components/BrandLogo';
 import { Btn, CircleBtn, Field, H1, H3, List, Note, Page, Row, Sub, TextLink, TopBar, cardBg } from '../../components/ui/kit';
 import { BrandPicker, ModelPicker } from '../profile/CarPicker';
 import { DARK } from '../../theme/themes';
@@ -24,7 +23,7 @@ type SignupStep = 'email' | 'otp' | 'profile';
 type Mode      = 'choice' | 'login' | 'signup' | 'forgot';
 
 interface EvSelection {
-  make: string; model: string; brandColor: string; logoUrl?: string; spec: EVModelSpec;
+  make: string; model: string; spec: EVModelSpec;
 }
 
 /** How far through sign-up you are. */
@@ -126,7 +125,7 @@ export function AuthScreen() {
 
   function pickEvModel(m: EVModelSpec) {
     if (!evActiveBrand) return;
-    const sel: EvSelection = { make: evActiveBrand.make, model: m.model, brandColor: evActiveBrand.color, logoUrl: evActiveBrand.logoUrl, spec: m };
+    const sel: EvSelection = { make: evActiveBrand.make, model: m.model, spec: m };
     const updated = [...evSelections, sel];
     setEvSelections(updated);
     setEvActiveBrand(null);

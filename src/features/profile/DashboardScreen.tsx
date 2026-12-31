@@ -6,16 +6,16 @@ import { useStore } from '../../core/store';
 import { useThemeColors } from '../../core/hooks/useThemeColors';
 import type { ChargingSession, ConnectorType, EVVehicle } from '../../core/types';
 import { uuidv4, haversineKm } from '../../core/utils';
-import { MALAYSIAN_EVS, type EVBrand, type EVModelSpec } from '../../core/data/malaysianEVs';
-import { BrandLogo } from '../../components/BrandLogo';
+import type { EVBrand, EVModelSpec } from '../../core/data/malaysianEVs';
+import { CarPhoto } from '../../components/CarPhoto';
 import {
   Bar, Box, Btn, Chip, CircleBtn, Field, H1, H3, List, Note, Page, Row, Sheet, Stats, Sub, TextLink, ToggleRow, TopBar, cardBg,
 } from '../../components/ui/kit';
 import { AnalyticsScreen } from '../analytics/AnalyticsScreen';
 import { BrandPicker, ModelPicker } from './CarPicker';
 import { BlockedPeople } from './BlockedPeople';
+import { PhotoCredits } from './PhotoCredits';
 import { calcSmartRange } from '../../core/services/drivingTelemetry';
-import { getCarImageUrl } from '../../core/utils/carImages';
 import { kwhToPct } from '../../core/utils/evBatteryCapacity';
 import { fitsCar, isRestricted, placeName } from '../../core/utils/chargers';
 import { confirmDistance } from '../../core/utils/confirmDistance';
@@ -29,7 +29,7 @@ const PLUGS = ['CCS', 'Type2', 'CHAdeMO'] as const;
 const plugName = (c: ConnectorType) => (c === 'Type2' ? 'Type 2' : c);
 const PLACES = ['Home', 'Office', 'TNB EV Charger', 'Shell Recharge', 'Petron ChargEV'];
 
-type View_ = 'car' | 'cars' | 'addCar' | 'costs' | 'log' | 'history' | 'settings' | 'profile' | 'delete' | 'terms' | 'blocked';
+type View_ = 'car' | 'cars' | 'addCar' | 'costs' | 'log' | 'history' | 'settings' | 'profile' | 'delete' | 'terms' | 'credits' | 'blocked';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-MY', { day: 'numeric', month: 'long' });
 
@@ -50,22 +50,6 @@ function BatteryPicker({ pct, setPct, rangeKm }: { pct: number; setPct: (n: numb
         minimumTrackTintColor={color} maximumTrackTintColor={C === DARK ? '#3A3C3A' : '#D5D7D3'} thumbTintColor={color}
       />
       <Sub style={{ textAlign: 'center' }}>About {Math.round(rangeKm * pct / 100)} km</Sub>
-    </View>
-  );
-}
-
-function CarPhoto({ car }: { car: EVVehicle }) {
-  const C = useThemeColors();
-  const [failed, setFailed] = useState(false);
-  const uri = getCarImageUrl(car.make, car.model);
-  React.useEffect(() => { setFailed(false); }, [uri]);
-  const brand = MALAYSIAN_EVS.find(b => b.make === car.make);
-  const photo = !!uri && !failed;
-  // The logo stays underneath, so the box is never empty while the photo loads.
-  return (
-    <View style={[s.photo, { backgroundColor: cardBg(C), height: photo ? 190 : 120 }]}>
-      <BrandLogo make={car.make} color={brand?.color ?? C.accentFg} logoUrl={brand?.logoUrl} size={64} />
-      {photo && <Image key={uri} source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setFailed(true)} accessible accessibilityLabel={`${car.make} ${car.model}`} />}
     </View>
   );
 }
@@ -107,7 +91,8 @@ function AddCar({ onDone, onBack }: { onDone: (v: EVVehicle, pct: number) => voi
       }, pct)} />
     }>
       <TopBar onBack={back} />
-      <H1 style={{ marginBottom: 18 }}>{brand.make} {spec.model}</H1>
+      <H1 style={{ marginBottom: 16 }}>{brand.make} {spec.model}</H1>
+      <CarPhoto make={brand.make} model={spec.model} style={{ marginBottom: 10 }} />
       <Stats items={[{ value: `${spec.batteryKwh} kWh`, label: 'battery' }, { value: `${spec.rangeKm} km`, label: 'range' }, { value: `${spec.maxChargeKw} kW`, label: 'top speed' }]} />
       <H3 style={{ marginTop: 24, marginBottom: 8 }}>Battery right now</H3>
       <BatteryPicker pct={pct} setPct={setPct} rangeKm={spec.rangeKm} />
@@ -471,6 +456,7 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
           <Row icon="help-circle-outline" title="Help and contact" sub="info@plugout.app" chevron onPress={() => Linking.openURL('https://plugout.app/#contact')} />
           <Row icon="file-document-outline" title="Terms" chevron onPress={() => go('terms')} />
           <Row icon="shield-lock-outline" title="Privacy policy" chevron onPress={() => Linking.openURL('https://plugout.app/privacy.html')} />
+          <Row icon="camera-outline" title="Photo credits" chevron onPress={() => go('credits')} />
         </List>
         <List boxed>
           <Row icon="broom" title="Clear data on this phone" onPress={handleClearLocalData} />
@@ -481,6 +467,7 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
     </Page>
   );
 
+  if (view === 'credits') return <PhotoCredits key="credits" onBack={back} />;
   if (view === 'blocked') return <BlockedPeople key="blocked" onBack={back} />;
 
   if (view === 'terms') return (
@@ -533,7 +520,7 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
       <H1 style={{ marginTop: -62, marginBottom: 26, marginRight: 60 }}>My car</H1>
       {vehicle ? (
         <>
-          <CarPhoto car={vehicle} />
+          <CarPhoto make={vehicle.make} model={vehicle.model} />
           <TouchableOpacity onPress={() => openBattery(vehicle)} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`${vehicle.make} ${vehicle.model}, battery ${Math.round(effectiveBatteryPct)} percent. Tap to change`} style={{ marginTop: 16 }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
               <View style={{ flex: 1 }}>
@@ -574,7 +561,6 @@ export function DashboardScreen({ switchTab }: { switchTab: (tab: AppTab) => voi
 }
 
 const s = StyleSheet.create({
-  photo:  { borderRadius: 22, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   chips:  { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   avatar: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center' },
 });

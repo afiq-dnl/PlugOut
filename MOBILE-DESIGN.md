@@ -15,6 +15,7 @@ The approved design is the dark one: https://claude.ai/artifact/PRVY47F6J1HzhkJk
 - Lime marks the one main action on a page, battery level and the route. A selected chip is the inverted neutral, not lime.
 - Secondary text uses `textSub`. Text fields never get a `lineHeight` (iOS pushes typed text off its baseline) and set `keyboardAppearance` from the theme.
 - Brand logos sit on a white tile, because several are dark blue or black.
+- **Car photos and logos** are bundled (`assets/cars`, `assets/logos`) and listed in `src/core/data/carArt.ts`. Photos are real ones from Wikimedia Commons (free licences only), cut out so every car sits on the card the same way, with readable number plates blurred. Settings > Photo credits is required by the licences. Prefer bright, clean, front three-quarter shots of the right generation. To add a model: `swiftc -O scripts/art/car-cutout.swift -o cut-tool`, `cut-tool photo.jpg cut/<id>.png`, `scripts/art/car-photos.py`, then add the file, the model and the credit to `carArt.ts`. `npm test` (carart) fails if a model has no photo, a brand has no logo or a photo has no credit. Wikimedia blocks bulk downloads without a contact in the User-Agent and allows one request at a time.
 - Words are plain and short, in sentence case. Say what the app does not know ("No status listed", "Battery level not set") instead of guessing.
 - `ToggleRow`: the knob is always white. A knob colour that changes with the value sometimes doesn't apply on iOS.
 - Chips and quiet buttons on a sheet use `onSheet` (grey in light mode; sheets are white).

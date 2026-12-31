@@ -4,7 +4,7 @@
  * Compiles each module with tsc into a temp folder, then runs its tests in plain node.
  *
  *   npm test                 run everything
- *   npm run test:overpass    one suite (overpass | chargers | chargerinfo | chargestop | evstats)
+ *   npm run test:overpass    one suite (overpass | chargers | chargerinfo | chargestop | carart | evstats)
  */
 const { execFileSync, spawnSync } = require('child_process');
 const fs = require('fs');
@@ -17,6 +17,7 @@ const SUITES = {
   chargers: { src: 'src/core/services/chargerSync.ts',    out: 'chargerSync.js',    tests: 'charger-sync.tests.js' },
   chargerinfo: { src: 'src/core/utils/chargers.ts',      out: 'chargers.js',       tests: 'charger-info.tests.js' },
   chargestop: { src: 'src/core/utils/chargeStop.ts',    out: 'chargeStop.js',     tests: 'charge-stop.tests.js' },
+  carart:   { src: 'src/core/data/malaysianEVs.ts',      out: 'malaysianEVs.js',   tests: 'car-art.tests.js' },
   evstats:  { src: 'src/core/utils/evStats.ts',           out: 'evStats.js',        tests: 'ev-stats.tests.js' },
 };
 
