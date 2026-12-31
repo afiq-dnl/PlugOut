@@ -1,5 +1,11 @@
+import { Platform } from 'react-native';
+
 export const OPEN_CHARGE_MAP_API_KEY = process.env.EXPO_PUBLIC_OCM_API_KEY ?? '';
 export const GOOGLE_API_KEY = process.env.EXPO_PUBLIC_GOOGLE_DIRECTIONS_KEY ?? '';
+/** Google needs this to accept a key that is restricted to the iOS app. */
+export const GOOGLE_HEADERS: Record<string, string> = Platform.OS === 'ios'
+  ? { 'X-Ios-Bundle-Identifier': 'my.wzbgroup.plugout' }
+  : {};
 
 export const OCM_BASE_URL = 'https://api.openchargemap.io/v3';
 export const GOOGLE_PLACES_BASE_URL = 'https://maps.googleapis.com/maps/api/place';

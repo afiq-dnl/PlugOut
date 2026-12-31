@@ -2,7 +2,7 @@ import axios from 'axios';
 import { EVCharger, Coordinates, ConnectorType } from '../types';
 import {
   OCM_BASE_URL, OPEN_CHARGE_MAP_API_KEY,
-  GOOGLE_PLACES_BASE_URL, GOOGLE_API_KEY,
+  GOOGLE_PLACES_BASE_URL, GOOGLE_API_KEY, GOOGLE_HEADERS,
   CHARGER_SEARCH_RADIUS_KM,
 } from '../constants';
 import { logger } from '../logger';
@@ -122,6 +122,7 @@ async function fetchGooglePlacesChargers(
       type: 'electric_vehicle_charging_station',
       key: GOOGLE_API_KEY,
     },
+    headers: GOOGLE_HEADERS,
   });
 
   if (res.data?.status !== 'OK' && res.data?.status !== 'ZERO_RESULTS') {
@@ -201,6 +202,7 @@ export async function fetchChargerById(id: string): Promise<EVCharger | null> {
           fields: 'name,geometry,vicinity,rating,user_ratings_total,opening_hours',
           key: GOOGLE_API_KEY,
         },
+        headers: GOOGLE_HEADERS,
       });
       if (res.data?.status === 'OK' && res.data.result) {
         return mapGoogleToCharger(res.data.result);

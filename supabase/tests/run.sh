@@ -19,6 +19,8 @@ q 02_moderation.sql
 q 02_moderation.sql   # must be safe to run twice
 q 03_saved_places.sql
 q 03_saved_places.sql
-{ psql -qXAt -v ON_ERROR_STOP=1 -f tests/moderation.sql; psql -qXAt -v ON_ERROR_STOP=1 -f tests/saved_places.sql; } 2>&1 | sed -n 's/.*NOTICE:  //p;/ERROR/p' | tee "$D/out"
+q 04_admin_login_limit.sql
+q 04_admin_login_limit.sql
+{ psql -qXAt -v ON_ERROR_STOP=1 -f tests/moderation.sql; psql -qXAt -v ON_ERROR_STOP=1 -f tests/saved_places.sql; psql -qXAt -v ON_ERROR_STOP=1 -f tests/admin_login.sql; } 2>&1 | sed -n 's/.*NOTICE:  //p;/ERROR/p' | tee "$D/out"
 ! grep -q ERROR "$D/out"
 echo "$(grep -c PASS "$D/out") passed"

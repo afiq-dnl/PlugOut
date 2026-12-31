@@ -17,7 +17,7 @@ export function ResetPasswordScreen({ onDone }: Props) {
 
   async function handleSubmit() {
     setError('');
-    if (password.length < 6)          { setError('Password must be at least 6 characters'); return; }
+    if (password.length < 8)          { setError('Password must be at least 8 characters'); return; }
     if (password !== confirm)          { setError('The two passwords are different'); return; }
 
     setLoading(true);
@@ -36,7 +36,7 @@ export function ResetPasswordScreen({ onDone }: Props) {
       ? <Btn label="Continue" onPress={onDone} />
       : <Btn label="Save new password" loading={loading} onPress={handleSubmit} />}>
       <H1 style={{ marginTop: 54 }}>{done ? 'Password changed' : 'Set a new password'}</H1>
-      <Sub lead style={{ marginTop: 8 }}>{done ? 'Use your new password the next time you sign in.' : 'Use 6 characters or more.'}</Sub>
+      <Sub lead style={{ marginTop: 8 }}>{done ? 'Use your new password the next time you sign in.' : 'Use 8 characters or more.'}</Sub>
       {!done && (
         <View style={{ marginTop: 24, gap: 12 }}>
           <Field label="New password" value={password} onChange={setPassword} secure autoFocus autoCapitalize="none" autoComplete="new-password" returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => confirmRef.current?.focus()} />

@@ -214,7 +214,7 @@ export function AuthScreen() {
   async function handleCompleteProfile() {
     setError('');
     if (!name.trim())        { setError('Please enter your name'); return; }
-    if (password.length < 6) { setError('Password must be at least 6 characters'); return; }
+    if (password.length < 8) { setError('Password must be at least 8 characters'); return; }
     setLoading(true);
     // Guard BEFORE updateUser so the auth listener can't auto-login mid-onboarding
     setOnboardingActive(true);
@@ -406,7 +406,7 @@ export function AuthScreen() {
       <Sub lead style={s.lead}>Other drivers see your name and car when you post.</Sub>
       <View style={s.fields}>
         <Field label="Name" value={name} onChange={setName} autoCapitalize="words" autoComplete="name" autoFocus returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => passwordRef.current?.focus()} />
-        <Field label="Password (6 characters or more)" value={password} onChange={setPassword} secure inputRef={passwordRef} autoCapitalize="none" autoComplete="new-password" autoCorrect={false} returnKeyType="go" onSubmitEditing={handleCompleteProfile} />
+        <Field label="Password (8 characters or more)" value={password} onChange={setPassword} secure inputRef={passwordRef} autoCapitalize="none" autoComplete="new-password" autoCorrect={false} returnKeyType="go" onSubmitEditing={handleCompleteProfile} />
       </View>
       {error ? <Note text={error} /> : null}
     </Page>

@@ -1,8 +1,8 @@
 import axios from 'axios';
-import { Platform } from 'react-native';
 import { Coordinates, EVVehicle, EVCharger, PlannedTrip, TripStop } from '../types';
 import { haversineKm } from '../utils';
 import { CONFIG } from '../config';
+import { GOOGLE_HEADERS } from '../constants';
 
 const GOOGLE_DIRECTIONS_BASE = CONFIG.API.GOOGLE_DIRECTIONS_BASE;
 const GOOGLE_KEY = CONFIG.API.GOOGLE_DIRECTIONS_KEY;
@@ -175,13 +175,7 @@ export async function getRoute(
     params.waypoints = waypoints.map((w) => `${w.latitude},${w.longitude}`).join('|');
   }
 
-  // Google Maps Platform requires the bundle/package identifier header when
-  // the API key has iOS/Android app restrictions.
-  const platformHeaders: Record<string, string> = Platform.OS === 'ios'
-    ? { 'X-Ios-Bundle-Identifier': 'my.wzbgroup.plugout' }
-    : {};
-
-  const res = await axios.get(GOOGLE_DIRECTIONS_BASE, { params, headers: platformHeaders });
+  const res = await axios.get(GOOGLE_DIRECTIONS_BASE, { params, headers: GOOGLE_HEADERS });
 
   if (res.data.status !== 'OK' || !res.data.routes?.length) {
     const msg = res.data.error_message
